@@ -111,6 +111,17 @@ const qs = S => { const r = S.db.t.project_seq.find(x => x.id === 'QS'); return 
     rec('after reload: WO-8 back in view at its database place (above QA)', await view(p) === 'QC,QD,QS,QA,QB,QW,QE,QG', await view(p));
     await t.close();
   }
+  P('stale screen: the job shipped on another PC, this PM has not reloaded yet and moves it');
+  {
+    const S = L.setup(); // WO-8 live when the PM loads
+    const t = await L.pmDev(browser, S, 'John Burke'); const p = t.page;
+    Object.assign(L.job(S, 'WO-8'), { step: '9. JOB SHIPPED', shippedAt: '2026-10-21T08:00:00Z', shippedStep: '9. JOB SHIPPED' }); S.row.version++; // shipped on another PC
+    const q0 = S.db.t.project_seq.find(x => x.id === 'QS').version;
+    await L.click(p, '[data-sequp="QS"]'); await sleep(900); if (await L.reasonOpen(p)) await L.pickWhy(p, 'Customer delay');
+    const mv = moves(S), q1 = S.db.t.project_seq.find(x => x.id === 'QS').version;
+    rec('[LOW, plan Risks says "fails stale"] a move of a row whose job shipped on another PC (screen not reloaded) is refused / reloads, not written', !mv.some(m => m.p_ids.includes('QS')) && q1 === q0, JSON.stringify(mv) + ' QS version ' + q0 + ' → ' + q1 + ' toast: ' + await L.toast(p));
+    await t.close();
+  }
   await browser.close();
   L.finish();
 })().catch(e => { console.error(e); process.exit(1); });
