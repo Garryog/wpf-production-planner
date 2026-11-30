@@ -273,3 +273,9 @@ No new failing check against the base run except checks that compare with "origi
 |---|---|---|
 | stage2 autotag-delivery (7 checks), stage2 coder-fixes "3: … 6 not" and "a planner untag is not undone…", dates attack6-release H1 / H2 / H3 / H5, stage2 attack-devices "first Apply re-shows the preview naming WO-1 … not WO-2" | Garry 26 Nov: a job at 6 JOB CUT COMPLETE is auto-ticked for delivery too (also one already there, at the next import). These checks say "step 6 is not ticked" or count only 7 / 8 | Tester re-points to 6 / 7 / 8 |
 | stage3 flow2-needed (2 checks), stage3 flow5-saw "board: no list chip on step 5+ … none on step 3", list-window attack3b-block-punder B4 (count) | Garry 26 Nov: EVERY live job without a list is in "lists to issue" and shows the "no list" note on the Capacity Board (was steps 5–8 or due soon). The saw / stores waiting line and the Today / Management tiles keep the old, narrower rule | Tester re-points |
+
+## 30 Nov 2026 — Clear All guard refresh (branch health/2026-11-30-clear-all-guard-refresh) — PENDING Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| health clear-all-attack3 4c (2 checks: once with this version, once with the older live version) | MEDIUM, already on live (not caused by this branch). If another screen has an unsaved change to a job (e.g. a note typed while its signal was down) when Clear All runs, that ONE job comes back when that screen reconnects (merge rule "deleted on one screen but changed on another — kept"). Never the other cleared jobs | Planned in Stage 3 (line IDs). Until then: close or refresh every other planner screen before Clear All, and check the board a minute after |
+| health clear-all-attack3 "Admin PIN stored as a number" | LOW. Only if someone hand-edits the PIN in Supabase as a number instead of text; the app always saves text. Affects every Admin PIN box | No fix planned |
