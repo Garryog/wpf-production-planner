@@ -262,6 +262,7 @@ button.due-tag{cursor:pointer;min-height:26px}button.due-tag:hover{outline:2px s
 .lti-sug{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:5px 0 2px}.lti-chip{border:1px solid;border-radius:6px;padding:3px 8px;font-size:12px;overflow-wrap:anywhere}
 .lti-why{font-size:11px;color:var(--t3)}.lti-act{display:flex;flex-wrap:wrap;align-items:center;margin-top:4px}.lti-msg{font-size:12px;font-weight:700;margin-top:4px}
 @media(max-width:480px){.lti-act [data-ltistd]{min-height:40px}} /* attack2 F16: the phone's way to start a list from a job — big enough to tap */
+@media(max-width:480px){.lti .lti-view{min-height:40px!important;padding:8px 12px!important;font-size:13px!important}} /* (Garry 30 Nov) 👁 View list — big enough to tap on a phone */
 .lti-done{background:#e7f6ec;border:1px solid #9fd8b4;border-radius:8px;padding:6px 10px;margin-bottom:8px;font-size:12px;color:#0d6e46}
 .lti-nar{padding:3px 0;border-bottom:1px solid var(--border)}
 .lti-nar.lst-ok{padding-left:9px}
@@ -6128,12 +6129,14 @@ async function lsViewDlg(id,opt){opt=opt||{};let l=lsList(id);if(!l)return;
   if(V2()&&!LST.full.has(id)){if(lsViewDlg.busy===id)return;lsViewDlg.busy=id;toast('Opening "'+String(l.name||'list')+'"…');
     try{await lsReloadList(id);}catch(e){toast('Could not load "'+String(l.name||'the list')+'" — '+e.message+'. Try again.');return;}finally{lsViewDlg.busy=null;}
     l=lsList(id);if(!l)return;}
-  const c=lsCheckInfo(l),t=lsTbc(lsView(l.id,true).rows),chk=!!opt.check&&!c.ok; // h19: opened from ✓ Check — read the whole list, then confirm at the bottom
+  const c=lsCheckInfo(l),t=lsTbc(lsView(l.id,true).rows),chk=!!opt.check&&!c.ok&&!opt.ro; // h19: opened from ✓ Check — read the whole list, then confirm at the bottom
+  // (Garry 30 Nov) opt.ro = "👁 View list" from Cutting lists to issue, before ✓ Confirm / ✓ Use: read only — no Check buttons, nothing saved
   const ov=lsDlg(`<div style="font-weight:700;color:#14335c;margin-bottom:6px">${escA(l.project||'')} — ${escA(l.name)} · Rev ${+l.rev||1}</div>
+    ${opt.ro?`<div class="lv-ro" style="margin-bottom:8px;padding:6px 10px;border:1px solid #9cbce8;background:#eaf2ff;color:#14335c;border-radius:6px;font-size:13px;font-weight:700">👁 ${escA(opt.ro===true?'Viewing only — nothing is confirmed or changed here.':opt.ro)}</div>`:''}
     ${(l.wos||[]).length?`<div class="lv-wos" style="margin-bottom:6px">${(l.wos||[]).map(w=>woChip(w)).join(' ')}</div>`:''}
     ${chk&&opt.changed?`<div class="lv-changed" style="margin-bottom:8px;padding:8px 10px;border:2px solid #b42318;background:#fde8e8;color:#b42318;border-radius:6px;font-size:14px;font-weight:800">⚠ This list was changed on another screen while you were reading — here is the new version. Nothing was checked.</div>`:''}
     ${chk?`<div class="lv-chkh" style="margin-bottom:6px;font-size:13px;color:#14335c;font-weight:700">Read the whole list, then press <b>✓ Confirm checked</b> at the bottom.</div>`:''}
-    ${!chk&&V2()&&!l.archived&&(c.need||c.ok)?`<div style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${l.tpl&&!c.ok?'<span class="chk-wait">Not checked</span>':lsCheckChip(l)}${c.ok&&l.createdBy?'<span style="font-size:12px;color:var(--t2)">issued by '+escA(l.createdBy)+'</span>':''}${c.ok?`<button class="btn btn-s" data-vchk="0" style="font-size:11px;padding:2px 8px">Take check away</button>`:`<button class="btn btn-g" data-vchk="1" style="font-size:12px;padding:3px 10px">✓ Check</button>`}</div>`:''}
+    ${!chk&&V2()&&!l.archived&&(c.need||c.ok)?`<div style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${l.tpl&&!c.ok?'<span class="chk-wait">Not checked</span>':lsCheckChip(l)}${c.ok&&l.createdBy?'<span style="font-size:12px;color:var(--t2)">issued by '+escA(l.createdBy)+'</span>':''}${opt.ro?'':c.ok?`<button class="btn btn-s" data-vchk="0" style="font-size:11px;padding:2px 8px">Take check away</button>`:`<button class="btn btn-g" data-vchk="1" style="font-size:12px;padding:3px 10px">✓ Check</button>`}</div>`:''}
     ${t.length?'<div style="margin-bottom:6px">'+lsTbcChip(t,true)+'</div>':''}${listTableHTML(l,'all')}
     ${chk?`<div class="lv-chkbar" style="margin-top:14px;padding-top:12px;border-top:2px solid #14335c;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn btn-g" id="lv-chkok" style="font-size:17px;padding:12px 22px;font-weight:800;min-height:48px">✓ Confirm checked</button>${l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" id="lv-chked" style="font-size:16px;padding:11px 18px;font-weight:700;min-height:48px;color:#b42318;border-color:#b42318">✎ Not right — edit</button>`}<span style="font-size:12px;color:var(--t2)">Close changes nothing.</span></div>`:''}`);
   if(chk){const ok=ov.querySelector('#lv-chkok'),ed=ov.querySelector('#lv-chked');
@@ -6383,13 +6386,13 @@ function ltiInner(){
       <div class="lti-top">${woColsHTML(o)}${jtag(o)}${when}${due}${dueHoldOn(o)?`<span class="lti-b" style="background:#fff3d6;color:#6b4400">⏳ moved out — don't cut early</span>`:''}</div>
       <div class="lti-sug"><span class="lti-chip" data-ltilvl="${r.lvl}" style="background:${bg};color:${c};border-color:${bd}">${lbl}${r.tid?': <b>'+escA(ltiTplName(r.tid))+'</b>':''}</span><span class="lti-why">${escA(r.lvl==='pick'?'picked by hand':r.s.why)}</span></div>
       ${busy?'<div class="lti-msg" style="color:#14335c">Saving…</div>':`<div class="lti-act">
-        ${r.tid?`<button class="btn btn-g" data-lticonf="${escA(w)}" style="${btn}">✓ Confirm</button>`:''}
+        ${r.tid?`<button class="btn btn-g" data-lticonf="${escA(w)}" style="${btn}">✓ Confirm</button><button class="btn btn-s lti-view" data-ltiv="${escA(r.tid)}" data-ltivwo="${escA(w)}" style="${btn}" title="Read the rows before you confirm — changes nothing">👁 View list</button>`:''}
         ${pid?`<button class="btn btn-s" data-ltichg="${escA(w)}" style="${btn}">${LTI.open===w?'✕ Close':'Change template ▾'}</button>`:''}
         ${r.tid?'':`<button class="btn btn-g" data-ltistd="${escA(w)}" style="${btn}" title="Opens the editor with the house heading and the standard sub-headings ready to fill">＋ New list – standard layout</button>`}
         ${phOn()?`<button class="btn btn-s" data-ltiph="${escA(w)}" style="${btn}" title="Phone camera or a file (photo or PDF) of the paper list — the saw and stores open it">📷 Attach photo of list</button>`:''}
         <button class="btn btn-s" data-ltina="${escA(w)}|none" style="${btn}">No list needed</button></div>`}
       ${!busy&&pid&&LTI.open===w?`<div class="lti-act"><select data-ltisel="${escA(w)}" style="${LS_INP};max-width:100%"><option value="">— pick a template (${escA(lsProjName(pid))}) —</option>${alts.map(id=>`<option value="${escA(id)}"${id===r.tid?' selected':''}>${escA(ltiTplName(id))}</option>`).join('')}<option value="__type">✍ Type a list instead…</option></select></div>`:''}
-      ${!busy&&r.xl.length?`<div class="lti-act"><span style="font-size:12px;color:#14335c;font-weight:700;margin-right:6px">📥 From an Excel upload:</span>${r.xl.map(l=>`<button class="btn btn-s" data-ltixl="${escA(w)}|${escA(l.id)}" style="${btn};overflow-wrap:anywhere;text-align:left;min-height:36px">✓ Use "${escA(l.name)}"${l.project?' ('+escA(l.project)+')':''}</button>`).join('')}</div>`:''}
+      ${!busy&&r.xl.length?`<div class="lti-act"><span style="font-size:12px;color:#14335c;font-weight:700;margin-right:6px">📥 From an Excel upload:</span>${r.xl.map(l=>`<span class="lti-xlp" style="display:inline-flex;flex-wrap:wrap;align-items:center;max-width:100%"><button class="btn btn-s" data-ltixl="${escA(w)}|${escA(l.id)}" style="${btn};overflow-wrap:anywhere;text-align:left;min-height:36px">✓ Use "${escA(l.name)}"${l.project?' ('+escA(l.project)+')':''}</button><button class="btn btn-s lti-view" data-ltivx="${escA(l.id)}" data-ltivwo="${escA(w)}" style="${btn};min-height:36px" title="Read this Excel list before you use it — changes nothing">👁 View list</button></span>`).join('')}</div>`:''}
       ${!busy&&!pid?ltiLinkHTML(o):''}
       ${err&&!busy?`<div class="lti-msg" style="color:#b42318">✗ Not saved — ${escA(err)} <button class="btn btn-s" data-ltiretry="${escA(w)}" style="${btn};color:#b42318;border-color:#b42318">↻ Retry</button></div>`:''}
     </div>`;};
@@ -6406,7 +6409,7 @@ function ltiInner(){
     </div>
     ${wc.map(wrow).join('')}
     <div style="font-size:12px;color:var(--t3);margin-bottom:8px">${rows.length?'Each processed work order needs its cutting list. Check the suggested template and tap ✓ Confirm. <b>Nothing reaches the saw until it is confirmed.</b> Green = strong match · amber = a guess · grey = no suggestion.':pf?'✓ Nothing to issue for '+escA(lpfName(pf))+'.':'✓ Every processed work order has a cutting list.'}</div>
-    ${LTI.done.length?`<div class="lti-done">${LTI.done.slice(0,12).map(d=>`<div>✓ <b>${escA(d.wo)}</b> — "${escA(d.name)}"${d.tpl?' from '+escA(d.tpl):''}${d.already?' <i>(already made on another screen — no second list)</i>':''}</div>`).join('')}${LTI.done.length>12?`<div>…and ${LTI.done.length-12} more</div>`:''}<button class="btn btn-s" id="lti-dx" style="font-size:11px;padding:2px 8px;margin-top:4px">Clear</button></div>`:''}
+    ${LTI.done.length?`<div class="lti-done">${LTI.done.slice(0,12).map(d=>`<div>✓ <b>${escA(d.wo)}</b> — "${escA(d.name)}"${d.tpl?' from '+escA(d.tpl):''}${d.already?' <i>(already made on another screen — no second list)</i>':''}${d.id?` <button class="btn btn-s lti-view" data-ltidv="${escA(d.id)}" style="font-size:11px;padding:2px 8px;margin-left:4px">👁 View</button>`:''}</div>`).join('')}${LTI.done.length>12?`<div>…and ${LTI.done.length-12} more</div>`:''}<button class="btn btn-s" id="lti-dx" style="font-size:11px;padding:2px 8px;margin-top:4px">Clear</button></div>`:''}
     ${rows.length>5||qm?`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input id="lti-q" value="${escA(LTI.q||'')}" placeholder="🔍 Find a job here — customer, WO, floor, unit or title (e.g. aspect 71)" autocomplete="off" style="${LS_INP};flex:1;min-width:200px;font-size:14px">${qm?`<span id="lti-qn" style="font-size:13px;font-weight:700;color:#14335c">${shown.length} of ${rows.length}</span><button class="btn btn-s" id="lti-qx" style="font-size:12px;padding:4px 10px">✕ Clear</button>`:''}</div>`:''}
     ${qm&&!shown.length?`<div id="lti-q0" style="font-size:13px;color:var(--t2);margin-bottom:6px">No job waiting for a list${pf?' in '+escA(lpfName(pf)):''} matches "${escA(LTI.q)}".${pf?' Other projects are hidden — pick All projects to look in every project.':''} A job that already has a list is on the Cutting Lists table, not here.</div>`:''}
     ${shown.map(row).join('')}
@@ -6431,7 +6434,7 @@ function ltiConfirm(wos){
     go.forEach(w=>{LTI.busy.add(w);delete LTI.res[w];});ltiAfter();
     let ok=0,bad=0,al=0;
     for(const w of go){const tid=rs.get(w).tid;
-      try{const l=await confirmList(w,tid,by);ok++;if(l.already)al++;LTI.done.unshift({wo:w,name:l.name,tpl:ltiTplName(tid),already:!!l.already,gotMsg:l.gotMsg||''});delete LTI.pick[w];}
+      try{const l=await confirmList(w,tid,by);ok++;if(l.already)al++;LTI.done.unshift({wo:w,name:l.name,id:l.id||'',tpl:ltiTplName(tid),already:!!l.already,gotMsg:l.gotMsg||''});delete LTI.pick[w];}
       catch(e){bad++;LTI.res[w]={err:e.message};}
       LTI.busy.delete(w);ltiAfter();
     }
@@ -6445,21 +6448,26 @@ function ltiConfirm(wos){
 function ltiUse(w,lid){if(LTI.busy.has(w))return;
     officeWho(async by=>{LTI.busy.add(w);delete LTI.res[w];ltiAfter();
       try{const h=await lsLiveFor(w);
-        if(h.length){LTI.done.unshift({wo:w,name:h[0].name,already:true});toast(lsHasListMsg(w,h[0]),true);}
+        if(h.length){LTI.done.unshift({wo:w,name:h[0].name,id:h[0].id||'',already:true});toast(lsHasListMsg(w,h[0]),true);}
         else{await lsReloadList(lid);const l=lsList(lid);if(!l||l.archived)throw new Error('that Excel list is no longer there');
           // straight to the database (not the queue), with p_one: refused if another PC gave the WO a list a moment ago
           try{const row=await lsRpc('list_attach',{p_list:lid,p_wo:w,p_on:true,p_by:lqBy(by),p_cid:lqId(),p_one:true});if(row&&row.id)lsPut('lists',[row]);
-            LTI.done.unshift({wo:w,name:l.name,tpl:'Excel upload'});toast('"'+l.name+'" attached to '+w+' ✓');}
-          catch(e){const k=lsOneErr(e);if(!k)throw e;const o2=await lsOneList(k);LTI.done.unshift({wo:w,name:o2.name,already:true});toast(lsGotMsg(w,o2),true);}}}
+            LTI.done.unshift({wo:w,name:l.name,id:lid,tpl:'Excel upload'});toast('"'+l.name+'" attached to '+w+' ✓');}
+          catch(e){const k=lsOneErr(e);if(!k)throw e;const o2=await lsOneList(k);LTI.done.unshift({wo:w,name:o2.name,id:(o2&&o2.id)||'',already:true});toast(lsGotMsg(w,o2),true);}}}
       catch(e){LTI.res[w]={err:e.message,xl:lid,again:()=>ltiUse(w,lid)};}
       LTI.busy.delete(w);ltiAfter();});
 }
+function ltiView(id,ro){if(!lsList(id)){toast('That list is no longer on the planner',true);return;}lsViewDlg(id,{ro});}
 function ltiBind(){
   const q=(sel,f)=>document.querySelectorAll(sel).forEach(f);
   q('[data-lticonf]',b=>b.onclick=()=>ltiConfirm([b.dataset.lticonf]));
   q('[data-ltichk]',b=>b.onclick=()=>lsViewDlg(b.dataset.ltichk,{check:true})); // h19: the same — view first, then Confirm
   q('[data-ltiedit]',b=>b.onclick=()=>openListEditor(b.dataset.ltiedit));
   q('[data-ltiview]',b=>b.onclick=()=>lsViewDlg(b.dataset.ltiview));
+  // (Garry 30 Nov) 👁 View list beside ✓ Confirm / ✓ Use, and on the "just confirmed" lines: read only, nothing saved
+  q('[data-ltiv]',b=>b.onclick=()=>ltiView(b.dataset.ltiv,'Template "'+ltiTplName(b.dataset.ltiv)+'" — viewing only. ✓ Confirm makes '+b.dataset.ltivwo+'\'s list from these rows. Nothing is confirmed or changed here.'));
+  q('[data-ltivx]',b=>b.onclick=()=>ltiView(b.dataset.ltivx,'Excel list — viewing only. ✓ Use attaches it to '+b.dataset.ltivwo+'. Nothing is confirmed or changed here.'));
+  q('[data-ltidv]',b=>b.onclick=()=>ltiView(b.dataset.ltidv,true));
   q('[data-ltiretry]',b=>b.onclick=()=>{const w=b.dataset.ltiretry,r=LTI.res[w]||{};if(r.again)r.again();else ltiConfirm([w]);}); // ↻ Retry does the SAME thing again: an Excel list stays that Excel list, a link stays that link
   q('#lti-all',b=>b.onclick=()=>{const qm=ltiQMatch();ltiConfirm(ltiRows().filter(r=>r.lvl==='strong'&&r.tid&&(!qm||qm(r))).map(r=>r.o.wo));}); // with a search on: only the green jobs the search is showing (the number on the button)
   q('[data-ltixl]',b=>b.onclick=()=>{const i=b.dataset.ltixl.indexOf('|');ltiUse(b.dataset.ltixl.slice(0,i),b.dataset.ltixl.slice(i+1));});
