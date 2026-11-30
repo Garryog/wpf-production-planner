@@ -38,7 +38,10 @@ rec('says it replaces the 16 Nov block / branch need not be merged', /replaces t
 rec('says: no table, no data, no app change; no GRANT lines; safe while screens are open; Garry runs it in the SQL Editor',
   /No table, no column, no data is touched, and the app does not change/.test(sec) && /no GRANT lines are needed/.test(sec)
   && /Safe to run while planner screens are open/.test(sec) && /SQL Editor/.test(sec) && /Steps for Garry/.test(sec));
-rec('warns that a later create or replace clears it (run again afterwards)', /loses the setting again/.test(sec) && /run this\s+block again afterwards/.test(sec));
+rec('says run it LAST, or again after other blocks (a later create or replace clears it)', /run it LAST/.test(sec) && /or run it again after them/.test(sec)
+  && /loses the setting again/.test(sec));
+rec('Step 1 says what to do if the SQL Editor shows no NOTICE', /may not show NOTICE lines — if none shows, go straight to step 2/.test(sec));
+rec('mentions PM sequence uploads may be a little slower, same results', /PM sequence uploads may run a little slower/.test(sec) && /identical results/.test(sec));
 
 // Part 2: the real thing on a throwaway local Postgres, if one is running
 let up = false;

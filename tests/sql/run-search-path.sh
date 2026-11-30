@@ -19,10 +19,11 @@ grep -q "PIN THE SEARCH PATH ON 31 FUNCTIONS" "$OUT/fix.sql" && grep -q "^-- CHE
 if [ "$(id -u)" = 0 ]; then RUN(){ su postgres -c "$*"; }; else RUN(){ bash -c "$*"; }; fi
 RUN "dropdb --if-exists $DB" && RUN "createdb -E UTF8 -T template0 $DB"
 chmod -R a+rX "$OUT"
-if ! RUN "psql -X -q -v ON_ERROR_STOP=1 -d $DB -v dir=$OUT -f $(pwd)/tests/sql/search-path.sql" > "$OUT/log" 2>&1; then
+# the test file goes in on stdin, so the repo may live in a folder the postgres user can't read (the boxes are in $OUT)
+if ! RUN "psql -X -q -v ON_ERROR_STOP=1 -d $DB -v dir=$OUT" < tests/sql/search-path.sql > "$OUT/log" 2>&1; then
   cat "$OUT/log"; RUN "dropdb $DB"; rm -rf "$OUT"; exit 1
 fi
-sed 's/^psql:[^ ]*: //' "$OUT/log"
+sed 's/^psql:[^ ]* //' "$OUT/log"
 RUN "dropdb $DB"
 # the NOTICE line printed by each run, in order
 want='run1|search path pinned on 30 function(s); 1 already had one; not found: sp_rules

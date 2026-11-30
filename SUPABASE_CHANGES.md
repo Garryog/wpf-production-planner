@@ -344,6 +344,8 @@ end $$;
 grant execute on function save_list_revision(jsonb,jsonb,int,text,text) to anon, authenticated, service_role;
 commit;
 notify pgrst, 'reload schema';
+```
+
 ## 2026-11-11 — Merged P-numbers stay merged — PENDING, NOT YET RUN — Garry runs this with (or after) the PM sequence block, BEFORE merging `feature/project-details-v2`
 
 **Why (plain English):** when a Cienapps import folds a planner P-number into its real work order (L4b), the P-number leaves the job
@@ -2244,12 +2246,17 @@ This block instead looks each function up by name in the database, so it finds w
   pending block that hasn't been run yet) is simply skipped too, never an error.
 - At the end it shows a line like `search path pinned on 31 function(s); 0 already had one; not found: (none)`.
 
-**When:** any time. **One thing to know:** whenever a later block re-creates one of these functions (`create or replace function …`,
-for example the 18 Nov guard or the PM sequence block), that function loses the setting again and the advisor warning comes back
-for it. If so, just run this block again afterwards. It only touches the functions that need it.
+**When: run it LAST** — after any other pending blocks in this file (18 Nov guard, Project details, PM sequence, Merged
+P-numbers, Old-screen guard v2, Stores dockets …), **or run it again after them**. Whenever a block re-creates one of these
+functions (`create or replace function …`), that function loses the setting again and the advisor warning comes back for it.
+Running this block again fixes that; it only touches the functions that need it.
+
+**One small side effect:** PM sequence uploads may run a little slower (the Tester measured a 1,000-line upload at 0.9 s before
+and 2 s after), with identical results.
 
 ### Steps for Garry
-1. Supabase → **SQL Editor** → New query → paste the first grey box → **Run**. Read the NOTICE line at the bottom.
+1. Supabase → **SQL Editor** → New query → paste the first grey box → **Run**. Read the NOTICE line at the bottom. The SQL Editor
+   may not show NOTICE lines — if none shows, go straight to step 2 (the check box).
 2. Paste the second grey box (the check) → **Run**. It should say **"No rows returned"**. If it lists any functions, send a screenshot.
 3. **Advisors → Security** → refresh: the "Function Search Path Mutable" warnings for these 31 are gone.
 4. On the planner: make one change on the Capacity Board and see it say Saved; tick one line on a cutting list (saw or stores)
