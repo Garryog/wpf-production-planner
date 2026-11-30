@@ -78,6 +78,7 @@ const oneEach = S => { const m = {}; S.db.t.project_seq.filter(r => r.state !== 
     row4.orders.push(J('WO-701', 'T09', '70', 'HOUSE TYPE A', { dueDate: '2026-12-20', origDueDate: '2026-12-20', delivDate: '2026-12-21' }), J('WO-702', 'T09', '71', 'HOUSE TYPE A', { dueDate: '2026-12-20', origDueDate: '2026-12-20', delivDate: '2026-12-21' }),
       J('WO-703', 'T09', '72', 'HOUSE TYPE A', { dueDate: '2027-03-01', origDueDate: '2027-03-01', delivDate: '2027-03-04' }), J('WO-704', 'T09', '73', 'HOUSE TYPE A', { dueDate: '2026-12-20', origDueDate: '2026-12-20', delivDate: '2026-12-21' }),
       J('WO-705', 'T09', '74', 'HOUSE TYPE A', { dueDate: '2026-12-20', origDueDate: '2026-12-20', delivDate: '2026-12-21' }));
+    row4.settings.seqAsk = true; // (30 Nov) W1 tests the PM change request (Settings tick, default OFF)
     const S4 = X.makeServer(row4); D.update(S4.db, 'projects', D.find(S4.db, 'projects', 'P1'), { pms: ['John Burke'] });
     X.seqRow(S4, 'IN', 'P1', { wo: 'WO-3', floor: 'T09', unit: '13', descr: 'HOUSE TYPE C', req_date: '2026-10-30', src: 'upload' }); // WO-3 due 3 Dec: OUTSIDE the window; the row asks 30 Oct: INSIDE
     X.seqRow(S4, 'XM', 'P1', { wo: 'WO-701', floor: 'T09', unit: '70', req_date: '2026-12-25', src: 'upload' });
