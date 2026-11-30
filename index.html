@@ -977,6 +977,7 @@ function settingsFrom(s,prev){
   ['delivLead','siteDays','earlyDays'].forEach(k=>{if(dsOk(s[k]))r[k]=s[k];}); /*dates: delivery-date numbers — whole 1–60 only, else the default*/
   seqNumKeys().forEach(k=>{if(seqNumOk(k,s[k]))r[k]=s[k];}); /*seq: PM sequence numbers (fixed window, pool weeks, waiting weeks)*/
   if(typeof s.listChk==='boolean')r.listChk=s.listChk; // "Lists must be checked before the saw" (missing = keep what we had)
+  if(typeof s.seqAsk==='boolean')r.seqAsk=s.seqAsk; // (30 Nov) "PMs must ask the Production Manager…" (missing = OFF)
   if(typeof s.photoLists==='boolean')r.photoLists=s.photoLists; // "Photo lists allowed" (missing = ON)
   if(typeof s.listDelOnly==='boolean')r.listDelOnly=s.listDelOnly; // (10 Nov) "Only jobs ticked for delivery need a list" (missing = OFF)
   if(s.exportBase&&typeof s.exportBase==='object')r.exportBase=s.exportBase;
@@ -1008,6 +1009,7 @@ function applyPlan(p){
   ['delivLead','siteDays','earlyDays'].forEach(k=>{if(dsOk(s[k]))DB[k]=s[k];else delete DB[k];}); /*dates: out of range / text → default*/
   seqNumKeys().forEach(k=>{if(seqNumOk(k,s[k]))DB[k]=s[k];else delete DB[k];}); /*seq: out of range / text → default*/
   if(typeof s.listChk==='boolean')DB.listChk=s.listChk;
+  if(typeof s.seqAsk==='boolean')DB.seqAsk=s.seqAsk;
   if(typeof s.photoLists==='boolean')DB.photoLists=s.photoLists;
   if(typeof s.delLegacyWk==='string'&&s.delLegacyWk)DB.delLegacyWk=s.delLegacyWk; /*dates*/
   if(typeof s.listDelOnly==='boolean')DB.listDelOnly=s.listDelOnly;
@@ -1617,7 +1619,7 @@ window.addEventListener('beforeunload',e=>{if(saveT||SAVING||DB.saveFailed||lqPe
 /*dates: release marker for the old-screen guard v2 (SUPABASE_CHANGES.md, PENDING). Written on every save by this code; older
   code drops settings keys it doesn't know, so its saves can be told apart (and refused once the guard is on). */
 const APP_REL=2;
-function fullSettings(){return{appRel:APP_REL,...(DB.pMerged&&DB.pMerged.length?{pMerged:DB.pMerged}:{}),weekCaps:DB.weekCaps||{},hourScale:HOUR_SCALE,wcap:WCAP,vcap:VCAP,delx:DB.delx||[],delNotes:DB.delNotes||{},...(DB.drawSeen&&Object.keys(DB.drawSeen).length?{drawSeen:DB.drawSeen}:{}),vanDrv:DB.vanDrv||{}, /*(attack7 R2–R5) always saved, even empty: "no drivers" must not read as "not known" — else another PC's stale copy brings a removed driver back*/grps:DB.grps||{},pins:DB.pins||{},pod:DB.pod||{},lists:DB.lists||[],listWBs:DB.listWBs||{},listDone:DB.listDone||{},listLead:DB.listLead||5,delArchive:DB.delArchive||{},staff:DB.staff||[],listHold:DB.listHold||{},holdLog:DB.holdLog||[],listRow:DB.listRow||{},saveIds:DB.saveIds||[],exportBase:{wk:orig,st:origStep},...(DB.listDue>0?{listDue:DB.listDue}:{}),...['delivLead','siteDays','earlyDays'].reduce((a,k)=>{if(dsOk(DB[k]))a[k]=DB[k];return a;},{}),...seqNumKeys().reduce((a,k)=>{if(seqNumOk(k,DB[k]))a[k]=DB[k];return a;},{}),...(typeof DB.listChk==='boolean'?{listChk:DB.listChk}:{}),...(typeof DB.photoLists==='boolean'?{photoLists:DB.photoLists}:{}),...(DB.delLegacyWk?{delLegacyWk:DB.delLegacyWk}:{}),...(DB.delLegacyAt?{delLegacyAt:DB.delLegacyAt}:{}),...(typeof DB.listDelOnly==='boolean'?{listDelOnly:DB.listDelOnly}:{}),...(DB.listStore?{listStore:DB.listStore,listStoreAt:DB.listStoreAt||''}:{})};}
+function fullSettings(){return{appRel:APP_REL,...(DB.pMerged&&DB.pMerged.length?{pMerged:DB.pMerged}:{}),weekCaps:DB.weekCaps||{},hourScale:HOUR_SCALE,wcap:WCAP,vcap:VCAP,delx:DB.delx||[],delNotes:DB.delNotes||{},...(DB.drawSeen&&Object.keys(DB.drawSeen).length?{drawSeen:DB.drawSeen}:{}),vanDrv:DB.vanDrv||{}, /*(attack7 R2–R5) always saved, even empty: "no drivers" must not read as "not known" — else another PC's stale copy brings a removed driver back*/grps:DB.grps||{},pins:DB.pins||{},pod:DB.pod||{},lists:DB.lists||[],listWBs:DB.listWBs||{},listDone:DB.listDone||{},listLead:DB.listLead||5,delArchive:DB.delArchive||{},staff:DB.staff||[],listHold:DB.listHold||{},holdLog:DB.holdLog||[],listRow:DB.listRow||{},saveIds:DB.saveIds||[],exportBase:{wk:orig,st:origStep},...(DB.listDue>0?{listDue:DB.listDue}:{}),...['delivLead','siteDays','earlyDays'].reduce((a,k)=>{if(dsOk(DB[k]))a[k]=DB[k];return a;},{}),...seqNumKeys().reduce((a,k)=>{if(seqNumOk(k,DB[k]))a[k]=DB[k];return a;},{}),...(typeof DB.listChk==='boolean'?{listChk:DB.listChk}:{}),...(typeof DB.seqAsk==='boolean'?{seqAsk:DB.seqAsk}:{}),...(typeof DB.photoLists==='boolean'?{photoLists:DB.photoLists}:{}),...(DB.delLegacyWk?{delLegacyWk:DB.delLegacyWk}:{}),...(DB.delLegacyAt?{delLegacyAt:DB.delLegacyAt}:{}),...(typeof DB.listDelOnly==='boolean'?{listDelOnly:DB.listDelOnly}:{}),...(DB.listStore?{listStore:DB.listStore,listStoreAt:DB.listStoreAt||''}:{})};}
 /* Stage 3 switch: settings.listStore==='v2' → cutting lists live in their own tables (lists, list_lines…).
    Missing, blank or anything else (switch back writes 'v1') → today's lists in the planner record, untouched. */
 function V2(){return DB.listStore==='v2'||DB.listStore==='switching';} // 'switching' = a Switch back is rebuilding the old lists: screens still read the tables, the database takes no changes
@@ -2005,7 +2007,9 @@ function renderSettings(app){
     +'<div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:12px">'
     +[['seqFixedDays','Fixed window — changes inside this many calendar days need the Production Manager (7–30)',seqFixedDays()],['preWks','Pre-production looks this many weeks ahead (3–12)',preWks()],['seqWaitWks','Flag a row "waiting for a WO number" after this many weeks (1–12)',seqWaitWks()]]
       .map(([k,l,v])=>{const r=seqNumRange(k);return '<div style="max-width:260px"><label style="font-size:12px;color:var(--t2);display:block;margin-bottom:4px">'+l+'</label><input type="number" id="s-'+k+'" value="'+v+'" min="'+r[0]+'" max="'+r[1]+'" step="1" style="padding:6px 10px;border:1px solid var(--b2);border-radius:6px;font-size:14px;width:100px;min-height:40px"></div>';}).join('')
-    +'</div><button class="btn btn-g" id="btn-save-seq">Save sequence settings</button></div>':'')
+    +'</div><button class="btn btn-g" id="btn-save-seq">Save sequence settings</button>'
+    +'<div style="margin-top:12px"><label style="font-size:13px;font-weight:600"><input type="checkbox" id="s-seqask"'+(DB.seqAsk===true?' checked':'')+'> PMs must ask the Production Manager to change jobs inside the fixed window</label>'
+    +'<div style="font-size:12px;color:var(--t3)">Off (normal for now): a PM changes the order or dates of fixed jobs directly — a reason is needed and the change is logged in "Late changes". On: a PM\'s change inside the fixed window goes to the Production Manager as a request and nothing moves until he approves. Admin PIN.</div></div></div>':'')
     +'<div class="exp-panel">'
     +'<div style="font-size:14px;font-weight:600;margin-bottom:6px">View PINs</div>'
     +'<p style="font-size:12px;color:var(--t3);margin-bottom:12px">Every view is locked by its own PIN, entered once per device. The <b>Admin PIN opens any view</b> and is required to save changes here. Changing a PIN signs every device out of that view until the new one is entered.</p>'
@@ -2128,6 +2132,9 @@ function renderSettings(app){
     const bad=[];seqNumKeys().forEach(k=>{const t=String(document.getElementById('s-'+k)?.value||'').trim(),v=/^\d+$/.test(t)?+t:NaN;if(seqNumOk(k,v))DB[k]=v;else bad.push(seqNumRange(k)[0]+'–'+seqNumRange(k)[1]);});
     sched();toast(bad.length?'Whole numbers only, in range ('+bad.join(', ')+') — '+bad.length+' box'+(bad.length!==1?'es were':' was')+' not saved':'Sequence settings saved ✓');render();
   });
+  const sqa=document.getElementById('s-seqask'); /*(30 Nov) PM change requests on/off*/
+  if(sqa)sqa.onchange=()=>{const v=sqa.checked;if(!lsAdminOk()){sqa.checked=!v;return;}
+    DB.seqAsk=v;sched();render();toast(v?'PMs now ask the Production Manager to change fixed jobs':'PMs change fixed jobs directly (a reason is needed and the change is logged)');};
 }
 
 /* ---------- Manual grouping of work orders on the capacity board ---------- */
@@ -4348,6 +4355,9 @@ async function specLoad(full){ // called by the list store's load and poll; one 
    "not found" once per page load and every sequence button, tab and the Pre-production view stay hidden. */
 const SEQP={st:'',retry:0}; // same states as SPECP
 function seqVis(){return V2()&&SEQP.st==='ok';}
+/*(Garry, 30 Nov) PMs change the sequence directly — no request. Settings tick (settings.seqAsk, Admin PIN, default OFF) switches
+  the B7 change requests back on for PMs inside the fixed window.*/
+function seqAskOn(){return seqVis()&&DB.seqAsk===true;}
 function seqShow(){const v=seqVis();document.querySelectorAll('.seq-gate').forEach(b=>{b.hidden=!v;});}
 async function seqLoad(full){ // called by the list store's load and poll; probes with a TABLE (never a column)
   if(!V2()||SEQP.st==='missing'||(SEQP.st==='net'&&Date.now()<SEQP.retry))return 0;
@@ -5062,9 +5072,10 @@ function seqMoveReq(pid,id,how,redraw){
   const go=why=>seqMoveDo(pid,ids,after,why,k+1,redraw).then(ok=>{ /*B7: fixed rows moved directly are counted*/
     if(ok&&why&&(fixed.length||jumped.length))seqReqDirect(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(r=>r.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line},why,by:lqBy('')});});
   if(!fixed.length&&!jumped.length)return go(null);
-  // fixed rows (inside the window): a PM asks the Production Manager (B7 'move' request); the office / Production Manager move them with a reason
+  // fixed rows (inside the window): with the Settings tick on a PM asks the Production Manager (B7 'move' request); otherwise (30 Nov default) the PM, office and Production Manager move them with a reason
   if(ROLE==='pm'){const bz=aff.map(seqReqOfRow).find(Boolean);
-    if(bz)return toast('✋ Already waiting for the Production Manager ('+seqReqSum(bz)+') — withdraw that request first',true);
+    if(bz)return toast('✋ Already waiting for the Production Manager ('+seqReqSum(bz)+') — withdraw that request first',true);}
+  if(ROLE==='pm'&&seqAskOn()){
     return pickReason('Ask the Production Manager?',(fixed.length?'<b>'+escA(wos(fixed))+'</b> '+(fixed.length===1?'is':'are')+' inside the next '+seqFixedDays()+' days':'This puts it above <b>'+escA(wos(jumped))+'</b> (inside the next '+seqFixedDays()+' days)')+'. A change request goes to the Production Manager — nothing moves until he approves.<br><b>'+escA(line)+'</b><br>Why?',
       why=>seqBy(async by=>{const r=await seqReqMake(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(y=>y.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line,from:i0+1,to:k+1},why,by});
         toast(r.ok?'✋ Change request sent to the Production Manager — '+line:'Request NOT sent — '+r.err,!r.ok);if(redraw)redraw();}),null,DATE_WHY);}
@@ -5090,8 +5101,9 @@ async function seqMoveDo(pid,ids,after,why,to,redraw){ // → true when the data
 }
 /* ---------- Dates on the sequence (B6c / B11) — ONE path for every tool (plan: "How a sequence-row date edit flows").
    A tool works out the required (delivery) date per row; a job gets deliv = that date and build = deliv − delivLead()
-   working days (Key question 7) through moveDates (src 'pmseq', fixed window = seqFixedDays()). A PM's change inside the
-   window is NOT made (res.needReq) — change requests come in the next build. The office / Production Manager change fixed
+   working days (Key question 7) through moveDates (src 'pmseq', fixed window = seqFixedDays()). With Settings "PMs must ask"
+   on (seqAskOn), a PM's change inside the window is NOT made (res.needReq) — a B7 change request; off (30 Nov default) the PM
+   changes it directly with a reason and it is logged ('direct'), jobs in a leftover open request excepted. The office / Production Manager change fixed
    jobs directly with a reason (fx:1). Waiting rows (no WO yet) carry their own req_date: version-checked PATCH. ---------- */
 function seqBy(cb){if(ROLE==='pm'){cb(seqMe('pm')||lqBy(''));return;}officeWho(cb,()=>{});}
 function seqJobDates(X){return{deliv:X,due:dmShiftWd(X,-delivLead())};}
@@ -5105,7 +5117,11 @@ function seqTargets(rows,dateOf){
     else t.none.push({r,why:'WO not in the planner'});});
   return t;
 }
-function seqMv(t,reason,by){return moveDates(t.wos,{per:t.per},reason,by,{src:'pmseq',frozenDays:seqFixedDays(),requestOnly:ROLE==='pm'});}
+function seqMv(t,reason,by){return moveDates(t.wos,{per:t.per},reason,by,{src:'pmseq',frozenDays:seqFixedDays(),requestOnly:ROLE==='pm'&&seqAskOn()});}
+// (30 Nov) requests off: a PM's direct change leaves out jobs still in an open (leftover) request — {t without them, busy:[wo]}
+function seqBusyCut(t){if(ROLE!=='pm'||seqAskOn())return{t,busy:[]};
+  const busy=t.wos.filter(w=>{const s=seqWoRow(w);return !!(s&&seqReqOfRow(s.id));});if(!busy.length)return{t,busy};
+  const wos=t.wos.filter(w=>!busy.includes(w)),per={};wos.forEach(w=>{per[w]=t.per[w];});return{t:{...t,wos,per},busy};}
 function seqTicks(pid){SEQV.ticks=SEQV.ticks||{};return SEQV.ticks[pid]=SEQV.ticks[pid]||new Set();}
 function seqTickBarHTML(pid,rows,tk){const n=rows.filter(r=>tk.has(r.id)).length;
   return `<div class="seq-tbar${n?' on':''}"><span class="seq-tbl-l">Tick:</span><button class="btn btn-s" data-seqtk="house" title="Every row of the same house (floor + unit) as a ticked row">Whole house</button><button class="btn btn-s" data-seqtk="block" title="Every row on the same floor / block as a ticked row">Whole block</button><button class="btn btn-s" data-seqtk="down" title="Every row from the first ticked row down">From here down</button>${n?`<button class="btn btn-s" data-seqtk="clear">✕ Clear</button><b>${n} ticked →</b>${SEQ_TOOLS.map(k=>`<button class="btn btn-g" data-seqtool="${k}">${escA(SEQ_DT_LBL[k])}</button>`).join('')}`:'<span class="seq-grey">tick rows, then pick a tool</span>'}</div>`;}
@@ -5130,7 +5146,7 @@ function seqDateDlg(pid,ids,mode,redraw){
   const calc=()=>seqDtCalc(mode,rows,ov);
   const prev=()=>{
     const c=calc();if(c.err){$('#sd-prev').innerHTML='<div style="color:var(--t3)">'+escA(c.err)+'</div>';$('#sd-line').textContent='';$('#sd-ok').disabled=true;return null;}
-    const t=seqTargets(rows,c.dateOf),mv=seqMv(t,{why},by),rs=mv.rows,ok=rs.filter(r=>!r.skipped&&!r.needReq),nr=rs.filter(r=>r.needReq),sk=rs.filter(r=>r.skipped);
+    const cut=seqBusyCut(seqTargets(rows,c.dateOf)),t=cut.t,mv=seqMv(t,{why},by),rs=mv.rows,ok=rs.filter(r=>!r.skipped&&!r.needReq),nr=rs.filter(r=>r.needReq),sk=rs.filter(r=>r.skipped);
     const busy=r=>{const s=seqWoRow(r.wo);return s?seqReqOfRow(s.id):null;},nrA=nr.filter(r=>!busy(r)),nrB=nr.filter(r=>busy(r)); /*B7: one request for the fixed rows not already asked*/
     $('#sd-line').innerHTML=escA(seqPreviewLine(rs,t));
     const pw=mode==='push'&&($('#sd-u')||{}).value==='wk'?(parseInt(($('#sd-n')||{}).value,10)||0)*(+(($('#sd-dir')||{}).value)||1):0,tod=todayLocal(); /*attack8 1h/1j + 2d*/
@@ -5141,6 +5157,7 @@ function seqDateDlg(pid,ids,mode,redraw){
       +t.wait.slice(0,50).map(w=>`<div class="sd-r">⏳ <b>${escA([w.r.floor,w.r.unit,w.r.name||w.r.descr].filter(Boolean).join(' ')||'no WO yet')}</b> required ${escA(w.r.req_date?dShort(w.r.req_date):'—')} → <b>${escA(dShort(w.to))}</b>${isWorkDay(w.to)?'':' <span style="color:#b42318">⚠ not a working day</span>'}${past(w.to,w.r.req_date)}</div>`).join('')
       +(nrA.length?`<div class="sd-req">✋ ${nrA.length} inside the next ${seqFixedDays()} days — sent to the Production Manager as ONE change request when you Save. Not changed until he approves: ${nrA.map(r=>escA(seqReqLine(r))).join(' ; ')}</div>`:'')
       +(nrB.length?`<div class="sd-req">⚠ Already waiting for the Production Manager — not asked again (withdraw that request first): ${nrB.map(r=>escA(r.wo)).join(', ')}</div>`:'')
+      +(cut.busy.length?`<div class="sd-req">⚠ Waiting for the Production Manager — NOT changed (withdraw that request first): ${cut.busy.map(escA).join(', ')}</div>`:'')
       +(sk.length||t.none.length?`<div style="color:var(--t3);margin-top:4px">Not changed: ${sk.map(r=>escA(r.wo)+' ('+escA(r.skipped)+')').concat(t.none.map(n=>escA(n.r.wo||'no WO')+' ('+escA(n.why)+')')).slice(0,30).join(' · ')}</div>`:'')
       ||'<div style="color:var(--t3)">Nothing to change.</div>';
     const note=$('#sd-note').value.trim(),n=ok.length+t.wait.length+nrA.length;
@@ -5208,19 +5225,20 @@ function seqDtCalc(mode,rows,ov){
   return{err:'Unknown tool.'};
 }
 // Save: the jobs through the engine (one sched()), then the waiting rows (version-checked)
-async function seqDatesSave(pid,t,reason,by){
+async function seqDatesSave(pid,t0,reason,by){
+  const cut=seqBusyCut(t0),t=cut.t; /*(30 Nov) a request may have been sent from another screen since the preview*/
   const before={};t.wos.forEach(w=>{const o=dmFind(w);if(o)before[w]={dueDate:o.dueDate||'',delivDate:o.delivDate||'',van:!!(o.delVeh||o.delDay)};});
-  const res=moveDates(t.wos,{per:t.per},reason,by,{src:'pmseq',frozenDays:seqFixedDays(),requestOnly:ROLE==='pm'}).apply();
-  res.wait=[];res.waitFail=[];const why=[reason.why,reason.note].filter(Boolean).join(': ');
+  const res=moveDates(t.wos,{per:t.per},reason,by,{src:'pmseq',frozenDays:seqFixedDays(),requestOnly:ROLE==='pm'&&seqAskOn()}).apply();
+  res.busy=cut.busy;res.wait=[];res.waitFail=[];const why=[reason.why,reason.note].filter(Boolean).join(': ');
   for(const w of t.wait){const r=LST.sq.get(w.r.id);if(!r){res.waitFail.push({r:w.r,why:'gone'});continue;}
     try{const d=await lsWrite('project_seq',r,{req_date:w.to,why});res.wait.push({id:r.id,from:r.req_date||'',to:w.to,v:d&&d.version});}
     catch(e){res.waitFail.push({r,why:e.message});}}
-  if(ROLE==='pm'&&res.needReq&&res.needReq.length){ /*B7: the fixed rows → ONE open request (rows already asked are left out)*/
+  if(ROLE==='pm'&&seqAskOn()&&res.needReq&&res.needReq.length){ /*B7: the fixed rows → ONE open request (rows already asked are left out)*/
     const ask=res.needReq.filter(r=>{const s=seqWoRow(r.wo);return s&&!seqReqOfRow(s.id);});res.reqBusy=res.needReq.filter(r=>!ask.includes(r)).map(r=>r.wo);
     if(ask.length){const per={};ask.forEach(r=>{per[r.wo]=t.per[r.wo];});
       res.req=await seqReqMake(pid,'date',{ids:ask.map(r=>seqWoRow(r.wo).id),wos:ask.map(r=>r.wo),change:{per},preview:{rows:ask.map(seqReqPrevRow),line:seqPreviewLine(ask.map(r=>({...r,needReq:false})),null)},why:reason.why,note:reason.note,by});
       res.req.wos=ask.map(r=>r.wo);}
-  }else if(ROLE!=='pm'){ /*B7 (Manager condition 5): fixed rows changed directly are counted*/
+  }else if(ROLE!=='pm'||!seqAskOn()){ /*B7 (Manager condition 5): fixed rows changed directly are counted (30 Nov: a PM's too, requests off)*/
     const fx=(res.rows||[]).filter(r=>!r.skipped&&!r.needReq&&r.fixed),ids=fx.map(r=>seqWoRow(r.wo)).filter(Boolean).map(s=>s.id);
     if(ids.length){const per={};fx.forEach(r=>{if(t.per[r.wo])per[r.wo]=t.per[r.wo];});
       await seqReqDirect(pid,'date',{ids,wos:fx.map(r=>r.wo),change:{per},preview:{rows:fx.map(seqReqPrevRow)},why:reason.why,note:reason.note,by});}
@@ -5251,9 +5269,9 @@ async function seqUndo(pid,redraw){
     const per={},wos=[],since=[];
     u.jobs.forEach(j=>{const o=dmFind(j.wo);if(!o||(o.dueDate||'')!==j.after.dueDate||(o.delivDate||'')!==j.after.delivDate){const h=o&&(o.dueHist||[]).slice(-1)[0];since.push(j.wo+(h&&h.by?' (changed since by '+h.by+' — not undone)':' (changed since — not undone)'));return;}
       per[j.wo]={due:j.before.dueDate,deliv:j.before.delivDate,delivClear:!j.before.delivDate&&!!j.after.delivDate};wos.push(j.wo);});
-    const fxd=ROLE!=='pm'?{frozenDays:seqFixedDays()}:{}; /*attack6: office / Production Manager Undo inside the fixed window is counted too*/
+    const fxd=ROLE!=='pm'||!seqAskOn()?{frozenDays:seqFixedDays()}:{}; /*attack6: office / Production Manager Undo inside the fixed window is counted too*/
     const res=wos.length?moveDates(wos,{per},{why:'Undo',note:''},by,{src:'undo',...fxd}).apply():{moved:0,rows:[]};
-    if(ROLE!=='pm'){const fx=(res.rows||[]).filter(r=>!r.skipped&&r.fixed),ids=fx.map(r=>seqWoRow(r.wo)).filter(Boolean).map(s=>s.id);
+    if(ROLE!=='pm'||!seqAskOn()){const fx=(res.rows||[]).filter(r=>!r.skipped&&r.fixed),ids=fx.map(r=>seqWoRow(r.wo)).filter(Boolean).map(s=>s.id);
       if(ids.length){const pr={};fx.forEach(r=>{if(per[r.wo])pr[r.wo]=per[r.wo];});
         await seqReqDirect(pid,'date',{ids,wos:fx.map(r=>r.wo),change:{per:pr},preview:{rows:fx.map(seqReqPrevRow)},why:'Undo',by});}}
     let rw=0;for(const x of u.rows){const r=LST.sq.get(x.id);if(!r||(r.req_date||'')!==x.to||(x.v&&+r.version!==+x.v)){since.push([r&&r.floor,r&&r.unit,r&&r.name].filter(Boolean).join(' ')||'a waiting row');continue;}
@@ -5283,12 +5301,13 @@ function seqPreviewLine(rs,t){
   return p.length?p.join(', '):'Nothing to change';
 }
 function seqResult(res){
-  const nr=res.needReq||[],fl=(res.rows||[]).filter(r=>!r.skipped&&!r.needReq&&r.flags.some(f=>f!=='fixed')),wf=res.waitFail||[],n=(res.moved||0)+(res.wait||[]).length,rq=res.req,rb=res.reqBusy||[];
-  if(!nr.length&&!fl.length&&!wf.length&&!(res.pulled)){toast(n?n+' date'+(n!==1?'s':'')+' changed ✓':'Nothing changed');return;}
+  const nr=res.needReq||[],fl=(res.rows||[]).filter(r=>!r.skipped&&!r.needReq&&r.flags.some(f=>f!=='fixed')),wf=res.waitFail||[],n=(res.moved||0)+(res.wait||[]).length,rq=res.req,rb=res.reqBusy||[],bs=res.busy||[];
+  if(!nr.length&&!fl.length&&!wf.length&&!(res.pulled)&&!bs.length){toast(n?n+' date'+(n!==1?'s':'')+' changed ✓':'Nothing changed');return;}
   const ov=lsDlg(`<div style="font-weight:800;color:#14335c;font-size:16px;margin-bottom:6px">Dates — ${n} changed${rq&&rq.ok?' · ✋ request sent':''}</div>
     ${rq&&rq.ok?`<div class="sd-req seq-rqok">✋ Change request sent to the Production Manager for ${(rq.wos||[]).map(escA).join(', ')} — nothing changes for ${(rq.wos||[]).length===1?'it':'them'} until he approves. His answer shows on your home screen.</div>`:''}
     ${rq&&rq.err?`<div class="sd-req seq-rqerr" style="color:#b42318">✋ Request NOT sent — ${escA(rq.err)}. Not changed: ${(rq.wos||[]).map(escA).join(', ')}</div>`:''}
     ${rb.length?`<div class="sd-req">⚠ Already waiting for the Production Manager — not asked again: ${rb.map(escA).join(', ')}</div>`:''}
+    ${bs.length?`<div class="sd-req">⚠ Waiting for the Production Manager — NOT changed (withdraw that request first): ${bs.map(escA).join(', ')}</div>`:''}
     ${nr.length&&ROLE!=='pm'?`<div class="sd-req">Need the Production Manager — NOT changed: ${nr.map(r=>escA(r.wo)).join(', ')}</div>`:''}
     ${res.pulled?`<div style="font-size:13px;color:#b45309;margin:4px 0">Taken off vans — rebook: ${(res.rows||[]).filter(r=>r.vanPulled).map(r=>escA(r.wo)+' ('+escA(r.slot)+')').join(' · ')}</div>`:''}
     ${fl.length?`<div style="font-size:13px;font-weight:700;margin-top:6px">Check these</div>${fl.map(r=>`<div style="font-size:12px">${escA(r.wo)} — ${r.flags.filter(f=>f!=='fixed').map(f=>escA(dmFlagTxt(f,r))).join(' · ')}</div>`).join('')}`:''}
@@ -5897,7 +5916,7 @@ function seqCfBind(root,pid,redraw){
 }
 /* Dates to agree (B10): a row that had its own required date before the WO existed, now matched to a WO whose delivery date is
    different → "Row asked 12 Dec · Cienapps 19 Dec — [Use 12 Dec] [Keep 19 Dec]". Use = the date engine (moveDates src 'pmseq',
-   fixed window → a change request for a PM), reason "Sequence date — set before the WO existed"; either button clears the
+   fixed window → a change request for a PM when Settings "PMs must ask" is on), reason "Sequence date — set before the WO existed"; either button clears the
    row's own date. Only live jobs. */
 // attack12 L9 / attack12b L2: the day "Use" really sets — a Sunday / bank holiday → the next delivery day (like the 📅 Set tool)
 function seqAgreeDay(X){for(let i=0;i<14&&!isDelivDay(X);i++)X=addDayISO(X,1);return X;}
@@ -5920,7 +5939,7 @@ function seqAgreeUse(pid,id,redraw){const r=LST.sq.get(id),o=r&&seqJob(r);if(!r|
       if(done||asked)await seqAgreeClear(r,SEQ_AGREE_WHY);
       else if(row&&row.skipped)toast(o.wo+' not changed — '+row.skipped+' (the row\'s date is kept)',true);
     }catch(e){toast('Not saved — '+e.message,true);}
-    finally{SEQ_DLG.busy=false;try{await seqFresh(pid);}catch(e){}if(redraw)redraw();if(res&&((res.rows||[]).some(x=>!x.skipped)||res.req))seqResult(res);
+    finally{SEQ_DLG.busy=false;try{await seqFresh(pid);}catch(e){}if(redraw)redraw();if(res&&((res.rows||[]).some(x=>!x.skipped)||res.req||(res.busy||[]).length))seqResult(res);
       if(X!==X0&&res)toast(dShort(X0)+' is a bank holiday / Sunday — '+o.wo+' set to '+dShort(X)+' instead');}});}
 function seqAgreeKeep(pid,id,redraw){return seqCfDo(pid,redraw,async()=>{const r=LST.sq.get(id);if(!r)return toast('That row is gone',true);
   await seqAgreeClear(r,'Cienapps date kept');toast((r.wo||'')+': Cienapps\' date kept');});}
