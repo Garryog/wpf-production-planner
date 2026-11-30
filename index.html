@@ -2876,16 +2876,18 @@ function woInfoDlg(wo){const o=DB.orders.find(x=>x.wo===wo);if(!o||!specEditOk()
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-woiedit]');if(!b)return;e.preventDefault();e.stopPropagation();woInfoDlg(b.dataset.woiedit);},true);
 function woInfoBind(root,o){if(!root||!o)return;
   const redo=()=>{root.innerHTML=woInfoEdHTML(o);woInfoBind(root,o);};
+  /*(30 Nov, Tester ship5 10d) the office's sequence window behind the ✎ window shows the change at once, as the PM's tab does*/
+  const seqRedo=()=>{if(SEQ_DLG.draw&&SEQ_DLG.el&&document.body.contains(SEQ_DLG.el)&&!SEQ_DLG.busy){seqMapsDrop();SEQ_DLG.draw();}};
   root.querySelectorAll('[data-woe]').forEach(i=>i.onchange=()=>{const k=i.dataset.woe;
     // the Customer decides the job's project: Admin only (Garry, 11 Nov) — the Admin PIN is asked every time, never remembered
     if(k==='customer'&&!i.value.trim()){toast('A job needs a customer — not changed');redo();return;}
     if(k==='customer'&&i.value.replace(/\s+/g,' ').trim()!==povVal(o,k)){const v=prompt('Only an Admin can change the customer of a job.\n\nEnter the Admin PIN:','');
       if(v===null){redo();return;}if(v.trim()!==pins().admin){toast('Wrong PIN — customer not changed');redo();return;}}
     if(k==='customer'&&i.value.trim()&&!confirm('Change the customer of '+o.wo+' to "'+i.value.trim()+'"?\n\nThe customer decides which project the job belongs to (materials and project details for NEW lists; lists already made stay on their project). Cienapps is not changed — the change is listed in Export Changes for Cienapps.')){redo();return;}
-    if(jobInfoSet(o,k,i.value))toast(POV_F[k]+' saved on '+o.wo+(/^P-\d+$/.test(o.wo)?'':' — listed in Export Changes for Cienapps'));redo();});
+    if(jobInfoSet(o,k,i.value)){toast(POV_F[k]+' saved on '+o.wo+(/^P-\d+$/.test(o.wo)?'':' — listed in Export Changes for Cienapps'));seqRedo();}redo();});
   root.querySelectorAll('[data-woundo]').forEach(b=>b.onclick=()=>{const k=b.dataset.woundo,pv=o.pov&&o.pov[k];if(!pv)return;
     if(k==='customer'){const v=prompt('Only an Admin can change the customer of a job.\n\nEnter the Admin PIN:','');if(v===null)return;if(v.trim()!==pins().admin){toast('Wrong PIN — customer not changed');return;}}
-    if(jobInfoSet(o,k,pv.cien||''))toast(POV_F[k]+' back to the Cienapps value');redo();});}
+    if(jobInfoSet(o,k,pv.cien||'')){toast(POV_F[k]+' back to the Cienapps value');seqRedo();}redo();});}
 
 /* Dispatch stages: '' → loaded → dispatched (left the factory, timestamped) → delivered */
 function dStage(o){return (o.delDelivAt||o.delDone)?'deliv':(o.delDispAt?'disp':(o.delLoadedAt?'load':''));}
