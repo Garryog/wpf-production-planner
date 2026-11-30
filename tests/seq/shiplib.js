@@ -29,7 +29,9 @@ const toast = p => p.evaluate(() => (document.getElementById('toast') || {}).tex
 const closeDlg = p => p.evaluate(() => document.querySelectorAll('.pod-ovl').forEach(x => x.remove()));
 const reload = async p => { await p.evaluate(async () => { await loadDB(); lsReset(); await lsLoad(); render(); }); await sleep(350); };
 const asWho = (p, n) => p.evaluate(n => sessionStorage.setItem('wpfWho', n), n);
-const pmDev = async (browser, S, who, extra) => { const p = await X.dev(browser, S, 'pm', Object.assign({ me: { pm: who } }, extra || {})); await asWho(p.page, who); await p.page.evaluate(() => { pmTab = 'seq'; SEQV.pid = 'P1'; render(); }); await sleep(300); return p; };
+const pmDev = async (browser, S, who, extra) => { const p = await X.dev(browser, S, 'pm', Object.assign({ me: { pm: who } }, extra || {})); await asWho(p.page, who);
+  for (let i = 0; i < 50; i++) { await p.page.evaluate(() => { pmTab = 'seq'; SEQV.pid = SEQV.pid || 'P1'; render(); }); await sleep(150); if (await p.page.evaluate(() => !!document.getElementById('seq-pg') && SEQP.st === 'ok' && LST.sq.size > 0 && (!document.querySelector('#seq-pg') || document.querySelectorAll('tr.seq-r').length > 0 || /shipped|No sequence/.test(document.getElementById('seq-pg').innerText)))) break; await sleep(150); }
+  await sleep(150); return p; };
 const prodDev = async (browser, S, who, extra) => { const p = await X.dev(browser, S, 'prod', extra); await asWho(p.page, who); await reload(p.page); return p; };
 const offDev = async (browser, S, who, extra) => { const p = await X.dev(browser, S, 'office', extra); await asWho(p.page, who || 'Ann Office'); return p; };
 // the PM's sequence page (or the office's window): rows as shown
@@ -61,6 +63,13 @@ async function swapHtml(t, html, role, me) {
     window.alert = () => {}; window.prompt = () => 'Op'; window.confirm = () => true;
     if (typeof lsReset === 'function') { lsReset(); await lsLoad(); } render();
   }, { role, me: me || null });
+  await sleep(800); // setRole started its own list load: load once more after it so nothing is left half-loaded
+  await t.page.evaluate(async () => { if (typeof lsReset === 'function') { lsReset(); await lsLoad(); } render(); });
   await sleep(300);
 }
 module.exports.MAIN_HTML = MAIN_HTML; module.exports.swapHtml = swapHtml;
+// wait until the sequence date window is open (slow CI: never fill a window that is not there yet)
+module.exports.dlgWait = async (p, ms) => { for (let i = 0; i < (ms || 5000) / 100; i++) { if (await p.evaluate(() => !!document.querySelector('.seq-dtdlg #sd-ok'))) return true; await sleep(100); } return false; };
+// open a sequence date window by its button, retrying if a live redraw swapped the button under the click
+module.exports.dtGo = async (p, sel) => { for (let k = 0; k < 5; k++) { await p.evaluate(sel => { const b = document.querySelector(sel); if (b) b.click(); }, sel); if (await module.exports.dlgWait(p, 2500)) return true; }
+  console.log('DEBUG dtGo ' + sel + ' — no date window: ' + await p.evaluate(sel => 'button=' + !!document.querySelector(sel) + ' ticks=' + (typeof SEQV !== 'undefined' && SEQV.ticks ? JSON.stringify(Object.fromEntries(Object.entries(SEQV.ticks).map(([k, v]) => [k, [...v]]))) : '') + ' rows=' + document.querySelectorAll('tr.seq-r').length + ' toast=' + ((document.getElementById('toast') || {}).textContent || '') + ' ovl=' + [...document.querySelectorAll('.pod-ovl')].map(o => o.innerText.slice(0, 100)).join(' | '), sel)); return false; };

@@ -78,7 +78,7 @@ const { H, rec, sleep } = L;
     const a = await L.offDev(browser, X1), b = await L.offDev(browser, X2);
     // A: sequence 📅 Set the required date → 15 Dec
     await a.page.evaluate(() => seqOpen('P1')); await sleep(400);
-    await L.dtOpen(a.page, '.seq-ovl [data-seqdate="QA"]'); await sleep(200);
+    await L.dtGo(a.page, '.seq-ovl [data-seqdate="QA"]');
     await L.dtFill(a.page, { 'sd-date': '2026-12-15' });
     const wa = await L.dtWhy(a.page, 'Customer delay'); await L.dtSave(a.page); await L.closeDlg(a.page);
     // B: the board's date window — delivery 15 Dec, build = the suggestion
