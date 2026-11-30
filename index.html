@@ -3000,6 +3000,7 @@ async function lsPoll(){
   }catch(e){LST.err=e.message;}
   finally{LST.polling=false;}
   lsRescue();
+  if(n)ltiVwPoll(); // (Tester G, 30 Nov) an open 👁 View list window shows the new version when the list changed on another screen
   if(n)lsRedraw();
   if(n&&SPEC_DLG.draw&&SPEC_DLG.el&&!SPEC_DLG.el.contains(document.activeElement))SPEC_DLG.draw();
   if(n&&SEQ_DLG.draw&&SEQ_DLG.el&&document.body.contains(SEQ_DLG.el)&&!SEQ_DLG.el.contains(document.activeElement)&&!SEQ_DLG.busy)SEQ_DLG.draw();
@@ -6132,8 +6133,9 @@ async function lsViewDlg(id,opt){opt=opt||{};let l=lsList(id);if(!l)return;
   const c=lsCheckInfo(l),t=lsTbc(lsView(l.id,true).rows),chk=!!opt.check&&!c.ok&&!opt.ro; // h19: opened from ✓ Check — read the whole list, then confirm at the bottom
   // (Garry 30 Nov) opt.ro = "👁 View list" from Cutting lists to issue, before ✓ Confirm / ✓ Use: read only — no Check buttons, nothing saved
   const ov=lsDlg(`<div style="font-weight:700;color:#14335c;margin-bottom:6px">${escA(l.project||'')} — ${escA(l.name)} · Rev ${+l.rev||1}</div>
-    ${opt.ro?`<div class="lv-ro" style="margin-bottom:8px;padding:6px 10px;border:1px solid #9cbce8;background:#eaf2ff;color:#14335c;border-radius:6px;font-size:13px;font-weight:700">👁 ${escA(opt.ro===true?'Viewing only — nothing is confirmed or changed here.':opt.ro)}</div>`:''}
+    ${opt.ro?`<div class="lv-ro" style="overflow-wrap:anywhere;margin-bottom:8px;padding:6px 10px;border:1px solid #9cbce8;background:#eaf2ff;color:#14335c;border-radius:6px;font-size:13px;font-weight:700">👁 ${escA(opt.ro===true?'Viewing only — nothing is confirmed or changed here.':opt.ro)}</div>`:''}
     ${(l.wos||[]).length?`<div class="lv-wos" style="margin-bottom:6px">${(l.wos||[]).map(w=>woChip(w)).join(' ')}</div>`:''}
+    ${opt.ro&&opt.changed?`<div class="lv-changed" style="margin-bottom:8px;padding:8px 10px;border:2px solid #b42318;background:#fde8e8;color:#b42318;border-radius:6px;font-size:14px;font-weight:800">⚠ This list was changed on another screen — showing the new version.</div>`:''}
     ${chk&&opt.changed?`<div class="lv-changed" style="margin-bottom:8px;padding:8px 10px;border:2px solid #b42318;background:#fde8e8;color:#b42318;border-radius:6px;font-size:14px;font-weight:800">⚠ This list was changed on another screen while you were reading — here is the new version. Nothing was checked.</div>`:''}
     ${chk?`<div class="lv-chkh" style="margin-bottom:6px;font-size:13px;color:#14335c;font-weight:700">Read the whole list, then press <b>✓ Confirm checked</b> at the bottom.</div>`:''}
     ${!chk&&V2()&&!l.archived&&(c.need||c.ok)?`<div style="margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${l.tpl&&!c.ok?'<span class="chk-wait">Not checked</span>':lsCheckChip(l)}${c.ok&&l.createdBy?'<span style="font-size:12px;color:var(--t2)">issued by '+escA(l.createdBy)+'</span>':''}${opt.ro?'':c.ok?`<button class="btn btn-s" data-vchk="0" style="font-size:11px;padding:2px 8px">Take check away</button>`:`<button class="btn btn-g" data-vchk="1" style="font-size:12px;padding:3px 10px">✓ Check</button>`}</div>`:''}
@@ -6159,6 +6161,7 @@ async function lsViewDlg(id,opt){opt=opt||{};let l=lsList(id);if(!l)return;
   {const t0=Date.now(),oc=ov.onclick;ov.onclick=e=>{if(e.target===ov&&Date.now()-t0<350)return;oc(e);};
    const esc=e=>{if(!document.body.contains(ov)){document.removeEventListener('keydown',esc,true);return;}if(e.key!=='Escape')return;const top=[...document.querySelectorAll('.pod-ovl')].pop();if(top!==ov)return;e.preventDefault();e.stopPropagation();document.removeEventListener('keydown',esc,true);ov.remove();render();};
    document.addEventListener('keydown',esc,true);}
+  return ov;
 }
 /* Print one cutting list from its View window (Garry 13 Nov): the whole list (saw + stores rows) on A4, with its work orders,
    floor / unit / title and due date at the top, and a signature line. Opens the browser's print box in a new tab. */
@@ -6426,11 +6429,19 @@ function ltiImpKeep(){const el=document.getElementById('iprev');if(!V2()||!LTI.a
 function listsToIssueHTML(){return V2()?`<div class="lti-host">${ltiInner()}</div>`:'';}
 // Redraw: inside the import result only the panel is redrawn (a full render would clear the "Import applied" summary)
 function ltiAfter(){if(document.querySelector('#iprev .lti-host')){document.querySelectorAll('.lti-host').forEach(h=>{h.innerHTML=ltiInner();});ltiBind();updDelBadge();}else render();}
-function ltiConfirm(wos){
-  wos=wos.filter(w=>!LTI.busy.has(w));if(!wos.length)return;
+function ltiConfirm(wos,force){
+  wos=wos.filter(w=>!LTI.busy.has(w)&&!LTI.chk.has(w));if(!wos.length)return;
   officeWho(async by=>{
     const rs=new Map(ltiRows().map(r=>[r.o.wo,r]));
-    const go=wos.filter(w=>rs.get(w)&&rs.get(w).tid);
+    let go=wos.filter(w=>rs.get(w)&&rs.get(w).tid),sk=0;
+    // (Tester G, 30 Nov) a list viewed with 👁 View list and changed on another screen since: one row → ask; Confirm all green → skipped with a note
+    if(!force){const keep=[];
+      for(const w of go){const tid=rs.get(w).tid;let st=null;
+        LTI.chk.add(w);try{st=await ltiStale(w,tid);}catch(e){LTI.res[w]={err:'could not check the list for changes — '+e.message};continue;}finally{LTI.chk.delete(w);}
+        if(!st){keep.push(w);continue;}
+        if(go.length===1){ltiStaleAsk(st,()=>ltiView(tid,()=>ltiRoT(tid,w),w),()=>ltiConfirm([w],true));return;}
+        sk++;LTI.res[w]={err:'skipped — this list changed since you viewed it ('+ltiRevTxt(st)+'). Tap 👁 View list, or ↻ Retry to be asked'};}
+      go=keep;if(!go.length){ltiAfter();if(sk)toast(sk+' viewed list'+(sk!==1?'s':'')+' changed on another screen — skipped, nothing made',true);return;}}
     go.forEach(w=>{LTI.busy.add(w);delete LTI.res[w];});ltiAfter();
     let ok=0,bad=0,al=0;
     for(const w of go){const tid=rs.get(w).tid;
@@ -6440,13 +6451,17 @@ function ltiConfirm(wos){
     }
     const g1=go.length===1&&LTI.done[0]&&LTI.done[0].gotMsg;
     if(g1&&!bad){toast(g1,true);return;}
-    toast(bad?ok+' list'+(ok!==1?'s':'')+' made, '+bad+' NOT saved — tap ↻ Retry on '+(bad!==1?'those rows':'that row'):ok+' list'+(ok!==1?'s':'')+' made ✓'+(al?' ('+al+' already made on another screen)':''),!!bad);
+    const skt=sk?' · '+sk+' skipped (changed since viewed)':'';
+    toast((bad?ok+' list'+(ok!==1?'s':'')+' made, '+bad+' NOT saved — tap ↻ Retry on '+(bad!==1?'those rows':'that row'):ok+' list'+(ok!==1?'s':'')+' made ✓'+(al?' ('+al+' already made on another screen)':''))+skt,!!bad||!!sk);
   });
 }
 // "✓ Use <Excel list>": attach that uploaded list to the WO. A failure keeps WHICH list was chosen, so ↻ Retry attaches
 // the same list again (never a list from the template instead)
-function ltiUse(w,lid){if(LTI.busy.has(w))return;
-    officeWho(async by=>{LTI.busy.add(w);delete LTI.res[w];ltiAfter();
+function ltiUse(w,lid,force){if(LTI.busy.has(w)||LTI.chk.has(w))return;
+    officeWho(async by=>{
+      if(!force){let st=null;LTI.chk.add(w);try{st=await ltiStale(w,lid);}catch(e){LTI.res[w]={err:'could not check the list for changes — '+e.message,xl:lid,again:()=>ltiUse(w,lid)};ltiAfter();return;}finally{LTI.chk.delete(w);}
+        if(st){ltiStaleAsk(st,()=>ltiView(lid,ltiRoX(w),w),()=>ltiUse(w,lid,true));return;}} // (Tester G) viewed, then changed on another screen
+      LTI.busy.add(w);delete LTI.res[w];ltiAfter();
       try{const h=await lsLiveFor(w);
         if(h.length){LTI.done.unshift({wo:w,name:h[0].name,id:h[0].id||'',already:true});toast(lsHasListMsg(w,h[0]),true);}
         else{await lsReloadList(lid);const l=lsList(lid);if(!l||l.archived)throw new Error('that Excel list is no longer there');
@@ -6457,7 +6472,28 @@ function ltiUse(w,lid){if(LTI.busy.has(w))return;
       catch(e){LTI.res[w]={err:e.message,xl:lid,again:()=>ltiUse(w,lid)};}
       LTI.busy.delete(w);ltiAfter();});
 }
-function ltiView(id,ro){if(!lsList(id)){toast('That list is no longer on the planner',true);return;}lsViewDlg(id,{ro});}
+// (Tester G, 30 Nov) what was READ is what ✓ Confirm / ✓ Use makes: the version viewed for each job row is remembered (memory only)
+LTI.seen={};LTI.vw=null;LTI.chk=new Set(); // chk: rows being re-read before Confirm / Use (a double tap asks once)
+function ltiSig(id){const l=lsList(id),r=+(l&&l.rev)||1;return{rev:r,s:r+'|'+JSON.stringify(lsView(id,true).rows)};}
+function ltiRevTxt(st){return st.a!==st.b?'Rev '+st.a+' → Rev '+st.b:'Rev '+st.b+', rows changed';}
+function ltiRoT(tid,w){return 'Template "'+ltiTplName(tid)+'" — viewing only. ✓ Confirm makes '+w+'\'s list from these rows. Nothing is confirmed or changed here.';}
+function ltiRoX(w){return 'Excel list — viewing only. ✓ Use attaches it to '+w+'. Nothing is confirmed or changed here.';}
+async function ltiView(id,ro,wo,chg){if(!lsList(id)){toast('That list is no longer on the planner',true);return;}
+  const ov=await lsViewDlg(id,{ro:typeof ro==='function'?ro():ro,changed:!!chg});if(!ov)return; // ro: the strip text, or a function making it (so a refresh shows the new Rev)
+  const s=ltiSig(id);LTI.vw={id,ro,wo,ov,s:s.s};if(wo)LTI.seen[wo+'|'+id]=s;}
+// a poll brought a new version of the list in the open 👁 viewer: show the new one, with the notice
+function ltiVwPoll(){const v=LTI.vw;if(!v)return;if(!document.body.contains(v.ov)){LTI.vw=null;return;}
+  const l=lsList(v.id);if(!l||l.archived||!LST.full.has(v.id)||ltiSig(v.id).s===v.s)return;
+  v.ov.remove();ltiView(v.id,v.ro,v.wo,true);}
+// null = never viewed for this job, or unchanged since; else {a: rev viewed, b: rev now}. Re-reads the list first.
+async function ltiStale(w,id){const s=LTI.seen[w+'|'+id];if(!s||!V2())return null;
+  await lsReloadList(id);const l=lsList(id);if(!l||l.archived)return null; // gone / archived: the usual error follows
+  const n=ltiSig(id);return n.s===s.s?null:{a:s.rev,b:n.rev};}
+function ltiStaleAsk(st,view,go){
+  const ov=lsDlg(`<div class="lti-stale" style="font-weight:800;color:#b42318;font-size:15px;margin-bottom:12px;overflow-wrap:anywhere">⚠ This list changed since you viewed it (${escA(ltiRevTxt(st))}). View it again, or confirm anyway?</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-g" id="lts-v" style="min-height:44px">👁 View it again</button><button class="btn btn-s" id="lts-go" style="min-height:44px">Confirm anyway</button><button class="btn btn-s" id="lts-x" style="min-height:44px">Cancel</button></div>`,440);
+  const b=(s,f)=>{const e=ov.querySelector(s);if(e)e.onclick=()=>{ov.remove();if(f)f();else render();};};
+  b('#lts-v',view);b('#lts-go',go);b('#lts-x',null);}
 function ltiBind(){
   const q=(sel,f)=>document.querySelectorAll(sel).forEach(f);
   q('[data-lticonf]',b=>b.onclick=()=>ltiConfirm([b.dataset.lticonf]));
@@ -6465,8 +6501,8 @@ function ltiBind(){
   q('[data-ltiedit]',b=>b.onclick=()=>openListEditor(b.dataset.ltiedit));
   q('[data-ltiview]',b=>b.onclick=()=>lsViewDlg(b.dataset.ltiview));
   // (Garry 30 Nov) 👁 View list beside ✓ Confirm / ✓ Use, and on the "just confirmed" lines: read only, nothing saved
-  q('[data-ltiv]',b=>b.onclick=()=>ltiView(b.dataset.ltiv,'Template "'+ltiTplName(b.dataset.ltiv)+'" — viewing only. ✓ Confirm makes '+b.dataset.ltivwo+'\'s list from these rows. Nothing is confirmed or changed here.'));
-  q('[data-ltivx]',b=>b.onclick=()=>ltiView(b.dataset.ltivx,'Excel list — viewing only. ✓ Use attaches it to '+b.dataset.ltivwo+'. Nothing is confirmed or changed here.'));
+  q('[data-ltiv]',b=>b.onclick=()=>ltiView(b.dataset.ltiv,()=>ltiRoT(b.dataset.ltiv,b.dataset.ltivwo),b.dataset.ltivwo));
+  q('[data-ltivx]',b=>b.onclick=()=>ltiView(b.dataset.ltivx,ltiRoX(b.dataset.ltivwo),b.dataset.ltivwo));
   q('[data-ltidv]',b=>b.onclick=()=>ltiView(b.dataset.ltidv,true));
   q('[data-ltiretry]',b=>b.onclick=()=>{const w=b.dataset.ltiretry,r=LTI.res[w]||{};if(r.again)r.again();else ltiConfirm([w]);}); // ↻ Retry does the SAME thing again: an Excel list stays that Excel list, a link stays that link
   q('#lti-all',b=>b.onclick=()=>{const qm=ltiQMatch();ltiConfirm(ltiRows().filter(r=>r.lvl==='strong'&&r.tid&&(!qm||qm(r))).map(r=>r.o.wo));}); // with a search on: only the green jobs the search is showing (the number on the button)
