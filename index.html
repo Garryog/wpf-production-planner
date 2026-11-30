@@ -2245,7 +2245,7 @@ function renderBoard(app){
   // lists switch on: "📋 no list" on jobs at step 5-8 with no cutting list — red once the list is late
   const lnTd=todayLocal(),lnMap=V2()?new Map(listsNeeded().map(o=>[o.wo,lsNeedInfo(o,lnTd)])):null; /*s26: every job without a list, not only steps 5-8*/
   // spec TBC on any live list of the job (Garry, 4 Nov): a red chip on the row — it never blocks anything
-  const tbcMap=V2()?(()=>{const m=new Map();lists().forEach(l=>{const t=lsTbc(lsView(l.id).rows);if(t.length)(l.wos||[]).forEach(w=>m.set(w,[...new Set([...(m.get(w)||[]),...t])]));});return m;})():null;
+  const tbcMap=woTbcMap();
   const lnChip=o=>lsTbcChip(tbcMap&&tbcMap.get(o.wo))+woListChipHTML(o,lnMap&&lnMap.get(o.wo));
   const rowHTML=(o,member,sep)=>`<tr class="${o.colour?'c-'+o.colour:''}${woListOk(o)?' lst-ok':''}${o.hl?' hl-row':''}${sep?' grp-start':''}${member?' grp-member':''}" draggable="true" data-wo="${escA(o.wo)}">
           <td style="text-align:center">${member
@@ -2824,6 +2824,8 @@ function woListOk(o){if(typeof o==='string')o=DB.orders.find(x=>x.wo===o);return
 /* h19: the job's current Cienapps step as a small grey badge beside its WO number, on every page (read-only) */
 /* The board's list chips for a job — "📷 photo list" and "📋 no list" (red when late); n = lsNeedInfo(o) when the job needs a list
    (from listsNeeded), else nothing. Shared by the Capacity Board and the project sequence (Garry 27 Nov: one source). */
+// WO → the spec items still TBC on any live list of the job (board and sequence Progress chip); null when lists are off
+function woTbcMap(){return V2()?(()=>{const m=new Map();lists().forEach(l=>{const t=lsTbc(lsView(l.id).rows);if(t.length)(l.wos||[]).forEach(w=>m.set(w,[...new Set([...(m.get(w)||[]),...t])]));});return m;})():null;}
 function woListChipHTML(o,n){return (phHas(o)?`<span class="ph-chip" data-phwo="${escA(o.wo)}" title="A photo of the paper list is attached — tap to see it">📷 photo list</span>`:'')+(n?`<span class="ls-nochip${n.late?' late':''}" title="No cutting list yet — ${n.late?'LATE, was due':'due by'} ${n.due?fmt(n.due):'—'}">📋 no list</span>`:'');}
 function stepBadge(o,id){if(typeof o==='string')o=DB.orders.find(x=>x.wo===o);const s=o?stepShort(o.step):'';
   return s?`<span class="stp-b"${id?' id="'+escA(id)+'"':''} title="Step in Cienapps: ${escA(String(o.step).trim())}">${escA(s)}</span>`:(id?`<span class="stp-b" id="${escA(id)}" hidden></span>`:'');}
@@ -4965,15 +4967,15 @@ function seqDelHTML(o){const st=dStage(o);
   if(o.delDay)return `<span class="seq-pg seq-dl" title="Booked on Deliveries">🚚 ${escA(slotLblO(o))}</span>`;
   if(o.delv)return '<span class="seq-pg seq-dl" title="On the delivery board, not booked on a van yet">🚚 to plan</span>';
   return woInStore(o)?'<span class="seq-pg seq-dl" title="Built (7 / 8), not on a van — on the In store list">in store</span>':'';}
-function seqListHTML(o,ln){let h=woListChipHTML(o,ln);
+function seqListHTML(o,ln,tbc){let h=lsTbcChip(tbc)+woListChipHTML(o,ln); // tbc: the board's red "spec TBC" chip, same place (before the list chips)
   if(woListSet().has(o.wo))h+='<span class="seq-pg ok" title="A cutting list is on this job">📋 list ready</span>';
   else if(lsNA(o)&&!phHas(o))h+='<span class="seq-pg" title="Marked no list needed">⊘ no list needed</span>';
   if(lsChkOn()){const seen=new Set();try{lists().forEach(l=>{if(l&&!l.archived&&!l.tpl&&(l.wos||[]).includes(o.wo)){const x=lsCheckChip(l);if(x&&!seen.has(x)){seen.add(x);h+=x;}}});}catch(e){}}
   return h;}
-function seqProgress(o,ln){if(!o)return[];
+function seqProgress(o,ln,tbc){if(!o)return[];
   return[stepBadge(o),isOnHold(o)?'<span class="seq-pg seq-hold" title="Step 12 in Cienapps">⏸ ON HOLD</span>':'',o.shipBack&&o.shipBack.at?`<span class="seq-pg seq-back" title="Brought back to the board from Shipped${o.shipBack.by?' by '+escA(o.shipBack.by):''}">↩ back from Shipped</span>`:'',
-    seqDelHTML(o),seqListHTML(o,ln)].filter(Boolean);}
-function seqProgHTML(o,ln){return seqProgress(o,ln).join('');}
+    seqDelHTML(o),seqListHTML(o,ln,tbc)].filter(Boolean);}
+function seqProgHTML(o,ln,tbc){return seqProgress(o,ln,tbc).join('');}
 function seqJobsToStart(pid){return DB.orders.filter(o=>!o.manual&&o.wo&&!seqDone(o)&&specPidOfWO(o)===pid&&!seqWoRow(o.wo))
   .sort((a,b)=>String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'))||woCmp(a,b));}
 // A project's rows straight from the database (after this screen changed them, or a refusal said "stale")
@@ -4981,7 +4983,7 @@ async function seqFresh(pid){const d=await lsGet('project_seq?select=*&project_i
 function seqTitleHTML(pid){const p=LST.p.get(pid)||{name:'?'};return `<span class="seq-h">🔢 ${escA(p.name)}</span>${seqPMs(p).length?`<span class="seq-pm">· ${escA(seqPMLbl(seqPMs(p)))}</span>`:'<span class="seq-pm seq-pm-none">· no PM yet</span>'}`;}
 function seqPageHTML(pid){
   if(!seqVis()||!LST.p.has(pid))return'<div class="exp-panel">Pick a project.</div>';
-  const rows=seqRows(pid),nAll=seqRowsAll(pid).length,lnMap=rows.length?new Map(listsNeeded().map(o=>[o.wo,lsNeedInfo(o,todayLocal())])):new Map(),can=seqCanEdit(pid),lim=addDayISO(todayLocal(),seqFixedDays()),todo=can&&!nAll?seqJobsToStart(pid):[],tk=seqTicks(pid); // Start only when the project has no sequence at all (shipped rows count)
+  const rows=seqRows(pid),nAll=seqRowsAll(pid).length,lnMap=rows.length?new Map(listsNeeded().map(o=>[o.wo,lsNeedInfo(o,todayLocal())])):new Map(),tbcMap=rows.length?woTbcMap():null,can=seqCanEdit(pid),lim=addDayISO(todayLocal(),seqFixedDays()),todo=can&&!nAll?seqJobsToStart(pid):[],tk=seqTicks(pid); // Start only when the project has no sequence at all (shipped rows count)
   [...tk].forEach(id=>{if(!rows.some(r=>r.id===id))tk.delete(id);}); // a row gone / removed elsewhere is unticked
   const tr=(r,i)=>{const o=seqJob(r),fx=seqFixedAt(o),d=seqRowDate(r,o),soon=!o&&!r.wo&&r.req_date&&r.req_date<=lim;
     const wo=r.wo?`${fx?'<span class="seq-fx" title="'+(seqAskOn()?'Inside the fixed window — changes need the Production Manager':'Inside the fixed window — a reason is needed and the change is logged')+'">🔒</span> ':''}<b>${escA(r.wo)}</b>${o?(SPEC_ED.includes(ROLE)?` <button class="btn btn-s" data-woiedit="${escA(r.wo)}" style="padding:1px 7px;font-size:12px;min-height:28px" title="Correct this job's floor / unit / title / customer">✎</button>`:''):' <small class="seq-grey">(not in the planner)</small>'}`:`<span class="seq-wait">⏳ no WO yet</span>${soon?' <span class="seq-red">due soon — no WO number</span>':''}${seqWaitOld(r)?` <button class="seq-old" data-seqold="${escA(r.id)}" title="Still waiting after ${seqWaitWks()} weeks — tap to check">⏳ not in Cienapps yet?</button>`:''}`;
@@ -4990,7 +4992,7 @@ function seqPageHTML(pid){
       ${can?`<td class="seq-hd" title="${fx?'Fixed — inside the next '+seqFixedDays()+' days':'Drag to move'}">⠿</td><td class="seq-tk"><input type="checkbox" data-seqtick="${escA(r.id)}"${tk.has(r.id)?' checked':''} title="Tick for the date tools"></td>`:''}<td class="seq-n" data-l="#">${i+1}</td><td data-l="WO">${wo}${r.is_new?' <span class="seq-newb">🆕 new — place in sequence</span>':''}${(q=>q?`<div class="seq-rq" data-seqrq="${escA(q.id)}">✋ request sent — ${escA(seqReqSum(q))} · “${escA(seqReqWhy(q))}” · ${escA(q.asked_by||'')}${ROLE==='pm'&&can?` <button class="btn btn-s" data-seqrqw="${escA(q.id)}">Withdraw</button>`:''}</div>`:'')(seqReqOfRow(r.id))}</td>
       <td data-l="Floor">${escA(seqFlr(r,o))}</td><td data-l="Unit">${escA(seqUnt(r,o))}</td><td data-l="Product">${escA(r.product||'')}</td>
       <td data-l="Name">${o?`${escA(o.title||'')}${r.name&&keyTxt(r.name)!==keyTxt(o.title)?`<div class="seq-grey" style="font-size:11px" title="The name on the Cienapps upload file line">${escA(r.name)}</div>`:''}`:escA(r.name||r.descr||'')}</td><td data-l="Required">${req}${can&&(o||!r.wo)?` <button class="btn btn-s seq-dt" data-seqdate="${escA(r.id)}" title="${fx&&ROLE==='pm'?(seqAskOn()?'Inside the fixed window — needs the Production Manager':'Inside the fixed window — a reason is needed and the change is logged'):'Change the required (delivery) date'}">📅</button>`:''}</td><td data-l="Build">${o&&o.dueDate?escA(dShort(o.dueDate)):'<span class="seq-grey">—</span>'}${o?`<div class="seq-grey" style="font-size:11px" title="The week it is on the Capacity Board">${o.plannedWeek?'Wk '+escA(String(wkNum(new Date(o.plannedWeek)))):'Unscheduled'}</div>`:''}</td>
-      <td data-l="Progress" class="seq-prog">${o?seqProgHTML(o,lnMap.get(o.wo)):''}</td><td data-l="Moved">${o?movedTag(o):''}</td>
+      <td data-l="Progress" class="seq-prog">${o?seqProgHTML(o,lnMap.get(o.wo),tbcMap&&tbcMap.get(o.wo)):''}</td><td data-l="Moved">${o?movedTag(o):''}</td>
       ${can?`<td class="seq-mv"><button class="btn btn-s" data-sequp="${escA(r.id)}" title="Up one"${i?'':' disabled'}>▲</button><button class="btn btn-s" data-seqdn="${escA(r.id)}" title="Down one"${i<rows.length-1?'':' disabled'}>▼</button><button class="btn btn-s" data-seqto="${escA(r.id)}" title="Move to a position number"># Move to…</button></td>`:''}</tr>`;};
   return `<div class="exp-panel seq-pg-wrap" id="seq-pg" data-pid="${escA(pid)}">
     <div class="seq-top">${seqTitleHTML(pid)}<span style="flex:1"></span>${can&&rows.length?`<label class="seq-all" title="Moving one row moves every row of the same house (same floor + unit) with it"><input type="checkbox" id="seq-house"${SEQV.house?' checked':''}> Whole house</label>`:''}${seqUndoBtn(pid)}${can?'<button class="btn btn-s" id="seq-up" title="Load the Cienapps upload file (.xlsx / .xls / .csv): one row per line, waiting for a WO number — preview first">⬆ Cienapps file</button>':''}${lsMatCan()?`<button class="btn btn-s" data-matsopen="${escA(pid)}" style="min-height:36px" title="This project's materials — add or change them here">🧱 Materials (${lsMats(pid,'',false).length})</button>`:''}<button class="btn btn-s" id="seq-hist">📜 History</button></div>
