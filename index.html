@@ -5069,8 +5069,12 @@ function seqMoveReq(pid,id,how,redraw){
   const wos=a=>a.map(x=>(rows.find(r=>r.id===x)||{}).wo||'').filter(Boolean).join(', ');
   const aff=[...new Set(ids.concat(jumped))],nm=x=>{const r=rows.find(y=>y.id===x)||{};return r.wo||[r.floor,r.unit,r.name||r.descr].filter(Boolean).join(' ')||'a row';};
   const line=ids.map(nm).join(', ')+' from #'+(i0+1)+' to #'+(k+1)+(jumped.length?' (above '+wos(jumped)+')':'');
-  const go=why=>seqMoveDo(pid,ids,after,why,k+1,redraw).then(ok=>{ /*B7: fixed rows moved directly are counted*/
-    if(ok&&why&&(fixed.length||jumped.length))seqReqDirect(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(r=>r.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line},why,by:lqBy('')});});
+  const go=async why=>{
+    if(why&&ROLE==='pm'&&!seqAskOn()){ /*(30 Nov, B9) another screen may have sent a request for one of these rows since this screen last polled*/
+      try{await seqReqFreshP(pid);}catch(e){toast('Not moved — '+SEQ_NOREAD,true);return;}
+      const bz=aff.map(seqReqOfRow).find(Boolean);if(bz){toast('✋ Not moved — already waiting for the Production Manager ('+seqReqSum(bz)+') — withdraw that request first',true);if(redraw)redraw();return;}}
+    return seqMoveDo(pid,ids,after,why,k+1,redraw).then(ok=>{ /*B7: fixed rows moved directly are counted*/
+    if(ok&&why&&(fixed.length||jumped.length))seqReqDirect(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(r=>r.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line},why,by:lqBy('')});});};
   if(!fixed.length&&!jumped.length)return go(null);
   // fixed rows (inside the window): with the Settings tick on a PM asks the Production Manager (B7 'move' request); otherwise (30 Nov default) the PM, office and Production Manager move them with a reason
   if(ROLE==='pm'){const bz=aff.map(seqReqOfRow).find(Boolean);
@@ -5119,9 +5123,9 @@ function seqTargets(rows,dateOf){
 }
 function seqMv(t,reason,by){return moveDates(t.wos,{per:t.per},reason,by,{src:'pmseq',frozenDays:seqFixedDays(),requestOnly:ROLE==='pm'&&seqAskOn()});}
 // (30 Nov) requests off: a PM's direct change leaves out jobs still in an open (leftover) request — {t without them, busy:[wo]}
-function seqBusyCut(t){if(ROLE!=='pm'||seqAskOn())return{t,busy:[]};
-  const busy=t.wos.filter(w=>{const s=seqWoRow(w);return !!(s&&seqReqOfRow(s.id));});if(!busy.length)return{t,busy};
-  const wos=t.wos.filter(w=>!busy.includes(w)),per={};wos.forEach(w=>{per[w]=t.per[w];});return{t:{...t,wos,per},busy};}
+function seqBusyCut(t){if(ROLE!=='pm'||seqAskOn())return{t,t0:t,busy:[]};
+  const busy=t.wos.filter(w=>{const s=seqWoRow(w);return !!(s&&seqReqOfRow(s.id));});if(!busy.length)return{t,t0:t,busy};
+  const wos=t.wos.filter(w=>!busy.includes(w)),per={};wos.forEach(w=>{per[w]=t.per[w];});return{t:{...t,wos,per},t0:t,busy};} // t0: the uncut targets — Save cuts again (B5b: its result lists them)
 function seqTicks(pid){SEQV.ticks=SEQV.ticks||{};return SEQV.ticks[pid]=SEQV.ticks[pid]||new Set();}
 function seqTickBarHTML(pid,rows,tk){const n=rows.filter(r=>tk.has(r.id)).length;
   return `<div class="seq-tbar${n?' on':''}"><span class="seq-tbl-l">Tick:</span><button class="btn btn-s" data-seqtk="house" title="Every row of the same house (floor + unit) as a ticked row">Whole house</button><button class="btn btn-s" data-seqtk="block" title="Every row on the same floor / block as a ticked row">Whole block</button><button class="btn btn-s" data-seqtk="down" title="Every row from the first ticked row down">From here down</button>${n?`<button class="btn btn-s" data-seqtk="clear">✕ Clear</button><b>${n} ticked →</b>${SEQ_TOOLS.map(k=>`<button class="btn btn-g" data-seqtool="${k}">${escA(SEQ_DT_LBL[k])}</button>`).join('')}`:'<span class="seq-grey">tick rows, then pick a tool</span>'}</div>`;}
@@ -5162,13 +5166,14 @@ function seqDateDlg(pid,ids,mode,redraw){
       ||'<div style="color:var(--t3)">Nothing to change.</div>';
     const note=$('#sd-note').value.trim(),n=ok.length+t.wait.length+nrA.length;
     $('#sd-ok').disabled=!n||!why||(why==='Other'&&!note);$('#sd-ok').textContent=(nrA.length?(ok.length+t.wait.length?'✓ Save dates + send request':'✋ Send the request'):'✓ Save dates')+(n>1?' ('+n+')':'');
-    return{t,ok};
+    return{t,t0:cut.t0,ok};
   };
   ov.querySelectorAll('[data-sdwhy]').forEach(b=>b.onclick=()=>{why=b.dataset.sdwhy;ov.querySelectorAll('[data-sdwhy]').forEach(x=>{const on=x===b;x.style.background=on?'#eaf2ff':'';x.style.borderColor=on?'#1a56db':'';});prev();});
   ov.querySelectorAll('input,select').forEach(i=>['input','change'].forEach(ev=>i.addEventListener(ev,prev)));
   $('#sd-ok').onclick=async()=>{const note=$('#sd-note').value.trim();if(!why||(why==='Other'&&!note))return;
     const p=prev();if(!p)return;$('#sd-ok').disabled=true;
-    const res=await seqDatesSave(pid,p.t,{why,note},by);ov.remove();if(redraw)redraw();seqResult(res);};
+    let res;try{res=await seqDatesSave(pid,p.t0,{why,note},by);}catch(e){toast('Not saved — '+e.message,true);prev();return;}
+    ov.remove();if(redraw)redraw();seqResult(res);};
   prev();
   });
 }
@@ -5226,6 +5231,7 @@ function seqDtCalc(mode,rows,ov){
 }
 // Save: the jobs through the engine (one sched()), then the waiting rows (version-checked)
 async function seqDatesSave(pid,t0,reason,by){
+  if(ROLE==='pm'&&!seqAskOn()&&t0.wos.length){try{await seqReqFreshP(pid);}catch(e){throw new Error(SEQ_NOREAD);}} /*(30 Nov, B9) the guard below works on the database's requests, not this screen's copy*/
   const cut=seqBusyCut(t0),t=cut.t; /*(30 Nov) a request may have been sent from another screen since the preview*/
   const before={};t.wos.forEach(w=>{const o=dmFind(w);if(o)before[w]={dueDate:o.dueDate||'',delivDate:o.delivDate||'',van:!!(o.delVeh||o.delDay)};});
   const res=moveDates(t.wos,{per:t.per},reason,by,{src:'pmseq',frozenDays:seqFixedDays(),requestOnly:ROLE==='pm'&&seqAskOn()}).apply();
@@ -5345,6 +5351,10 @@ function seqReqLine(x){return[x.wo,x.dTo?'required '+(x.dFrom?dShort(x.dFrom):'�
 function seqReqSum(q){const p=(q&&q.preview)||{};if(q&&q.kind==='move')return p.line||'change the order';return(p.rows||[]).map(seqReqLine).join(' ; ')||((q&&q.wos)||[]).join(', ');}
 function seqReqPrevRow(r){return{wo:r.wo,from:r.from||'',to:r.to||'',dFrom:r.dFrom||'',dTo:r.dTo||'',van:r.vanPulled?r.slot:'',cut:r.flags&&r.flags.includes('cut-week-kept')?1:0};}
 function seqReqWhy(q){return[q.why,q.note].filter(Boolean).join(' — ');}
+/*(30 Nov, Tester ask1-direct B9) before a PM's direct change (requests off): re-read this project's requests from the database, so a
+  request sent from another screen since this one last polled is seen by the leftover guard. Throws when it can't be read.*/
+async function seqReqFreshP(pid){lsPut('seq_requests',await lsGet('seq_requests?select=*&project_id=eq.'+encodeURIComponent(pid)));seqMapsDrop();}
+const SEQ_NOREAD='the open requests could not be re-read (no connection?) — nothing changed. Check the connection and try again.';
 async function seqReqFresh(id){lsPut('seq_requests',await lsGet1('seq_requests?select=*&id=eq.'+encodeURIComponent(id)));return LST.sr.get(id)||null;}
 // version-checked PATCH that can also require a state (status=eq.open for the claim) → the new row, or null (changed meanwhile: re-read)
 async function seqReqPatch(q,patch,st){
