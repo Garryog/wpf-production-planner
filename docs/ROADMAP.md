@@ -520,3 +520,17 @@ Plan: docs/PLAN-seq-steps-shipped.md (approved 27 Nov, all three key questions =
   underneath. Build also shows the board week. Moved = the board's "🔁 moved n×" button (tap for history).
 - Installation management, when it comes, starts from the **Shipped tab** (not the sequence).
 - No Supabase change.
+
+### 30 Nov 2026 (Garry) — Project sequence: PMs change fixed jobs directly, no request (BUILT, branch feature/seq-steps-shipped)
+Garry: "remove the request for permission to change the sequence. we can look at introducing it again after a while when roll
+out is further on."
+- **Change requests are switched off by a Settings tick**, default **OFF**: Settings → "PM sequence & pre-production" → "PMs must
+  ask the Production Manager to change jobs inside the fixed window" (Admin PIN; saved as `settings.seqAsk`; missing = off).
+  Tick it later to bring the B7 requests back exactly as built.
+- Off: a PM moves / re-dates a 🔒 fixed job himself, like the office — a reason is needed and the change is logged as a
+  "direct" row (counted in the scorecard "Late changes"). Undo inside the window is logged the same way.
+- Leftover requests: a job still in an open request is not changed directly — "Waiting for the Production Manager — withdraw that
+  request first". The Production Manager's "✋ Requests" tab stays only while requests are on or a leftover is still open / not
+  applied / not recorded. All request code and the `seq_requests` table stay; no Supabase change.
+- The **✎ job-details edit on the sequence stays** (needed for P-number jobs).
+- Tests about the request flow run with `seqAsk: true` in their fake settings.
