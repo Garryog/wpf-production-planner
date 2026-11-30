@@ -28,3 +28,19 @@ the guard can be run again afterwards.
 
 Expected last line: `ALL LIST GUARD CHECKS PASSED`. Three `ERROR:` lines are expected on the way (each announced by an
 `-- expected next:` line) — they are the restore refusing on purpose.
+
+## search-path.sql — 30 Nov "fix mutable search path on 31 functions"
+
+Run: `tests/sql/run-search-path.sh` (same needs as above; makes `wpf_searchpath_test`, runs the checks, drops it again).
+`node tests/sql/search-path.test.js` (part of `tests/run-all.sh`) checks the SQL text always, and runs the shell runner too when a
+local Postgres is running (`pg_isready`), otherwise prints SKIP for that part.
+
+The runner cuts the three 30 Nov grey boxes (fix, check, undo) out of `SUPABASE_CHANGES.md` word for word. What it checks, on
+throwaway functions with the 31 names (including two versions of `pm_key`, one that already has its own search path, one name
+missing at first, plus a same-named function in another schema and a same-named procedure that must be left alone): the check
+lists the right rows before; the fix pins every version, skips the rest, and doesn't fail on the missing name; helper calls work
+with a caller path that leaves out `public`; the trigger still runs; run twice changes nothing; a later run picks up a newly
+made function; `create or replace` clears the setting and a re-run fixes it; Undo (twice) resets only what the fix added; the fix
+works again after Undo even with an empty search path; and each NOTICE line gives the right counts.
+
+Expected last lines: `ALL SEARCH PATH CHECKS PASSED` then `PASS N1 the NOTICE lines say what each run did`.
