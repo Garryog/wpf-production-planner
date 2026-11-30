@@ -2,6 +2,90 @@
 
 Weekly read-only check of the live planner (main branch + Supabase project WPF-Tracker). Newest entry at the top.
 
+## Mon 30 Nov 2026 — AMBER
+
+**Live?** Yes. Live record version 333 (237 last week), **912 jobs** (661 last week). Last save Fri 27 Nov 16:13 UTC, by John Cheevers. Three releases went live this week: #18 Project details / PM sequence (Job B), #19 safety copy in the big store, Job Cut auto-tick and "every job without a list", and #20 coded work order fold (WO-BI- / PF- / E-), on 27 Nov.
+
+**1. Data safety: OK**
+- I compared every backup from 19 Nov, each against the next, and the last against live:
+  - No due dates were blanked and no notes were lost or shortened.
+  - No hand-set hours were overwritten, and no delivery, delivered or site-ready ticks were removed.
+  - There are no duplicate WO numbers, and no coded job sits beside its main job.
+- 6 jobs "disappeared" between 26 and 27 Nov. They were Garry's renames on 26 Nov: WO-2542-18…22 became WO-BI-2542-18…22, and WO-BI-2542-17 became WO-2542-17. Nothing was lost.
+- 1 "no list needed" was undone, by Garry, on WO-BI-2542-19.
+- 1 step went back: Cienapps took WO-2661-41 off hold (step 12 to step 3), with its due date moved to 28 Dec. This is correct by design.
+- **27 Nov Cienapps import (John Cheevers):**
+  - It added 256 jobs and moved 67 to Shipped.
+  - **The 12 Elliotts Aderrig 4 jobs (WO-2762-7…12, WO-2764-7…12) flagged missing on 16 Nov are back.**
+  - 99 new jobs arrived already at step 7 (Elliotts Emmet Road, OCC Ballyburke).
+  - **2 "TRAINING CIENAPPS" test jobs are now on the live board:** WO-2862-1 and WO-2853-1.
+- Server logs for all 7 days: no failed or refused saves, no "out of date" refusals, no Postgres errors. The only error is the usual 18:00 bare 401 probe once a day.
+- Editors this week: the import (578 changes), Garry (48), John Cheevers (34), Johnny Glynn (17). On the PM sequence screens: Linas 250, John Cheevers 214, Garry 82, Alan O Grady 78.
+
+**2. Backups: AMBER (worse than last week)**
+- There are backups for 24, 25, 26 and 27 Nov (one daily, plus "before import" at 15:56).
+- **There are none for Mon 23, Sat 28, Sun 29 or Mon 30 Nov (so far).**
+- **The 27 Nov import (256 new jobs, 67 shipped) and John's edits up to 16:13 are in no backup.** The newest backup holds 656 jobs; live has 912.
+- The newest backup reads back fine and matches live for every job it holds.
+- The fix (nightly server backup, `health/2026-11-23-server-backup`) is still waiting. It still merges cleanly.
+
+**3. Supabase health: OK**
+- Pro plan, healthy. The database is 50 MB (49 MB last week).
+- The security advisor shows more than last week, because the PM sequence release added functions:
+  - 31 functions with a mutable search path (14 last week).
+  - 16 SECURITY DEFINER functions anyone can call (4 last week): the docket, list and sequence functions. These are by design until the sign-in stage.
+- Performance advisor: info notices only (7 unindexed foreign keys, 7 unused indexes). The data is small, so no action is needed.
+
+**4. Usage: AMBER**
+- **Saw soft release:** 65 lines were marked cut this week, but **all 65 by Garry**, plus 5 "send to saw", all by Garry. There were no events from a saw or stores user. 0 lines were released to stores, and stores dockets are still unused (1 test).
+- PMs are now using the project sequence screens (Linas, John Cheevers, Alan O Grady).
+- Lists: 163 live (138 last week), 25 new this week, 53 templates.
+- Of the 263 jobs at steps 4–6:
+  - 39 have a list.
+  - 121 are marked "no list needed".
+  - **103 have neither** (about 73 last week; the import added more).
+- **1 open date-change request:** John Cheevers asked on 27 Nov to bring WO-2794-1/-2/-3 forward to due **30 Nov (today)** and deliver on 3 Dec. Nobody has seen or decided it.
+- Holds: still only the two old October examples (L201, L203). 1 job is on a Cienapps hold.
+
+**5. Security: AMBER**
+- **The Drawing office PIN is still the default**, which is Garry's choice for now.
+- **New this week:** the **Pre-production PIN has never been set either**, so it is still the default. It has existed since 12 Nov; last week's check missed it.
+- The Production PIN has been changed, but to an easy-to-guess number.
+- The repo has no secret keys, emails or phone numbers. It holds only the publishable key and GRANT lines.
+
+**Last week's items**
+- None of the server-backup, Clear All guard or search-path branches has been merged yet.
+- The 4 Kilmurry/Elliotts step 7 vs 8 jobs were not re-checked.
+
+**Fixes ready (not on main)**
+- `health/2026-11-23-server-backup`: unchanged and still the top fix. It merges cleanly. Manager: GO WITH CONDITIONS.
+- `health/2026-11-30-clear-all-guard-refresh` (replaces the 16 and 23 Nov ones):
+  - It merges today's main with no conflicts and no code changes.
+  - Full suite: the same 235 failures as main.
+  - Tester added round 3 (39/42), and the 3 known failures are listed in ACCEPTED-FAILURES as pending Garry:
+    - Medium, already on live: one job edited on another screen can come back after Clear All.
+    - Low: an Admin PIN hand-stored as a number never matches.
+  - Manager: GO WITH CONDITIONS (Garry accepts the 3 failures). Before any Clear All, close or refresh the other screens.
+- `health/2026-11-30-function-search-path` (replaces the 16 Nov one):
+  - It is one re-runnable SQL block covering all 31 functions, with check and undo boxes. **Run it LAST**, after the other pending SQL.
+  - It also closes a grey box left open since 18 Nov, which was hiding the "Merged P-numbers" section of SUPABASE_CHANGES.md on GitHub.
+  - Tests: real-Postgres runs 18/18 and 20/20, all text checks pass.
+  - Side effect: PM sequence uploads take about 2× as long (1,000 lines in about 2 s). Results are the same.
+  - Manager: GO.
+
+**Process notes (Manager)**
+- This is the third week the Clear All guard has been refreshed without being merged. Merge it or drop it.
+- Once Garry agrees, delete the replaced branches: health/2026-11-16-clear-all-guard, health/2026-11-23-clear-all-guard-refresh and health/2026-11-16-function-search-path.
+
+**For Garry**
+1. **Today:** take a backup by hand (Settings → Backup, plus download a copy), and check it shows about 912 jobs. Then approve the nightly server backup.
+2. Decide on John's request for WO-2794-1/-2/-3 (due today).
+3. Remove or ignore the 2 TRAINING CIENAPPS jobs.
+4. Set the Pre-production PIN and change the Production PIN to something less obvious.
+5. Merge the Clear All refresh (accepting the 3 listed failures), then tell the office.
+6. Merge the search-path doc, and run its SQL last.
+7. Saw/Stores: the saw isn't recording its own cuts yet; Garry is doing it. Find out why.
+
 ## Mon 23 Nov 2026 — AMBER
 
 **Live?** Yes. Live record version 237, 661 jobs (616 last week). Last save Fri 20 Nov 09:13 UTC, by Garry. Five releases went live this week (#11–#15: board width, list fixes, quicker sync, green strip / step badge, Deliveries). The old-screen guard is on in the database.
