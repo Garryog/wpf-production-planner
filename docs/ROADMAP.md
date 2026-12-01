@@ -500,3 +500,18 @@ house until the next import) — to be closed in this release.
 - **Project sequence (Garry 26 Nov, NOT BUILT YET):** numbering always 1 upwards; a job's number ("#7") shown beside the work order
   everywhere the WO shows; a shipped job drops off the table and the rest renumber; shipped rows behind a "Show shipped (n)" link.
 - **Build order (Garry 26 Nov):** 1) coded work orders, 2) sequence numbers, 3) Saw and Stores day buttons + missed lists.
+
+### Deliveries: shipped jobs off, one-line van cards (Garry 30 Nov / 1 Dec 2026) — plan docs/PLAN-deliveries-shipped-compact.md
+Garry (30 Nov): "completed and shipped jobs cannot appear on the deliveries pages… they are clogging the deliveries page" and
+"when the work orders are placed on the vehicle we need to really condense the card: location, customer and title is all that
+is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To plan / Later.)
+- **E — shipped / installed / invoiced jobs are hidden from 🚚 Deliveries** (display only — nothing untagged or deleted).
+  Exception: a shipped job on a van THIS week (or an earlier week not closed) with no driver tick stays on its van with a small
+  "📦 SHIPPED" mark until 🔒 Close week; Close week files it in 📚 Past weeks as "shipped — not ticked" and does NOT send it back
+  to To plan. Loaded / on-the-road / delivered cards stay as now until the week is closed. A shipped job booked on a LATER week
+  is hidden.
+- **Brought back from Shipped, delivered again, week closed** (bug also on main): it now goes back to the 📦 Shipped tab instead of
+  coming back to the Capacity Board / sequence / totals.
+- **F — a card on a van is one line:** tick · Unit / Floor · Customer · Title · status button · ⋯ (⋯ = the full card in a window).
+  When every job in a van-day cell is for one customer, the customer shows once at the top of the cell. WO number off the line
+  (in the hover text and the ⋯ window). Pool and Later cards unchanged.

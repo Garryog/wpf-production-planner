@@ -1,0 +1,90 @@
+# Plan — Deliveries: shipped jobs off the page (E) + one-line cards on a van (F), 30 Nov / 1 Dec 2026
+
+From the Architect, approved by Garry (answers 30 Nov / 1 Dec 2026). Branch `feature/deliveries-shipped-compact` (cut from
+`main` at dcb8089). **No database change** — display rules and card layout only, inside the existing `orders` / `settings`.
+
+## In plain English
+- **E.** A job Cienapps (or the office) has already marked shipped / installed / invoiced no longer sits on the 🚚 Deliveries
+  page. Today 68 of them clog the To plan / Later pools. The only exception: a shipped job that is on a van THIS week (or an
+  earlier week not yet closed) and the driver has not ticked it — it stays on its van with a small "📦 SHIPPED" mark until
+  🔒 Close week, which files it in 📚 Past weeks as "shipped — not ticked" (it is NOT sent back to To plan). Loaded,
+  on-the-road and delivered cards stay exactly as now until the week is closed. Nothing is deleted or untagged — it is
+  only hidden.
+- **F.** A card on a van (the grid) shrinks to ONE line: tick · Unit / Floor · Customer · Title · status button · ⋯.
+  When every job in a cell is for the same customer, the customer is shown once at the top of the cell instead of on each
+  card. ⋯ opens the full card (everything the card shows today) in a window. Pool and Later cards are unchanged.
+
+## Garry's words (30 Nov)
+- "completed and shipped jobs cannot appear on the deliveries pages… they are clogging the deliveries page"
+- "when the work orders are placed on the vehicle we need to really condense the card: location, customer and title is all
+  that is needed. keep to one line if possible."
+
+Live numbers on 30 Nov: 68 Shipped-tab jobs in To plan / Later (52 at step 9, 1 at 10, 15 at 11); 1 shipped job on a van this
+week with no driver tick; 4 loaded / on the road; 4 delivered in weeks not yet closed.
+
+## E — finished jobs off Deliveries
+
+### Garry's answers
+- Hide them.
+- A shipped job on a van THIS week (or an earlier unclosed week) with no driver tick STAYS on the van with a small
+  "📦 SHIPPED" mark until 🔒 Close week; then it is filed in 📚 Past weeks as "shipped — not ticked" and NOT sent back to
+  To plan.
+- Delivered-today cards stay as now until the week is closed.
+
+### Why it happens today
+The import and `stepShipHand` set `shippedAt` but leave the delivery tag (`delv`); `delAll()` shows every tagged job unless
+`delHidden()`, which only hides on-hold jobs.
+
+### Build
+1. New `delShipOff(o)` = a Cienapps or P-number job (not a hand job) AND `woFinished(o)` AND not loaded / on the road /
+   delivered (`dStage(o)===''`) AND NOT (booked on a day AND that booking's week ≤ this week).
+   `delHidden(o)` = the on-hold rule OR `delShipOff(o)`. Everything built on `delAll` / `delOnPage` follows: the pool, the
+   van grid, `delSelPrune`, the 🚚 badge, week-tab counts, run sheets, poster, export, driver run, floor screen — each checked.
+   The import's "on hold → take off Deliveries" step keeps using the on-hold rule only (the display rule never untags).
+2. Card: a small "📦 SHIPPED" tag on a shipped job still showing on a van.
+3. 🔒 Close week: a job with `woFinished(o)` and no driver tick is archived with `sh:1` in its Past-weeks row, its van and
+   day cleared, its tag kept, no "rebook" mark, logged "Week closed — shipped in Cienapps, no driver tick". The confirm text
+   has its own count line. 📚 Past weeks shows "shipped — not ticked" for that row.
+4. Wording: the comment by `isShipped`; the "set step by hand" confirm → "it leaves Deliveries unless it is on a van this
+   week"; the Shipped tab note; the Shipped card pill uses `delOnPage(o)`.
+5. Known bug (also on main): a job brought back from Shipped (`shipBack`), delivered again, then its week closed, comes back
+   as live (sequence, Capacity Board, capacity totals) — `woFinished` ignores `delDone` once `shipBack` is set and Close week
+   clears `delDelivAt`. Fix at Close week only: when it archives a DELIVERED job that has `shipBack`, clear `shipBack` and
+   put it back on the 📦 Shipped tab (logged "delivered again — back to Shipped"). Test added.
+
+### Must not change
+Loaded / on-the-road / delivered jobs stay on their van until the week is closed; on-hold behaviour; brought-back jobs stay
+until delivered again; ↩ Back to Deliveries from Shipped and Past weeks; hand jobs (`settings.delx`); nothing deleted;
+`delv` / `delVeh` / `delDay` not wiped by the display rule; Export Changes unaffected.
+
+## F — one-line card on a van
+
+### Garry's answers
+- Line = tick · Unit / Floor badges · Customer · Title + status button.
+- When every job in a cell is for the same customer, show the customer ONCE at the top of the cell and leave it off the
+  cards (otherwise on each card, cut short with "…").
+- WO number off the line (kept in the hover title and the detail window).
+- Pool and Later cards unchanged.
+
+### Build
+1. The status-menu click body (`[data-dd]`) becomes its own function `delStatusMenu(o)`.
+2. `dchipVan(o)` is used when `dchip(o,true)` is called (the van cells already pass `true`; ignored today). The outer div
+   keeps class `dchip` (+ `dchip-v`), `data-dw`, draggable, and the colour / stage / selected / green-strip classes, so
+   select, drag, ⤵ Place, `[data-dd]` and colours work unchanged. One flex row, no wrap, "…" when too long, full text in
+   the hover title. Contents: tick; small Unit and Floor badges (separate, never run together); customer (bold; left off
+   when the cell heading shows it); title; ONE ⚠ dot only if something needs attention (on hold, date moved after loading,
+   site not confirmed, no list, 📦 shipped) with the reasons in its hover title; status button (· / L / D / ✓, at least
+   32 px); a ⋯ button.
+3. ⋯ opens `delCardDlg(wo)`: the full card as today — WO + step badge, ⓘ readiness, status, list badge / ＋ List, due date
+   + date options, ↩ Return to pool (the × action), stage line with who / when.
+4. Hand jobs (no floor / unit): reference + title.
+5. CSS for the one-line card; on Android Chrome the grid still scrolls sideways and tap targets are ≥ 32 px.
+6. Cell customer heading.
+
+### Must not change
+Drag and tick-to-select; ⤵ Place; 🚚→ Dispatch van; proof photos; driver per van; "✓ COMPLETE DELIVERY"; the driver's own
+run screen; run sheets, poster, export; Mark Loaded / Dispatched / Delivered names and stamps.
+
+## Tests
+Existing Deliveries tests whose expectations change because of E (shipped jobs used to stay on Deliveries) or F (new card
+markup on a van) are listed in the Coder's report — none are changed silently. Full suite run and compared with `main`.
