@@ -43,7 +43,7 @@ const { rec, done } = recorder('merge-d-roles');
         for (const r of ['prod', 'pm', 'driver', 'floor', 'dash', 'saw', 'stores', 'design']) {
           try { localStorage.setItem('wpfPin_' + r, '9000'); setRole(r); await new Promise(z => setTimeout(z, 200));
             const T = txt(); out[r] = { n: T.length, wos: R.filter(wo => T.includes(wo)), esc: /<b>x<\/b>/.test(document.getElementById('app').innerHTML.replace(/&lt;b&gt;x&lt;\/b&gt;/g, '')) , ...sws() };
-            if (r === 'prod') { for (const pt of ['deliv']) { prodTab = pt; render(); await new Promise(z => setTimeout(z, 200)); const T2 = txt(); out['prod-' + pt] = { n: T2.length, wos: R.filter(wo => T2.includes(wo)), ...sws() }; } prodTab = 'today'; }
+            if (r === 'prod') { for (const pt of ['deliv']) { prodTab = pt; render(); await new Promise(z => setTimeout(z, 200)); const T2 = txt(); out['prod-' + pt] = { n: T2.length, wos: R.filter(wo => T2.includes(wo)), dw: R.filter(wo => document.querySelector('.dchip[data-dw="' + wo + '"]')), ...sws() }; } prodTab = 'today'; }
           } catch (e) { out[r] = 'ERR ' + e.message; }
         }
         localStorage.setItem('wpfRole', 'office'); setRole('office'); showTab('b');
@@ -51,7 +51,8 @@ const { rec, done } = recorder('merge-d-roles');
       }, R);
       for (const [r, v] of Object.entries(roles.out)) rec(`${tag}: ${r} screen renders (no error), no raw HTML from the title`, typeof v === 'object' && v.n > 0 && !v.esc, JSON.stringify(v));
       rec(`${tag}: driver sees today's hand-shipped job (${R[0]}) — it still has to be delivered`, roles.out.driver && roles.out.driver.wos.includes(R[0]), JSON.stringify(roles.out.driver));
-      rec(`${tag}: Production Manager's 🚚 Deliveries shows the hand-shipped van jobs`, roles.out['prod-deliv'] && roles.out['prod-deliv'].wos.includes(R[0]), JSON.stringify(roles.out['prod-deliv']));
+      // re-pointed (F, 1 Dec): a van card is one line without the WO number (it is in the card's hover text / ⋯ window) — look for the card itself
+      rec(`${tag}: Production Manager's 🚚 Deliveries shows the hand-shipped van jobs (this week: ${R[0]}, ${R[1]})`, roles.out['prod-deliv'] && roles.out['prod-deliv'].dw.includes(R[0]) && roles.out['prod-deliv'].dw.includes(R[1]), JSON.stringify(roles.out['prod-deliv']));
       // floor (TV screen) and the Production Manager's Deliveries "Give reason" row are wider than 360 px on the Deliveries branch
       // before the merge too (floor also on main) — recorded as known, not merge-caused
       if (vp.width < 400) for (const [r, v] of Object.entries(roles.out)) if (r !== 'floor' && r !== 'prod-deliv') rec(`${tag}: ${r} — no sideways page scroll`, typeof v === 'object' && v.sw <= v.cw + 1, JSON.stringify(v));
