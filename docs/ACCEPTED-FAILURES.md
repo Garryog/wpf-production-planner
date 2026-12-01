@@ -273,3 +273,11 @@ No new failing check against the base run except checks that compare with "origi
 |---|---|---|
 | stage2 autotag-delivery (7 checks), stage2 coder-fixes "3: … 6 not" and "a planner untag is not undone…", dates attack6-release H1 / H2 / H3 / H5, stage2 attack-devices "first Apply re-shows the preview naming WO-1 … not WO-2" | Garry 26 Nov: a job at 6 JOB CUT COMPLETE is auto-ticked for delivery too (also one already there, at the next import). These checks say "step 6 is not ticked" or count only 7 / 8 | Tester re-points to 6 / 7 / 8 |
 | stage3 flow2-needed (2 checks), stage3 flow5-saw "board: no list chip on step 5+ … none on step 3", list-window attack3b-block-punder B4 (count) | Garry 26 Nov: EVERY live job without a list is in "lists to issue" and shows the "no list" note on the Capacity Board (was steps 5–8 or due soon). The saw / stores waiting line and the Today / Management tiles keep the old, narrower rule | Tester re-points |
+
+## 1 Dec 2026 — customer pick (branch feature/customer-pick) — out of date by decision, not app faults — pending Garry
+Full suite (415 files, fake database): 10,656 pass / 240 fail in the big run; the files that differed from the `main` run were re-run
+on their own: 10,727 pass / 239 fail. New file `tests/customer-pick/cp1-pick` 52 / 52.
+| Check(s) | Why | Fix |
+|---|---|---|
+| lists-filter attack1-filter "11 lists switch ON / OFF … screens are character-for-character the same as origin/main" (2) | the Capacity Board's New Work Order form now has "Customer *" and a "Pick customer ▾" button instead of a typing box (Garry 30 Nov) | Tester: leave the New Work Order form out of that comparison |
+| stores-docket attack2-cancel "1 Items sent report still lists the 10 Taps from the Yes-cancelled docket" | fails on `main` too when run on 1 Dec (passed in the 27 Nov run) — not caused by this branch | Tester to look (date-dependent?) |
