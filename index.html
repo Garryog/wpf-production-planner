@@ -11003,6 +11003,12 @@ function closeWeek(wk){
         nd++;
         if(o.manual){gone.add(o);return;}
         clr();delete o.delv;delete o.delVeh;delete o.delDay;delete o.delRebook;o.delDone=true;
+        /*E5: brought back from Shipped (shipBack) and delivered again — clearing delDelivAt above would make it live again
+          (woFinished only trusts a delivery after shipBack). Clear shipBack so the normal rule applies; Cienapps still at
+          9 / 10 / 11 → straight back to the 📦 Shipped tab (off the board, the sequence and the totals).*/
+        if(o.shipBack){const sb=o.shipBack,cs=String(o.cienStep||(stepIsShipped(sb.cs)?sb.cs:o.step)||'').trim();delete o.shipBack;
+          if(!o.shippedAt&&stepIsShipped(cs)){o.shippedAt=at;o.shippedStep=cs;}
+          logEdit(o,o.shippedAt?'Week closed — delivered again — back to Shipped':'Week closed — delivered again — "brought back" mark cleared (Cienapps step '+(cs||'—')+')',by);}
       }else if(delShipNT(o)){ /*E (Garry 30 Nov): shipped, no driver tick — filed in Past weeks, NOT back to To plan; the tag is kept (hidden as shipped)*/
         ns++;const lbl=slotLblO(o);
         clr();o.delVeh='';o.delDay='';delete o.delDone;
