@@ -4588,26 +4588,44 @@ function lsPickProj(title,cb){const ps=lsProjects();if(!ps.length){toast('No pro
    custPickList(): every active project (name, customer, Cienapps spellings) + every customer on a Cienapps job in the planner
    (shipped too; not P-numbers, not hand jobs). A job customer that keyProj / projForCust puts in a project is folded into that
    project's entry (shown small and grey, so the search finds it). Entry: {pid, name, cust (what is saved), vars:[other spellings]} */
-const cpKey=s=>sgPh(sgNorm(s)); // case, spaces, punctuation, "Ph 2" / "Phase 2" don't matter
+// the key two spellings share: case, spaces, punctuation, accents, "Ph 2" / "Phase 2" don't matter; a name with no letters a–z or
+// digits (emoji, non-Latin) keeps its own lower-cased text as its key, so it is still listed and found
+const cpKey=s=>{const a=String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,'');return sgPh(sgNorm(a))||a.toLowerCase().replace(/\s+/g,' ').trim();};
 function cpVar(e,n){n=String(n==null?'':n).replace(/\s+/g,' ').trim();if(!n)return;const l=n.toLowerCase();
   if(l===e.name.toLowerCase()||l===e.cust.toLowerCase()||e.vars.some(v=>v.toLowerCase()===l))return;e.vars.push(n);}
+// built again only when the jobs' customers or the projects change (a cheap fingerprint is compared on every call)
+let CP_C=null;
+function cpSig(){const a=[];(DB.orders||[]).forEach(o=>{if(o)a.push(o.wo,o.customer,o.pid||'',o.manual?1:0);});
+  const b=[];LST.p.forEach(p=>{if(p)b.push(p.id,p.name,p.customer,(p.cien_names||[]).join('\u0002'),p.active);});return a.join('\u0001')+'\u0003'+b.join('\u0001');}
 function custPickList(){
-  const ps=lsProjects(),out=[],byP=new Map(),byC=new Map(),memo=new Map();
+  const sig=cpSig();if(CP_C&&CP_C.sig===sig)return CP_C.L;
+  const ps=lsProjects(),M=projMatcher(ps),out=[],byP=new Map(),byC=new Map(),memo=new Map();
   ps.forEach(p=>{const name=String(p.name||'').replace(/\s+/g,' ').trim(),e={pid:String(p.id),name,cust:String(p.customer||'').replace(/\s+/g,' ').trim()||name,vars:[]};
     if(!e.cust)return;(p.cien_names||[]).forEach(n=>cpVar(e,n));byP.set(e.pid,e);out.push(e);});
   (DB.orders||[]).forEach(o=>{if(!o||o.manual||/^P-\d+$/i.test(String(o.wo||'').trim()))return;
     const c=String(o.customer||'').replace(/\s+/g,' ').trim();if(!c)return;
-    let k;if(o.pid)k=keyProj(o);else{if(!memo.has(c))memo.set(c,keyProj(o));k=memo.get(c);}
-    const e=k&&byP.get(String(k));if(e){cpVar(e,c);return;}
+    let k;if(o.pid)k=String(o.pid);else{if(!memo.has(c)){const p=M(c);memo.set(c,p&&p.id?String(p.id):'');}k=memo.get(c);} // = keyProj(o)
+    const e=k&&byP.get(k);if(e){cpVar(e,c);return;}
     const ck=cpKey(c);if(!ck)return;const j=byC.get(ck);if(j){cpVar(j,c);return;}
     const n={pid:'',name:c,cust:c,vars:[]};byC.set(ck,n);out.push(n);});
-  return out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+  out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+  const idx=new Map();out.forEach(e=>{e.keys=' '+[...new Set([e.name,e.cust,...e.vars].map(cpKey))].join(' | ')+' ';
+    new Set([e.name,e.cust,...e.vars].map(cpKey)).forEach(k=>{if(!k)return;if(!idx.has(k))idx.set(k,[]);idx.get(k).push(e);});});
+  CP_C={sig,L:out,idx,M,byP};return out;
 }
-// The entry a customer text (and project id) stands for — null when it is not a customer the planner knows
-function custResolve(c,pid){const k=cpKey(c);if(!k)return null;const L=custPickList(),has=e=>[e.name,e.cust,...e.vars].some(n=>cpKey(n)===k);
-  let e=pid?L.find(x=>x.pid===String(pid)&&has(x)):null;if(!e)e=L.find(x=>x.pid&&has(x))||L.find(has);
-  if(!e){const p=projForCust(c,lsProjects());if(p)e=L.find(x=>x.pid===String(p.id));}
-  return e||null;}
+// The entry a customer text (and project id) stands for — null when it is not a customer the planner knows. Never guessed
+// (Tester cp2): the project id given is used only if that project has this customer; a plain customer (no project) stays
+// plain; a customer that fits two projects and no plain entry = known, but no project.
+function custResolve(c,pid){const k=cpKey(c);if(!k)return null;custPickList();const C=CP_C,es=C.idx.get(k)||[];
+  if(pid){const e=es.find(x=>x.pid===String(pid));if(e)return e;}
+  const j=es.find(x=>!x.pid);if(j)return j;
+  const pe=es.filter(x=>x.pid);if(pe.length===1)return pe[0];
+  if(pe.length>1){const cs=[...new Set(pe.map(x=>x.cust))];return{pid:'',name:cs.length===1?cs[0]:String(c).replace(/\s+/g,' ').trim(),cust:cs.length===1?cs[0]:String(c).replace(/\s+/g,' ').trim(),vars:[]};}
+  const p=C.M(c);return p?C.byP.get(String(p.id))||null:null;}
+// the text to save as a Cienapps job's customer so that it belongs to project pid (its customer, else its name or a Cienapps
+// spelling — the first that is that project's alone); '' when none is
+function custTxtFor(pid){custPickList();const p=LST.p.get(pid);if(!p)return'';
+  for(const t of [p.customer,p.name,...(p.cien_names||[])]){const v=String(t||'').replace(/\s+/g,' ').trim(),m=v&&CP_C.M(v);if(m&&String(m.id)===String(pid))return v;}return'';}
 function custKnown(c){return !!custResolve(c);}
 function pCustOf(pid){const p=LST.p.get(pid);return p?String(p.customer||'').replace(/\s+/g,' ').trim()||String(p.name||'').replace(/\s+/g,' ').trim():'';} // a new P-number's customer = its project's
 // The save check: a create is refused (said why) when the customer is not one the planner knows — a tampered button or an old cached form
@@ -4615,7 +4633,8 @@ function custPickOk(c,what){if(custKnown(c))return true;
   toast((String(c||'').trim()?'"'+String(c).trim()+'" is not a customer the planner knows':'Pick the customer')+' — '+what+' not made. New customer? It must come in on a Cienapps import or be set up on the Projects page first.',true);return false;}
 const CP_NEW='New customer? It must come in on a Cienapps import or be set up on the Projects page first.';
 // "Pick the customer" — search box + tappable rows (like "which project?"); at most 100 rows shown; never a typed name
-function custPickDlg(title,cb){const all=custPickList(),E=escA;
+function custPickDlg(title,cb,extra){if(document.querySelector('.cp-dlg'))return null; // one picker at a time
+  const all=(extra||[]).filter(x=>x&&x.cust).map(x=>({pid:'',name:x.cust,cust:x.cust,vars:[],tag:x.tag||'',keys:' '+cpKey(x.cust)+' '})).concat(custPickList()),E=escA;
   const ov=lsDlg(`<div style="font-weight:800;color:#14335c;font-size:16px;margin-bottom:4px">${E(title||'Pick the customer')}</div>
     <div class="cp-new">${CP_NEW}</div>${V2()&&!LST.loaded?'<div class="cp-new">Projects are still loading — close this and open it again in a moment to see them.</div>':''}
     <input id="cp-q" placeholder="🔍 Search customer or project" autocomplete="off" style="${LS_INP};width:100%;margin-bottom:8px;font-size:16px"><div id="cp-l" class="pp-list"></div>`,460);
@@ -4625,8 +4644,8 @@ function custPickDlg(title,cb){const all=custPickList(),E=escA;
   ov.onclick=e=>{if(e.target.id==='pod-x'||e.target===ov)close();}; // never redraws the page behind: a half-filled form stays as it is
   const pick=x=>{close();if(x)cb({pid:x.pid,name:x.name,cust:x.cust,vars:x.vars.slice()});};
   const list=()=>{const ws=cpKey(ov.querySelector('#cp-q').value).split(' ').filter(Boolean);
-    hits=all.filter(e=>{if(!ws.length)return true;const h=[e.name,e.cust,...e.vars].map(cpKey).join(' ');return ws.every(w=>h.includes(w));});
-    ov.querySelector('#cp-l').innerHTML=hits.slice(0,100).map((e,i)=>`<button type="button" class="pp-b" data-cp="${i}"><b>${E(e.name)}</b>${e.cust.toLowerCase()!==e.name.toLowerCase()?' <span>'+E(e.cust)+'</span>':''}${e.vars.length?`<span class="cp-v">${E(e.vars.join(' · '))}</span>`:''}</button>`).join('')
+    hits=all.filter(e=>!ws.length||ws.every(w=>e.keys.includes(w)));
+    ov.querySelector('#cp-l').innerHTML=hits.slice(0,100).map((e,i)=>`<button type="button" class="pp-b" data-cp="${i}"><b>${E(e.name)}</b>${e.tag?' <span>'+E(e.tag)+'</span>':''}${e.cust.toLowerCase()!==e.name.toLowerCase()?' <span>'+E(e.cust)+'</span>':''}${e.vars.length?`<span class="cp-v">${E(e.vars.join(' · '))}</span>`:''}</button>`).join('')
       +(hits.length>100?`<div style="color:var(--t3);font-size:12px">…${hits.length-100} more — type more of the name to narrow it down</div>`:'')
       ||`<div style="color:var(--t3)">${all.length?'No customer matches — check the spelling.':'No customers yet.'}</div>`;
     ov.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>pick(hits[+b.dataset.cp]));};
@@ -4640,7 +4659,8 @@ function custPickSet(b,e){if(!b)return;e=e||{};const c=String(e.cust||'').replac
   b.title=c?(e.pid&&lsProjName(e.pid)?'Project: '+lsProjName(e.pid)+' — ':'')+'tap to pick another customer':'Pick the customer — only customers the planner already knows';}
 function custPickVal(b){return{cust:String(b&&b.dataset&&b.dataset.cust||'').trim(),pid:String(b&&b.dataset&&b.dataset.pid||'').trim()};}
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-cpf]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
-  custPickDlg(b.dataset.cpt||'Pick the customer',x=>{custPickSet(b,x);b.dispatchEvent(new Event('change'));});},true);
+  const cx=b.dataset.cpx?[{cust:b.dataset.cpx,tag:'as in Cienapps'}]:null;
+  custPickDlg(b.dataset.cpt||'Pick the customer',x=>{if(!document.body.contains(b)){toast('The form closed — open it again',true);return;}custPickSet(b,x);b.dispatchEvent(new Event('change'));},cx);},true);
 // Project Managers' Projects tab (and the same list elsewhere): every active project with its details and materials
 function lsProjHubHTML(){const ps=seqProjOrder(lsProjects().filter(p=>pmShows(p.id))),un=seqVis()?ps.filter(p=>!seqPMs(p).length).length:0;
   return `<div class="exp-panel" id="pjh"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div style="font-size:15px;font-weight:700;color:#14335c">🏗 Projects — ${ps.length}</div><input id="pjh-q" value="${escA(PJH.q)}" placeholder="🔍 Search project or customer" style="${LS_INP};width:240px;max-width:100%">${un&&ROLE!=='pm'?`<span class="seq-un">Unassigned (${un}) — no Project Manager yet, listed first</span>`:''}</div>
@@ -6667,31 +6687,35 @@ function sgNorm(s){return String(s==null?'':s).toLowerCase().replace(/&/g,' and 
 const SG_CO=new Set(['ltd','limited','homes','home','developments','development','dev','devs','construction','constructions','builders','builder','building','group','properties','property','plc','dac','uc','co','company','contractors','contracting','estates','and','the','of','ireland','t','a','ie']);
 function sgPh(n){return String(n||'').replace(/\b(?:ph|phase) ?(\d+)\b/g,'phase $1');}
 function sgPhN(n){const m=/\bphase (\d+)\b/.exec(n);return m?String(+m[1]):'';}
-function projForCust(c,projects,many){ // many (optional array): filled with the projects when two or more fit equally (L5, 10 Nov)
-  const h=sgPh(sgNorm(c));if(!h)return null;
-  const ps=(projects||[]).filter(p=>p&&p.active!==false);
-  const one=a=>{const u=[...new Set(a.map(p=>p.id))];if(u.length>1&&Array.isArray(many))u.forEach(id=>many.push(a.find(p=>p.id===id)));return u.length===1?a[0]:null;};
-  const ex=ps.filter(p=>[p.name,p.customer,...(p.cien_names||[])].some(n=>n&&sgPh(sgNorm(n))===h));
-  if(ex.length)return one(ex);
-  const hp=sgPhN(h),base=k=>k.replace(/\bphase \d+\b/g,' ').replace(/ +/g,' ').trim();
-  const phased=new Set();ps.forEach(p=>[p.name,...(p.cien_names||[])].forEach(n=>{const k=sgPh(sgNorm(n));if(sgPhN(k))phased.add(base(k));}));
-  const hw=base(h).split(' ').filter(Boolean);
-  let best=0,hit=[];
-  ps.forEach(p=>{
-    const own=new Set([p.name,p.customer,...(p.cien_names||[])].flatMap(n=>sgPh(sgNorm(n)).split(' ')));
-    if(hw.some(w=>!own.has(w)&&!SG_CO.has(w)))return; // a distinctive word this project doesn't explain
-    [p.name,...(p.cien_names||[])].forEach(n=>{const k=sgPh(sgNorm(n));if(k.length<4||!(' '+h+' ').includes(' '+k+' '))return;
-      const kp=sgPhN(k);if(hp&&!kp&&phased.has(base(k)))return; // "Parkside" for a PH2 heading when "Parkside Phase 2" exists
-      if(hp&&kp&&hp!==kp)return;
-      if(k.length>best){best=k.length;hit=[p];}else if(k.length===best)hit.push(p);});
-  });
-  if(hit.length)return one(hit);
-  // Garry (3 Nov, answer 6): a heading with ONLY the builder's name ("CAIRN HOMES LTD") links automatically when exactly one
-  // project has that builder as its customer. Every distinctive word of the heading must be in that customer's name (a phase,
-  // site or any other word = no link); two projects for the builder = none (never guessed).
-  const hd=h.split(' ').filter(w=>w&&!SG_CO.has(w));
-  if(!hd.length)return null;
-  return one(ps.filter(p=>{const cw=new Set(sgNorm(p.customer).split(' ').filter(Boolean));return cw.size&&hd.every(w=>cw.has(w));}));
+function projForCust(c,projects,many){return projMatcher(projects)(c,many);} // many (optional array): filled with the projects when two or more fit equally (L5, 10 Nov)
+// projMatcher(projects): the projForCust rule with the projects' words worked out once — for looking up many customers (customer pick)
+function projMatcher(projects){
+  const ps=(projects||[]).filter(p=>p&&p.active!==false),nk=n=>sgPh(sgNorm(n)),base=k=>k.replace(/\bphase \d+\b/g,' ').replace(/ +/g,' ').trim();
+  const P=ps.map(p=>({p,all:[p.name,p.customer,...(p.cien_names||[])].filter(Boolean).map(nk),nc:[p.name,...(p.cien_names||[])].map(nk),
+    own:new Set([p.name,p.customer,...(p.cien_names||[])].flatMap(n=>nk(n).split(' '))),cw:new Set(sgNorm(p.customer).split(' ').filter(Boolean))}));
+  const phased=new Set();P.forEach(x=>x.nc.forEach(k=>{if(sgPhN(k))phased.add(base(k));}));
+  return (c,many)=>{
+    const h=nk(c);if(!h)return null;
+    const one=a=>{const u=[...new Set(a.map(p=>p.id))];if(u.length>1&&Array.isArray(many))u.forEach(id=>many.push(a.find(p=>p.id===id)));return u.length===1?a[0]:null;};
+    const ex=P.filter(x=>x.all.some(k=>k===h)).map(x=>x.p);
+    if(ex.length)return one(ex);
+    const hp=sgPhN(h),hw=base(h).split(' ').filter(Boolean);
+    let best=0,hit=[];
+    P.forEach(x=>{
+      if(hw.some(w=>!x.own.has(w)&&!SG_CO.has(w)))return; // a distinctive word this project doesn't explain
+      x.nc.forEach(k=>{if(k.length<4||!(' '+h+' ').includes(' '+k+' '))return;
+        const kp=sgPhN(k);if(hp&&!kp&&phased.has(base(k)))return; // "Parkside" for a PH2 heading when "Parkside Phase 2" exists
+        if(hp&&kp&&hp!==kp)return;
+        if(k.length>best){best=k.length;hit=[x.p];}else if(k.length===best)hit.push(x.p);});
+    });
+    if(hit.length)return one(hit);
+    // Garry (3 Nov, answer 6): a heading with ONLY the builder's name ("CAIRN HOMES LTD") links automatically when exactly one
+    // project has that builder as its customer. Every distinctive word of the heading must be in that customer's name (a phase,
+    // site or any other word = no link); two projects for the builder = none (never guessed).
+    const hd=h.split(' ').filter(w=>w&&!SG_CO.has(w));
+    if(!hd.length)return null;
+    return one(P.filter(x=>x.cw.size&&hd.every(w=>x.cw.has(w))).map(x=>x.p));
+  };
 }
 /* suggestTpl(order, templates, projects) → {level:'strong'|'weak'|'none', pid, tid, alts:[template ids, best first], why}
    Only the project's own live templates. From the WO title and the template's name + type name it reads:
@@ -13875,7 +13899,7 @@ function openListEditor(listId,presetWo,presetPid,opt){
           let hours=parseFloat(g('me-phrs').value),hoursEstimated=false;
           if(isNaN(hours)||hours<=0){hours=estimateHours(val);hoursEstimated=true;}
           const due=g('me-pdue').value;
-          const ce=custResolve(st.pw.cust,st.pw.cpid)||{cust:st.pw.cust,pid:''}; // checked above
+          const ce=custResolve(st.pw.cust,st.pw.cpid);if(!ce||!custKnown(ce.cust)){err('"'+st.pw.cust+'" is not a customer the planner knows — the new work order was not made. '+CP_NEW);return;} // checked again at the moment of saving
           DB.orders.push({wo:pwo,...(ce.pid?{pid:ce.pid}:{}),ref:'',floor:(g('me-pfloor').value||'').trim(),unit:(g('me-punit').value||'').trim(),title:g('me-ptitle').value.trim(),customer:ce.cust,hours,hoursEstimated,
             dueDate:due,origDueDate:due,step:'Planner WO',salesRep:'',orderNo:'',value:val,plannedWeek:wkKey(new Date(due)),notes:'',colour:'',log:[{at:nowISO(),by,what:'Work order created with a typed cutting list'}]});
           orig[pwo]='';origStep[pwo]='Planner WO';
