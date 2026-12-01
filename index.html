@@ -535,11 +535,11 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dchip-v .dv-r{flex:1 1 140px}
 .dchip-v .dtick{color:#14335c;font-size:15px;padding:0 1px}
 .dchip-v.sel .dtick{color:#1a56db}
-.dchip-v .dvfu{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c}
+.dchip-v .dvfu{flex:0 1 auto;min-width:0;max-width:9em;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c}
 .dchip-v .dvfu.fu-un{background:#14335c;border-color:#14335c;color:#fff;font-size:11px;font-weight:800}
 .dchip-v .dv-ref{flex:0 0 auto;font-family:monospace;font-size:11px;font-weight:700;color:#5b3fb3}
 .dchip-v .dv-c{flex:0 1 auto;min-width:52px;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:#0f1b2d}
-.dchip-v .dv-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#0f1b2d}
+.dchip-v .dv-t,.dchip.dchip-v .dv-t.dchip-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;line-height:1.2;-webkit-line-clamp:unset}/*dchip-t kept on the title so older checks find it*/
 .dchip-v .dv-warn{flex:0 0 auto;color:#b42318;font-weight:800;cursor:help;padding:0 1px}
 .dchip-v button{flex:0 0 auto;background:none;border:none;cursor:pointer;font-size:14px;line-height:1;min-width:32px;min-height:32px;padding:0 3px;border-radius:5px;color:#4a5568}
 .dchip-v button:hover{background:#dde3ea;color:var(--text)}
@@ -10499,7 +10499,7 @@ function dchipVan(o,noCust){
   const why=delAttn(o);
   const tip=[o.wo+(man?' (added by hand)':''),fuLbl(o),cu,o.title||'',st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',...why].filter(Boolean).join(' · ');
   return `<div class="dchip dchip-v${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${man?' manual':''}${sel?' sel':''}${!man&&woListOk(o)?' lst-ok':''}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(tip)} — click to select · drag onto a day · ⋯ full card">
-    <span class="dv-l"><span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>${man?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}${noCust||!cu?'':`<b class="dv-c">${escA(cu)}</b>`}</span><span class="dv-r"><span class="dv-t">${escA(o.title||'')||'—'}</span>${why.length?`<span class="dv-warn" title="${escA(why.join(' · '))}" aria-label="${escA(why.join(' · '))}">⚠</span>`:''}<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':'·'}</button><button class="dv-more" data-dcard="${escA(o.wo)}" title="Full card — WO, readiness, list, dates, return to pool" aria-label="Full card">⋯</button></span></div>`;
+    <span class="dv-l"><span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>${man?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">Unit ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">Floor ${escA(f)}</span>`:''}${noCust||!cu?'':`<b class="dv-c">${escA(cu)}</b>`}</span><span class="dv-r"><span class="dv-t dchip-t">${escA(o.title||'')||'—'}</span>${why.length?`<span class="dv-warn" title="${escA(why.join(' · '))}" aria-label="${escA(why.join(' · '))}">⚠</span>`:''}<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':'·'}</button><button class="dv-more" data-dcard="${escA(o.wo)}" title="Full card — WO, readiness, list, dates, return to pool" aria-label="Full card">⋯</button></span></div>`;
 }
 /* the customer shown once at the top of a van-day cell when every job in it is for that customer ('' = show it on each card) */
 function delCellCust(cj){const cs=[...new Set(cj.map(o=>String(o.customer||'').trim()))];return cj.length&&cs.length===1?cs[0]:'';}

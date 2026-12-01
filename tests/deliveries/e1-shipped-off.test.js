@@ -36,7 +36,9 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
     const out = {
       all: delAll().map(o => o.wo).sort(), badge: document.getElementById('delcnt').textContent,
       pool: chips('#dpool .dchip').sort(), grid: chips('.del-grid .dchip').sort(),
-      ship3: c3 ? /📦 SHIPPED/.test(c3.innerHTML) : null, ship5: c5 ? /📦 SHIPPED/.test(c5.innerHTML) : null,
+      // F: on a van the mark is in the one-line card's ⚠ (hover text) and in the full card (⋯ window = dchip)
+      ship3: c3 ? /📦 Shipped/.test((c3.querySelector('.dv-warn') || {}).title || '') && /📦 SHIPPED/.test(dchip(g('WO-3003-1'))) : null,
+      ship5: c5 ? /📦 Shipped/.test((c5.querySelector('.dv-warn') || {}).title || '') || /📦 SHIPPED/.test(dchip(g('WO-3005-1'))) : null,
       data: ['WO-3001-1', 'WO-3004-1', 'WO-3007-1', 'P-1001'].map(w => { const o = g(w); return w + ':' + o.delv + ':' + (o.delVeh || '') + ':' + (o.delDay || '') + ':' + (o.delWk || ''); }),
       onPage: ['WO-3001-1', 'WO-3003-1', 'WO-3004-1', 'JOB-M1'].map(w => w + '=' + delOnPage(findDel(w))),
       tab1: (document.querySelector('[data-deltab="1"] .n') || {}).textContent,
