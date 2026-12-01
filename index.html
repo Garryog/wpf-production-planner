@@ -10478,6 +10478,52 @@ function dchip(o){ /*d19-1: the customer band is on every card now (showCust gon
   </div>`;
 }
 
+/* Status menu: plain-words choices instead of a cryptic cycle — no more silent mis-click to DELIVERED (F1: its own function, used
+   by the card's status button on a pool card, on a one-line van card and in the ⋯ full-card window) */
+function delStatusMenu(o){
+  const st=dStage(o);
+  const ov=document.createElement('div');ov.className='pod-ovl';
+  const dis='disabled style="opacity:.4;cursor:default"';
+  ov.innerHTML=`<div class="pod-in" style="min-width:min(400px,92vw)">
+    <div style="font-weight:800;color:#14335c;margin-bottom:2px">${escA(o.wo)}${o.manual?'':stepBadge(o)} — ${escA(o.title||'')}</div>
+    <div style="font-size:12px;color:var(--t3);margin-bottom:10px">Current status: <b>${st?dStageLbl[st]:'planned'}</b>${dStageTime(o)?' '+dStageTime(o):''}</div>
+    <button class="rbtn" data-st="load" ${st?dis:''} style="justify-content:center">📦 Mark LOADED</button>
+    <button class="rbtn" data-st="disp" ${st==='disp'||st==='deliv'?dis:''} style="justify-content:center">🚚 Mark DISPATCHED — left the factory</button>
+    <button class="rbtn" data-st="deliv" ${st==='deliv'?dis:''} style="justify-content:center">✅ Mark DELIVERED (records who)</button>
+    ${st?`<button class="rbtn" data-st="clear" style="justify-content:center">↩ Clear status</button>`:''}
+    <div style="text-align:right;margin-top:6px"><button class="btn btn-s" id="pod-x">Cancel</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
+  ov.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{
+    if(x.disabled)return;
+    const a=x.dataset.st;
+    if(a==='load'){o.delLoadedAt=new Date().toISOString();toast(o.wo+' marked LOADED');}
+    else if(a==='disp'){
+      if(!confirmPartLoad([o])){ov.remove();return;}
+      if(!o.delLoadedAt)o.delLoadedAt=new Date().toISOString();
+      o.delDispAt=new Date().toISOString();toast(o.wo+' DISPATCHED — left the factory');
+    }
+    else if(a==='deliv'){
+      ov.remove();
+      pickName('driver','Delivered — '+o.wo,by=>{
+        const now=new Date().toISOString();
+        if(!o.delLoadedAt)o.delLoadedAt=now;if(!o.delDispAt)o.delDispAt=now;
+        o.delDelivAt=now;o.delDone=true;o.delivBy=by;
+        sched();render();toast(o.wo+' DELIVERED ✓ by '+by);
+      });
+      return;
+    }
+    else{ /*d19-5: ↩ Clear status asks first, and who — logged on the job*/
+      ov.remove();
+      if(!confirm('Clear the '+dStageLbl[st]+' status of '+o.wo+'?\n\nThe loaded / dispatched / delivered times and names come off this card (they are kept in its history). It goes back to "planned" on its van and day.'))return;
+      officeWho(by=>{const x=findDel(o.wo);if(!x){render();return;}const s0=dStage(x);if(!s0){render();return;}
+        logEdit(x,'Delivery status cleared (was '+dStageLbl[s0]+delStampTxt(x)+')',by);
+        delete x.delLoadedAt;delete x.delDispAt;delete x.delDelivAt;delete x.ldBy;delete x.delivBy;x.delDone=false;
+        sched();render();toast(o.wo+' status cleared ('+by+')');},()=>render(),true);
+      return;}
+    ov.remove();sched();render();
+  });
+}
 function renderDeliveries(app){
   delSelPrune(); /*v-deliv attack5*/
   const tagged=delAll();
@@ -10684,52 +10730,8 @@ function renderDeliveries(app){
   const swk=document.getElementById('selwk');if(swk)swk.onclick=()=>wkPickDlg(delSelLive()); /*v-deliv D3; attack5 — the ones that can't move go along only to be listed "not moved" with why*/
   document.querySelectorAll('[data-wknext]').forEach(b=>b.onclick=e=>{e.stopPropagation();wkMoveDo([b.dataset.wknext],b.dataset.wk);});
   document.querySelectorAll('[data-wkpick]').forEach(b=>b.onclick=e=>{e.stopPropagation();wkPickDlg([b.dataset.wkpick]);});
-  // Status menu: plain-words choices instead of a cryptic cycle — no more silent mis-click to DELIVERED
-  document.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{
-    const o=findDel(b.dataset.dd);if(!o)return;
-    const st=dStage(o);
-    const ov=document.createElement('div');ov.className='pod-ovl';
-    const dis='disabled style="opacity:.4;cursor:default"';
-    ov.innerHTML=`<div class="pod-in" style="min-width:min(400px,92vw)">
-      <div style="font-weight:800;color:#14335c;margin-bottom:2px">${escA(o.wo)}${o.manual?'':stepBadge(o)} — ${escA(o.title||'')}</div>
-      <div style="font-size:12px;color:var(--t3);margin-bottom:10px">Current status: <b>${st?dStageLbl[st]:'planned'}</b>${dStageTime(o)?' '+dStageTime(o):''}</div>
-      <button class="rbtn" data-st="load" ${st?dis:''} style="justify-content:center">📦 Mark LOADED</button>
-      <button class="rbtn" data-st="disp" ${st==='disp'||st==='deliv'?dis:''} style="justify-content:center">🚚 Mark DISPATCHED — left the factory</button>
-      <button class="rbtn" data-st="deliv" ${st==='deliv'?dis:''} style="justify-content:center">✅ Mark DELIVERED (records who)</button>
-      ${st?`<button class="rbtn" data-st="clear" style="justify-content:center">↩ Clear status</button>`:''}
-      <div style="text-align:right;margin-top:6px"><button class="btn btn-s" id="pod-x">Cancel</button></div></div>`;
-    document.body.appendChild(ov);
-    ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
-    ov.querySelectorAll('[data-st]').forEach(x=>x.onclick=()=>{
-      if(x.disabled)return;
-      const a=x.dataset.st;
-      if(a==='load'){o.delLoadedAt=new Date().toISOString();toast(o.wo+' marked LOADED');}
-      else if(a==='disp'){
-        if(!confirmPartLoad([o])){ov.remove();return;}
-        if(!o.delLoadedAt)o.delLoadedAt=new Date().toISOString();
-        o.delDispAt=new Date().toISOString();toast(o.wo+' DISPATCHED — left the factory');
-      }
-      else if(a==='deliv'){
-        ov.remove();
-        pickName('driver','Delivered — '+o.wo,by=>{
-          const now=new Date().toISOString();
-          if(!o.delLoadedAt)o.delLoadedAt=now;if(!o.delDispAt)o.delDispAt=now;
-          o.delDelivAt=now;o.delDone=true;o.delivBy=by;
-          sched();render();toast(o.wo+' DELIVERED ✓ by '+by);
-        });
-        return;
-      }
-      else{ /*d19-5: ↩ Clear status asks first, and who — logged on the job*/
-        ov.remove();
-        if(!confirm('Clear the '+dStageLbl[st]+' status of '+o.wo+'?\n\nThe loaded / dispatched / delivered times and names come off this card (they are kept in its history). It goes back to "planned" on its van and day.'))return;
-        officeWho(by=>{const x=findDel(o.wo);if(!x){render();return;}const s0=dStage(x);if(!s0){render();return;}
-          logEdit(x,'Delivery status cleared (was '+dStageLbl[s0]+delStampTxt(x)+')',by);
-          delete x.delLoadedAt;delete x.delDispAt;delete x.delDelivAt;delete x.ldBy;delete x.delivBy;x.delDone=false;
-          sched();render();toast(o.wo+' status cleared ('+by+')');},()=>render(),true);
-        return;}
-      ov.remove();sched();render();
-    });
-  });
+  // Status menu (delStatusMenu)
+  document.querySelectorAll('[data-dd]').forEach(b=>b.onclick=()=>{const o=findDel(b.dataset.dd);if(o)delStatusMenu(o);}); /*F1: the menu is delStatusMenu*/
   // Dispatch a whole van load at once
   document.querySelectorAll('[data-cdisp]').forEach(b=>b.onclick=()=>{
     const parts=b.dataset.cdisp.split('|');
