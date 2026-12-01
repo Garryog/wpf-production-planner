@@ -500,3 +500,14 @@ house until the next import) — to be closed in this release.
 - **Project sequence (Garry 26 Nov, NOT BUILT YET):** numbering always 1 upwards; a job's number ("#7") shown beside the work order
   everywhere the WO shows; a shipped job drops off the table and the rest renumber; shipped rows behind a "Show shipped (n)" link.
 - **Build order (Garry 26 Nov):** 1) coded work orders, 2) sequence numbers, 3) Saw and Stores day buttons + missed lists.
+
+### Customer must be picked, never typed (Garry 30 Nov + answers 1 Dec) — plan docs/PLAN-customer-pick.md, branch feature/customer-pick
+- Garry (30 Nov): "when creating a new Planner work order, you must only be able to select existing customers."
+- (1 Dec) Applies to ALL of: Capacity Board ＋ New Work Order; cutting-list window ＋ New P-number (both editors); Deliveries
+  ＋ Add Job (hand jobs); the Admin-PIN ✎ Job details customer correction.
+- A brand-new customer must come in on a Cienapps import or be set up on the Projects page first (the Projects page stays free text).
+- Existing customers = every active project (name, customer, Cienapps spellings) + every customer on a Cienapps job in the planner
+  (shipped included; not P-numbers, not hand jobs). Spellings that match a project are one entry, shown small and grey under it.
+  Picking saves the project's customer text and its project link (pid).
+- Unchanged: Cienapps imports bring new customers freely; making a project from a WO's customer; P-number numbering and the
+  same-house / twin / merge checks; existing P-numbers and hand jobs.
