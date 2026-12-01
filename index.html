@@ -238,7 +238,7 @@ button.due-tag{cursor:pointer;min-height:26px}button.due-tag:hover{outline:2px s
 .spec-tbl tr.spec-not-specified td:first-child{border-left:4px solid #b42318}.spec-tbl tr.spec-proposed td:first-child{border-left:4px solid #e0a43a}.spec-tbl tr.spec-signed-off td:first-child{border-left:4px solid #0d6e46}.spec-tbl tr.spec-other td:first-child{border-left:4px solid #c9d2de}
 .spec-ro{padding:4px 0;font-size:13px}.spec-act{white-space:nowrap}
 .pjh-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--b2);padding:8px 2px}.pjh-n{flex:1;min-width:200px}.pjh-n span{font-size:12px;color:var(--t3);margin-left:6px}.pjh-n .spec-chip{color:#fff;margin-left:0;display:inline-block}.pjh-b{display:flex;gap:6px;flex-wrap:wrap}
-.pp-list{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}.pp-b{text-align:left;padding:10px 12px;border:1px solid var(--b2);border-radius:6px;background:#fff;font-size:14px;cursor:pointer}.pp-b span{font-size:12px;color:var(--t3)}
+.pp-list{display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}.pp-b{text-align:left;padding:10px 12px;border:1px solid var(--b2);border-radius:6px;background:#fff;font-size:14px;cursor:pointer}.pp-b span{font-size:12px;color:var(--t3)}.pp-b .cp-v{display:block;font-size:11px;color:var(--t3);margin-top:2px}.cp-new{font-size:12px;color:var(--t2);margin-bottom:8px}.cp-f{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.cp-f:not(.on){color:#8a5a00;border-color:#e0b252}
 .wo-ed{padding:6px 8px;border:1px solid var(--b2);border-radius:6px;font-size:13px;color:#14335c;min-height:33px;box-sizing:border-box;width:0;min-width:100%;background:#fff}.wo-ed.wo-ov{border-color:#e0a43a;background:#fff8e6}.wo-ovn{font-size:11px;color:#8a5a00;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wo-ovn button{min-width:28px;min-height:24px;border:none;background:none;color:#1a56db;cursor:pointer;font-size:11px;padding:0 2px;text-decoration:underline}
 @media(max-width:699px){.mt-tbl thead{display:none}.mt-tbl,.mt-tbl tbody,.mt-tbl tr,.mt-tbl td{display:block;width:100%;box-sizing:border-box}.mt-tbl tr{border:1px solid var(--b2);border-radius:6px;margin-bottom:8px;padding:6px}.mt-tbl td{border:none!important;padding:3px 2px}.mt-tbl td:empty{display:none}.mt-tbl input:not([type=checkbox]),.mt-tbl select{width:100%!important;min-height:40px;font-size:15px;box-sizing:border-box}.mt-tbl input[type=checkbox]{width:26px;height:26px;vertical-align:middle}.mt-tbl td:nth-child(4):not(:empty)::before{content:'Active (untick to retire) ';font-size:13px;color:var(--t3)}.mt-tbl .btn{min-height:40px;min-width:90px;font-size:14px!important}.spec-sub .btn{min-height:40px}.spec-tab{min-height:40px}.spec-addf input,.spec-addf select,.spec-addf .btn{min-height:40px;flex:1 1 100%}.wo-ovn button{min-width:44px;min-height:40px;font-size:14px}.spec-tbl thead{display:none}.spec-tbl,.spec-tbl tbody,.spec-tbl tr,.spec-tbl td{display:block;width:100%;box-sizing:border-box}.spec-tbl tr{border:1px solid var(--b2);border-radius:6px;margin-bottom:8px;padding:6px}.spec-tbl td{border:none!important;padding:3px 2px}.spec-tbl td[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font-size:11px;color:var(--t3);font-weight:700}.spec-tbl .btn{min-height:40px}.spec-tbl select,.spec-tbl input{min-height:40px;font-size:15px}.pjh-b .btn{min-height:40px}}
 .tbc-chip{display:inline-block;margin-left:4px;font-size:11px;font-weight:800;border-radius:4px;padding:1px 6px;background:#c0392b;color:#fff;white-space:normal;vertical-align:middle}
@@ -4566,6 +4566,65 @@ function lsPickProj(title,cb){const ps=lsProjects();if(!ps.length){toast('No pro
   const list=()=>{const q=ov.querySelector('#pp-q').value.trim().toLowerCase();ov.querySelector('#pp-l').innerHTML=ps.filter(p=>!q||[p.name,p.customer].join(' ').toLowerCase().includes(q)).map(p=>`<button class="pp-b" data-pp="${escA(p.id)}"><b>${escA(p.name)}</b>${p.customer&&p.customer!==p.name?' <span>'+escA(p.customer)+'</span>':''}</button>`).join('')||'<div style="color:var(--t3)">No project matches.</div>';
     ov.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{ov.remove();cb(b.dataset.pp);});};
   ov.querySelector('#pp-q').oninput=list;list();}
+/* ---------- Customer pick (Garry 30 Nov, answers 1 Dec): a job made by hand in the planner (board ＋ New Work Order, list window
+   ＋ New P-number, Deliveries ＋ Add Job) and the Admin ✎ customer correction take an EXISTING customer — picked, never typed.
+   A brand-new customer comes in on a Cienapps import or is set up on the Projects page first.
+   custPickList(): every active project (name, customer, Cienapps spellings) + every customer on a Cienapps job in the planner
+   (shipped too; not P-numbers, not hand jobs). A job customer that keyProj / projForCust puts in a project is folded into that
+   project's entry (shown small and grey, so the search finds it). Entry: {pid, name, cust (what is saved), vars:[other spellings]} */
+const cpKey=s=>sgPh(sgNorm(s)); // case, spaces, punctuation, "Ph 2" / "Phase 2" don't matter
+function cpVar(e,n){n=String(n==null?'':n).replace(/\s+/g,' ').trim();if(!n)return;const l=n.toLowerCase();
+  if(l===e.name.toLowerCase()||l===e.cust.toLowerCase()||e.vars.some(v=>v.toLowerCase()===l))return;e.vars.push(n);}
+function custPickList(){
+  const ps=lsProjects(),out=[],byP=new Map(),byC=new Map(),memo=new Map();
+  ps.forEach(p=>{const name=String(p.name||'').replace(/\s+/g,' ').trim(),e={pid:String(p.id),name,cust:String(p.customer||'').replace(/\s+/g,' ').trim()||name,vars:[]};
+    if(!e.cust)return;(p.cien_names||[]).forEach(n=>cpVar(e,n));byP.set(e.pid,e);out.push(e);});
+  (DB.orders||[]).forEach(o=>{if(!o||o.manual||/^P-\d+$/i.test(String(o.wo||'').trim()))return;
+    const c=String(o.customer||'').replace(/\s+/g,' ').trim();if(!c)return;
+    let k;if(o.pid)k=keyProj(o);else{if(!memo.has(c))memo.set(c,keyProj(o));k=memo.get(c);}
+    const e=k&&byP.get(String(k));if(e){cpVar(e,c);return;}
+    const ck=cpKey(c);if(!ck)return;const j=byC.get(ck);if(j){cpVar(j,c);return;}
+    const n={pid:'',name:c,cust:c,vars:[]};byC.set(ck,n);out.push(n);});
+  return out.sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:'base'}));
+}
+// The entry a customer text (and project id) stands for — null when it is not a customer the planner knows
+function custResolve(c,pid){const k=cpKey(c);if(!k)return null;const L=custPickList(),has=e=>[e.name,e.cust,...e.vars].some(n=>cpKey(n)===k);
+  let e=pid?L.find(x=>x.pid===String(pid)&&has(x)):null;if(!e)e=L.find(x=>x.pid&&has(x))||L.find(has);
+  if(!e){const p=projForCust(c,lsProjects());if(p)e=L.find(x=>x.pid===String(p.id));}
+  return e||null;}
+function custKnown(c){return !!custResolve(c);}
+function pCustOf(pid){const p=LST.p.get(pid);return p?String(p.customer||'').replace(/\s+/g,' ').trim()||String(p.name||'').replace(/\s+/g,' ').trim():'';} // a new P-number's customer = its project's
+// The save check: a create is refused (said why) when the customer is not one the planner knows — a tampered button or an old cached form
+function custPickOk(c,what){if(custKnown(c))return true;
+  toast((String(c||'').trim()?'"'+String(c).trim()+'" is not a customer the planner knows':'Pick the customer')+' — '+what+' not made. New customer? It must come in on a Cienapps import or be set up on the Projects page first.',true);return false;}
+const CP_NEW='New customer? It must come in on a Cienapps import or be set up on the Projects page first.';
+// "Pick the customer" — search box + tappable rows (like "which project?"); at most 100 rows shown; never a typed name
+function custPickDlg(title,cb){const all=custPickList(),E=escA;
+  const ov=lsDlg(`<div style="font-weight:800;color:#14335c;font-size:16px;margin-bottom:4px">${E(title||'Pick the customer')}</div>
+    <div class="cp-new">${CP_NEW}</div>${V2()&&!LST.loaded?'<div class="cp-new">Projects are still loading — close this and open it again in a moment to see them.</div>':''}
+    <input id="cp-q" placeholder="🔍 Search customer or project" autocomplete="off" style="${LS_INP};width:100%;margin-bottom:8px;font-size:16px"><div id="cp-l" class="pp-list"></div>`,460);
+  ov.classList.add('cp-dlg');let hits=[];
+  const close=()=>{ov.remove();window.removeEventListener('keydown',esc,true);};
+  const esc=e=>{if(e.key==='Escape'&&document.body.contains(ov)){e.preventDefault();e.stopImmediatePropagation();close();}};window.addEventListener('keydown',esc,true);
+  ov.onclick=e=>{if(e.target.id==='pod-x'||e.target===ov)close();}; // never redraws the page behind: a half-filled form stays as it is
+  const pick=x=>{close();if(x)cb({pid:x.pid,name:x.name,cust:x.cust,vars:x.vars.slice()});};
+  const list=()=>{const ws=cpKey(ov.querySelector('#cp-q').value).split(' ').filter(Boolean);
+    hits=all.filter(e=>{if(!ws.length)return true;const h=[e.name,e.cust,...e.vars].map(cpKey).join(' ');return ws.every(w=>h.includes(w));});
+    ov.querySelector('#cp-l').innerHTML=hits.slice(0,100).map((e,i)=>`<button type="button" class="pp-b" data-cp="${i}"><b>${E(e.name)}</b>${e.cust.toLowerCase()!==e.name.toLowerCase()?' <span>'+E(e.cust)+'</span>':''}${e.vars.length?`<span class="cp-v">${E(e.vars.join(' · '))}</span>`:''}</button>`).join('')
+      +(hits.length>100?`<div style="color:var(--t3);font-size:12px">…${hits.length-100} more — type more of the name to narrow it down</div>`:'')
+      ||`<div style="color:var(--t3)">${all.length?'No customer matches — check the spelling.':'No customers yet.'}</div>`;
+    ov.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>pick(hits[+b.dataset.cp]));};
+  const qi=ov.querySelector('#cp-q');qi.oninput=list;qi.onkeydown=e=>{if(e.key==='Enter'&&hits.length===1){e.preventDefault();pick(hits[0]);}};
+  list();setTimeout(()=>{if(document.body.contains(ov))qi.focus();},0);return ov;}
+// The customer "box": a button showing the chosen customer; the value is held in data-cust / data-pid (read with custPickVal)
+function custPickField(id,cust,pid,sty){cust=String(cust||'').trim();
+  return `<button type="button" class="btn btn-s cp-f${cust?' on':''}" id="${escA(id)}" data-cpf="1" data-cust="${escA(cust)}" data-pid="${escA(cust&&pid||'')}" title="${cust?'Tap to pick another customer':'Pick the customer — only customers the planner already knows'}" style="${sty||''}">${cust?escA(cust)+' ▾':'Pick customer ▾'}</button>`;}
+function custPickSet(b,e){if(!b)return;e=e||{};const c=String(e.cust||'').replace(/\s+/g,' ').trim();
+  b.dataset.cust=c;b.dataset.pid=c&&e.pid?String(e.pid):'';b.textContent=c?c+' ▾':'Pick customer ▾';b.classList.toggle('on',!!c);
+  b.title=c?(e.pid&&lsProjName(e.pid)?'Project: '+lsProjName(e.pid)+' — ':'')+'tap to pick another customer':'Pick the customer — only customers the planner already knows';}
+function custPickVal(b){return{cust:String(b&&b.dataset&&b.dataset.cust||'').trim(),pid:String(b&&b.dataset&&b.dataset.pid||'').trim()};}
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-cpf]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
+  custPickDlg(b.dataset.cpt||'Pick the customer',x=>{custPickSet(b,x);b.dispatchEvent(new Event('change'));});},true);
 // Project Managers' Projects tab (and the same list elsewhere): every active project with its details and materials
 function lsProjHubHTML(){const ps=seqProjOrder(lsProjects().filter(p=>pmShows(p.id))),un=seqVis()?ps.filter(p=>!seqPMs(p).length).length:0;
   return `<div class="exp-panel" id="pjh"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><div style="font-size:15px;font-weight:700;color:#14335c">🏗 Projects — ${ps.length}</div><input id="pjh-q" value="${escA(PJH.q)}" placeholder="🔍 Search project or customer" style="${LS_INP};width:240px;max-width:100%">${un&&ROLE!=='pm'?`<span class="seq-un">Unassigned (${un}) — no Project Manager yet, listed first</span>`:''}</div>
