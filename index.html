@@ -2360,7 +2360,7 @@ function renderBoard(app){
     <div style="font-size:13px;font-weight:800;color:#7c5cd6;margin-bottom:8px">New planner work order — numbered automatically (P-…), identified in purple, follows the full workflow (board → cutting lists → delivery → driver), never altered or removed by Cienapps imports.</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
       <div><label class="pwo-l">Title *</label><input id="pwo-title" placeholder="e.g. REPLACEMENT DOORS HOUSE 12" style="width:260px"></div>
-      <div><label class="pwo-l">Customer</label><input id="pwo-cust" style="width:160px"></div>
+      <div><label class="pwo-l">Customer *</label>${custPickField('pwo-cust','','','width:200px')}</div>
       <div><label class="pwo-l">Floor</label><input id="pwo-floor" style="width:60px"></div>
       <div><label class="pwo-l">Unit</label><input id="pwo-unit" style="width:60px"></div>
       <div><label class="pwo-l">Value €</label><input id="pwo-val" type="number" min="0" style="width:90px"></div>
@@ -2463,11 +2463,14 @@ function renderBoard(app){
     const title=g('pwo-title'),due=g('pwo-due');
     if(!title){toast('Give the work order a title');document.getElementById('pwo-title').focus();return;}
     if(!due){toast('Set the due date — it drives cutting deadlines and the delivery plan');document.getElementById('pwo-due').focus();return;}
+    // Garry 30 Nov: an existing customer, picked (never typed) — checked again here (a tampered or old cached form is refused)
+    const cp=custPickVal(document.getElementById('pwo-cust'));if(!cp.cust){toast('Pick the customer — '+CP_NEW);return;}
+    const ce=custResolve(cp.cust,cp.pid);if(!ce){custPickOk(cp.cust,'work order');return;}
     const wo=nextPNumber(); /*attack9: merged P-numbers are never reused*/
     const val=parseFloat(g('pwo-val'))||0;
     let hours=parseFloat(g('pwo-hrs')),hoursEstimated=false;
     if(isNaN(hours)||hours<=0){hours=estimateHours(val);hoursEstimated=true;}
-    DB.orders.push({wo,ref:'',floor:g('pwo-floor'),unit:g('pwo-unit'),title,customer:g('pwo-cust'),hours,hoursEstimated,
+    DB.orders.push({wo,...(ce.pid?{pid:ce.pid}:{}),ref:'',floor:g('pwo-floor'),unit:g('pwo-unit'),title,customer:ce.cust,hours,hoursEstimated,
       dueDate:due,origDueDate:due,step:'Planner WO',salesRep:'',orderNo:'',value:val,plannedWeek:wkKey(new Date(due)),notes:'',colour:'',log:[{at:nowISO(),by:whoNow(),what:'Work order created in the planner'}]});
     orig[wo]='';origStep[wo]='Planner WO';
     sched();render();toast(wo+' created — scheduled to its due-date week ✓ · add its cutting list in 📋 Cutting Lists → ✍ Type a list');
