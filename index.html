@@ -7132,7 +7132,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
   };
   const projSet=()=>{if(st.pid&&st.matAfter!=null){const j=st.matAfter;st.matAfter=null;if(R()[j])setTimeout(()=>{if(document.body.contains(ov)&&st.pid)addMat(j);},0);}}; // (L6) the new material asked for before the project was set
   const pmsgHTML=()=>{
-    if(st.tpl)return'';const pm=st.pmsg,E=escA,o=st.wo?DB.orders.find(x=>x.wo===st.wo):null,pick='Pick the project — or ＋ New project… at the bottom of the list';
+    if(st.tpl)return'';const pm=st.pmsg,E=escA,o=st.wo?DB.orders.find(x=>x.wo===st.wo):null,pick=st.newWO?'Pick the project — the new P-number\'s customer is the project\'s':'Pick the project — or ＋ New project… at the bottom of the list';
     const box=(t,warn)=>`<div class="me-pm" id="me-pm" style="font-size:12px;margin-top:3px;max-width:420px;${warn?'color:#8a5a00;font-weight:700':'color:var(--t3)'}">${t}</div>`;
     if(pm&&pm.st==='busy')return box('Setting up project \''+E(pm.c)+'\'…');
     if(!st.pid&&pm&&pm.st==='ask')return box('Is this project \''+E(pm.p.name)+'\'? <span style="font-weight:400">(the WO\'s customer is \''+E(pm.c)+'\')</span><br><button class="btn btn-s" id="me-pyes" style="font-size:12px;padding:3px 10px;margin:3px 4px 0 0">Yes, use it</button><button class="btn btn-s" id="me-pno" style="font-size:12px;padding:3px 10px;margin-top:3px">No — make project \''+E(pm.c)+'\'</button>',true);
@@ -7336,7 +7336,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       ${tbc.length?`<div style="margin-bottom:6px">${lsTbcChip(tbc,true)}</div>`:''}
       ${(c=>c?`<div style="margin-bottom:6px">${c}</div>`:'')(st.pid?specChip(st.pid,true):'')}
       <div class="me-top">
-        <div${sim?' hidden':''}><label>Project</label><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="me-pid" style="${inp};max-width:230px"><option value="">— pick the project —</option>${lsProjects().map(p=>`<option value="${escA(p.id)}"${p.id===st.pid?' selected':''}>${escA(p.name)}</option>`).join('')}<option value="__new">＋ New project…</option></select></div>${pmsgHTML()}</div>
+        <div${sim?' hidden':''}><label>Project</label><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="me-pid" style="${inp};max-width:230px"><option value="">— pick the project —</option>${lsProjects().map(p=>`<option value="${escA(p.id)}"${p.id===st.pid?' selected':''}>${escA(p.name)}</option>`).join('')}${st.newWO?'':'<option value="__new">＋ New project…</option>'}</select></div>${pmsgHTML()}</div>
         ${st.tpl?'':`<div${sim?' hidden':''}><label>Work order</label>
           ${st.newWO?`<div style="font-size:12px;color:#5b21b6;font-weight:700;padding:7px 0">New work order ${escA(nextPNumber())} <button class="btn btn-s" id="me-pick" style="font-size:11px;padding:2px 8px">use an existing WO instead</button></div>`
           :`<div style="display:flex;gap:6px"><select id="me-wo" style="${inp};max-width:340px">${woOpts()}</select>
@@ -7356,7 +7356,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       </div>
       ${jbHTML()}${(pu=>pu?`<div class="me-jbw" id="me-punder" style="font-size:13px;margin:4px 0">⚠ This house already has a cutting list, under ${escA(pu)} — open that list to change it.</div>`:'')(pUnder())}
       ${st.newWO?`<div class="me-newwo">
-        <input id="me-ptitle" placeholder="Title *" value="${escA(st.pw.title)}" style="${inp};flex:1;min-width:200px"><input id="me-pcust" placeholder="Customer" value="${escA(st.pw.cust||(LST.p.get(st.pid)||{}).customer||'')}" style="${inp};width:170px">
+        <input id="me-ptitle" placeholder="Title *" value="${escA(st.pw.title)}" style="${inp};flex:1;min-width:200px"><div class="wo-ro" id="me-pcustro" title="The customer is the project's (Garry 30 Nov) — pick the project above" style="${inp};width:170px;background:#f4f6f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${st.pid?escA(pCustOf(st.pid)):'<span style="color:var(--t3)">Customer — pick the project</span>'}</div>
         <input id="me-pfloor" placeholder="Floor" value="${escA(st.pw.floor)}" style="${inp};width:70px"><input id="me-punit" placeholder="Unit" value="${escA(st.pw.unit)}" style="${inp};width:70px">
         <label style="font-size:12px;color:var(--t2)">Due *</label><input id="me-pdue" type="date" value="${escA(st.pw.due)}" style="${inp}">
         <input id="me-pval" type="number" min="0" placeholder="€ value" value="${escA(st.pw.val)}" style="${inp};width:100px"><input id="me-phrs" type="number" min="0" step="0.5" placeholder="Hours" value="${escA(st.pw.hrs)}" style="${inp};width:80px"></div>`:''}
@@ -7770,7 +7770,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
         return err(r.st==='nowo'?typed+' not found in the planner — check the number.':r.st==='gone'?(r.wo||typed)+' is shipped or delivered — not saved. Check the number.':r.st==='haslist'?(r.wo||typed)+' already has a cutting list ("'+String(r.name||'')+'") — NOT saved. Open that list to change it.':'Not saved — '+typed+' was not used for this list. Check the number.');}
       return save();}
     if(!st.pid&&st.pmsg&&st.pmsg.st==='ask')return err('Answer the question above first — is this project \''+String(st.pmsg.p.name)+'\'? Press Yes or No.');
-    if(!st.pid)return err('Pick the project — or ＋ New project… at the bottom of the list.');
+    if(!st.pid)return err(st.newWO?'Pick the project — the new P-number\'s customer is the project\'s. '+CP_NEW:'Pick the project — or ＋ New project… at the bottom of the list.');
     if(st.tpl&&!String(st.name||'').trim())return err('Give the template a name.');
     let rows=R().filter(r=>!lsEmptyRow(r)); // empty rows (nothing typed) are left out, as in Excel
     const
@@ -7791,7 +7791,8 @@ function openListEditor2(listId,presetWo,presetPid,opt){
     rows.forEach(r=>{if(r.k==='part')r.matOther=!sized(r)&&!!String(r.mat||'').trim()&&all.size>0&&!all.has(matKey(r.mat));});
     let wo=st.wo;
     if(st.newWO){const title=(g('me-ptitle').value||'').trim(),due=g('me-pdue').value;
-      if(!title)return err('The new work order needs a title.');if(!due)return err('The new work order needs a due date — it drives the cutting deadline.');wo='__NEW__';}
+      if(!title)return err('The new work order needs a title.');if(!due)return err('The new work order needs a due date — it drives the cutting deadline.');
+      if(!custKnown(pCustOf(st.pid)))return err('"'+pCustOf(st.pid)+'" is not a customer the planner knows — the new work order was not made. '+CP_NEW);wo='__NEW__';}
     // (final round) what is saved is a COPY of the rows as they were checked here — a box changed while "Saving…" is on screen can't slip into the save unchecked
     const live0=JSON.stringify(R());
     const d={...st,tnAuto:tnFollow,rows:rows.map(r=>({...r})),wo,project:(LST.p.get(st.pid)||{}).name||'',replaces:!ex&&!st.tpl&&st.from?st.from:null};
@@ -7841,7 +7842,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
         let hours=parseFloat(g('me-phrs').value),hoursEstimated=false;
         if(isNaN(hours)||hours<=0){hours=estimateHours(val);hoursEstimated=true;}
         const due=g('me-pdue').value;
-        DB.orders.push({wo:pwo,pid:st.pid||undefined,ref:'',floor:(g('me-pfloor').value||'').trim(),unit:(g('me-punit').value||'').trim(),title:g('me-ptitle').value.trim(),customer:(g('me-pcust').value||'').trim()||d.project,hours,hoursEstimated,
+        DB.orders.push({wo:pwo,pid:st.pid||undefined,ref:'',floor:(g('me-pfloor').value||'').trim(),unit:(g('me-punit').value||'').trim(),title:g('me-ptitle').value.trim(),customer:pCustOf(st.pid)||d.project,hours,hoursEstimated,
           dueDate:due,origDueDate:due,step:'Planner WO',salesRep:'',orderNo:'',value:val,plannedWeek:wkKey(new Date(due)),notes:'',colour:'',log:[{at:nowISO(),by,what:'Work order created with a typed cutting list'}]});
         orig[pwo]='';origStep[pwo]='Planner WO';d.wo=pwo;st.newWO=false;st.wo=pwo; // a failed save tried again reuses this P-number
         if(!String(d.name||'').trim())d.name=pwo; // (10 Nov) blank list name = the WO number
@@ -13779,7 +13780,7 @@ function openListEditor(listId,presetWo,presetPid,opt){
   if(V2())return openListEditor2(listId,presetWo,presetPid,opt); // V2: project picker, type, materials from the project
   const ex=listId?lists().find(l=>l.id===listId):null;
   const st={rows:ex?(V2()?lsEditRows(ex.id):listRows(ex).filter(r=>r.k!=='hdr').map(r=>({...r}))):[{k:'saw',item:'',qty:'',L:'',W:'',mat:'',note:''}],
-    wo:ex?((ex.wos||[])[0]||''):(presetWo||''),name:ex?ex.name:'',project:ex?ex.project:'',noCut:ex?!!ex.noCut:false,noFit:ex?!!ex.noFit:false,newWO:false,pw:{title:'',cust:'',floor:'',unit:'',due:'',val:'',hrs:''}};
+    wo:ex?((ex.wos||[])[0]||''):(presetWo||''),name:ex?ex.name:'',project:ex?ex.project:'',noCut:ex?!!ex.noCut:false,noFit:ex?!!ex.noFit:false,newWO:false,pw:{title:'',cust:'',cpid:'',floor:'',unit:'',due:'',val:'',hrs:''}};
   const live=()=>DB.orders.filter(o=>!o.delDone&&!o.delDelivAt).slice().sort(woCmp);
   const defName=wo=>{const o=DB.orders.find(x=>x.wo===wo);return o?(fuU(o)||o.title||wo):'';};
   if(!ex&&st.wo){st.name=defName(st.wo);const o=DB.orders.find(x=>x.wo===st.wo);st.project=o?o.customer||'':'';}
@@ -13809,7 +13810,7 @@ function openListEditor(listId,presetWo,presetPid,opt){
         <div><label>Project / customer</label><input id="me-proj" value="${escA(st.project)}" placeholder="e.g. Aderrig" style="${inp};width:190px"></div>
       </div>
       ${st.newWO?`<div class="me-newwo">
-        <input id="me-ptitle" placeholder="Title *" value="${escA(st.pw.title)}" style="${inp};flex:1;min-width:200px"><input id="me-pcust" placeholder="Customer" value="${escA(st.pw.cust||st.project)}" style="${inp};width:170px">
+        <input id="me-ptitle" placeholder="Title *" value="${escA(st.pw.title)}" style="${inp};flex:1;min-width:200px">${(r=>custPickField('me-pcust',st.pw.cust||(r?r.cust:''),st.pw.cust?st.pw.cpid:(r?r.pid:''),'width:190px'))(st.pw.cust?null:custResolve(st.project))}
         <input id="me-pfloor" placeholder="Floor" value="${escA(st.pw.floor)}" style="${inp};width:70px"><input id="me-punit" placeholder="Unit" value="${escA(st.pw.unit)}" style="${inp};width:70px">
         <label style="font-size:12px;color:var(--t2)">Due *</label><input id="me-pdue" type="date" value="${escA(st.pw.due)}" style="${inp}">
         <input id="me-pval" type="number" min="0" placeholder="€ value" value="${escA(st.pw.val)}" style="${inp};width:100px"><input id="me-phrs" type="number" min="0" step="0.5" placeholder="Hours" value="${escA(st.pw.hrs)}" style="${inp};width:80px"></div>`:''}
@@ -13829,7 +13830,8 @@ function openListEditor(listId,presetWo,presetPid,opt){
     ov.querySelectorAll('[data-mrx]').forEach(b=>b.onclick=()=>{st.rows.splice(+b.dataset.mrx,1);keep();draw();});
     const g=id=>ov.querySelector('#'+id);
     const keep=()=>{['name','proj'].forEach(k=>{const e=g('me-'+k);if(e)st[k==='proj'?'project':'name']=e.value;});const w=g('me-wo');if(w)st.wo=w.value;
-      ['title','cust','floor','unit','due','val','hrs'].forEach(k=>{const e=g('me-p'+k);if(e)st.pw[k]=e.value;});};
+      ['title','floor','unit','due','val','hrs'].forEach(k=>{const e=g('me-p'+k);if(e)st.pw[k]=e.value;});
+      const cb=g('me-pcust');if(cb){const v=custPickVal(cb);st.pw.cust=v.cust;st.pw.cpid=v.pid;}}; // Garry 30 Nov: the customer is picked, never typed
     g('me-addsaw').onclick=()=>{keep();st.rows.push({k:'saw',item:'',qty:'',L:'',W:'',mat:'',note:''});draw();};
     g('me-addfit').onclick=()=>{keep();st.rows.push({k:'fit',item:'',qty:'',mat:'',note:''});draw();};
     g('me-nocut').onchange=e=>{keep();st.noCut=e.target.checked;draw();};
@@ -13845,6 +13847,8 @@ function openListEditor(listId,presetWo,presetPid,opt){
         const title=(g('me-ptitle').value||'').trim(),due=g('me-pdue').value;
         if(!title)return err('The new work order needs a title.');
         if(!due)return err('The new work order needs a due date — it drives the cutting deadline.');
+        if(!st.pw.cust)return err('Pick the customer of the new work order. '+CP_NEW);
+        if(!custResolve(st.pw.cust,st.pw.cpid))return err('"'+st.pw.cust+'" is not a customer the planner knows — the new work order was not made. '+CP_NEW);
         wo='__NEW__';
       }
       const d={...st,wo};
@@ -13855,7 +13859,8 @@ function openListEditor(listId,presetWo,presetPid,opt){
           let hours=parseFloat(g('me-phrs').value),hoursEstimated=false;
           if(isNaN(hours)||hours<=0){hours=estimateHours(val);hoursEstimated=true;}
           const due=g('me-pdue').value;
-          DB.orders.push({wo:pwo,ref:'',floor:(g('me-pfloor').value||'').trim(),unit:(g('me-punit').value||'').trim(),title:g('me-ptitle').value.trim(),customer:(g('me-pcust').value||'').trim()||st.project,hours,hoursEstimated,
+          const ce=custResolve(st.pw.cust,st.pw.cpid)||{cust:st.pw.cust,pid:''}; // checked above
+          DB.orders.push({wo:pwo,...(ce.pid?{pid:ce.pid}:{}),ref:'',floor:(g('me-pfloor').value||'').trim(),unit:(g('me-punit').value||'').trim(),title:g('me-ptitle').value.trim(),customer:ce.cust,hours,hoursEstimated,
             dueDate:due,origDueDate:due,step:'Planner WO',salesRep:'',orderNo:'',value:val,plannedWeek:wkKey(new Date(due)),notes:'',colour:'',log:[{at:nowISO(),by,what:'Work order created with a typed cutting list'}]});
           orig[pwo]='';origStep[pwo]='Planner WO';
           d.wo=pwo;
