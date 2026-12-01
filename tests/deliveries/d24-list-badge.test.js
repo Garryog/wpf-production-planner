@@ -5,8 +5,13 @@
 const L = require('../list-window/lw.js');
 const { X, H, sleep, rec, closeAll, asks } = L;
 const ord = (wo, unit, x) => H.order(Object.assign({ wo, customer: 'Kildare Homes', floor: '1', unit, title: 'HOUSE ' + unit, dueDate: '2026-10-23', origDueDate: '2026-10-23', step: '5. WORK ORDER PROCESSED', delv: true }, x || {}));
-const badge = (p, wo) => p.evaluate(wo => { const c = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!c) return null; const b = c.querySelector('.dl-st');
-  return { txt: b ? b.innerText.replace(/\s+/g, ' ').trim() : '', cls: b ? b.className : '', add: !!c.querySelector('[data-dladd]'), na: !!c.querySelector('[data-dlna]'), undo: !!c.querySelector('[data-dlnaundo]'), red: /rdy-red/.test(c.className), strip: /lst-ok/.test(c.className), w: b ? b.scrollWidth <= c.clientWidth : true }; }, wo);
+// re-pointed (F, 1 Dec): a booked job is a one-line card on its van — its list badge is in the ⋯ full-card window (delCardDlg); the
+// line keeps the red / green colour and says "No cutting list yet" in its ⚠ hover text
+const badge = (p, wo) => p.evaluate(wo => { let c = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!c) return null; let dlg = null, line = null;
+  if (c.classList.contains('dchip-v')) { line = { red: /rdy-red/.test(c.className), warn: (c.querySelector('.dv-warn') || {}).title || '' }; delCardDlg(wo); dlg = document.getElementById('dcard-dlg'); c = dlg && dlg.querySelector('.dchip'); if (!c) return null; }
+  const b = c.querySelector('.dl-st'); const out = { txt: b ? b.innerText.replace(/\s+/g, ' ').trim() : '', cls: b ? b.className : '', add: !!c.querySelector('[data-dladd]'), na: !!c.querySelector('[data-dlna]'), undo: !!c.querySelector('[data-dlnaundo]'), red: /rdy-red/.test(c.className), strip: /lst-ok/.test(c.className), w: b ? b.scrollWidth <= c.clientWidth : true };
+  if (line) { out.line = line; if (line.red !== out.red || (/NO LIST YET/.test(out.txt) && !/No cutting list yet/.test(line.warn))) out.red = 'line differs: ' + JSON.stringify(line); }
+  if (dlg) dlg.remove(); return out; }, wo);
 (async () => {
   const browser = await H.chromium.launch(); let S;
   try {
@@ -48,7 +53,8 @@ const badge = (p, wo) => p.evaluate(wo => { const c = document.querySelector('.d
     await closeAll(p);
     // ＋ List still opens the window
     await p.evaluate(() => { tab = 'd'; render(); }); await sleep(300);
-    await p.click('.dchip[data-dw="WO-D3"] [data-dladd]'); await sleep(1200);
+    await p.click('.dchip[data-dw="WO-D3"] .dv-more'); await sleep(200); // F: booked → ＋ List is in the ⋯ full-card window
+    await p.click('#dcard-dlg [data-dladd="WO-D3"]'); await sleep(1200);
     rec('＋ List in the red badge → the cutting list window on WO-D3', await p.evaluate(() => /WO-D3/.test((document.getElementById('me-hwo') || {}).textContent || '')));
     await closeAll(p);
     // the ⓘ check window

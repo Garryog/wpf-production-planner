@@ -15,7 +15,8 @@ const MW = `JOB-"O'G"|1`;
   const bad = () => p.evaluate(() => ({ x: window.__x || 0, el: document.querySelectorAll('img[src="x"], svg[onload]').length }));
   try {
     await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 150)); });
-    const band = await p.evaluate(() => [...document.querySelectorAll('.dchip-cn')].map(e => e.textContent));
+    // re-pointed (F, 1 Dec): on a van the customer is the cell heading (.dcell-cust) or on the one-line card (.dv-c), not a band
+    const band = await p.evaluate(() => [...document.querySelectorAll('.dchip-cn, .dcell-cust, .dchip-v .dv-c')].map(e => e.textContent));
     rec('customer band: odd names show as text, nothing runs', band.includes('<img src=x onerror="window.__x=1">') && band.includes('<svg onload="window.__x=2">') && !(await bad()).x && !(await bad()).el, JSON.stringify(band));
     // slot warning: book the Cienapps job on IVECO Wed (the hand job is there)
     await p.evaluate(() => { window.__asked = []; window.confirm = m => { window.__asked.push(m); return false; }; placeJobs([findDel('WO-2670-1')], 'IVECO', 'Wed', '2026-11-16'); });

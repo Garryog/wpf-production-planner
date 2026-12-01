@@ -61,7 +61,8 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-11-19', origDueD
   rec('📚 Past weeks lists "🗄 Taken off the board … JOB-M1 · by Mary"', /Taken off the board/.test(pw) && /JOB-M1 · by Mary/.test(pw), pw.slice(0, 300));
   await p.evaluate(() => document.querySelectorAll('.pod-ovl').forEach(x => x.remove()));
   // booked card × → back to the pool (the who / why flow), not the new dialog
-  await dx('WO-B1'); await p.waitForTimeout(150);
+  // re-pointed (F, 1 Dec): a booked card is a one-line van card with no × — the × (↩ Return to pool) is in its ⋯ full-card window
+  await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 100)); document.querySelector('.del-grid .dchip[data-dw="WO-B1"] .dv-more').click(); await new Promise(r => setTimeout(r, 100)); document.querySelector('#dcard-dlg [data-dx="WO-B1"]').click(); }); await p.waitForTimeout(150);
   const bk = await ovl();
   rec('booked card × → still "back to the pool" with the reason picker (not Take off board)', /Why is WO-B1 moving\?/.test(bk) && !/Take WO-B1 off/.test(bk), bk.slice(0, 200));
   // Manager 20 Nov: the "taken off" record is only cleared for the SAME job (its hidden id), never by a reused reference
