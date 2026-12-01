@@ -2678,7 +2678,7 @@ function renderShipped(app){
       <div style="font-size:14px;font-weight:700;margin-bottom:4px">⏸ On hold in Cienapps <span id="sh-hcnt" style="font-weight:400;color:var(--t2)">(${held.length}${held.length!==heldAll.length?' of '+heldAll.length:''})</span></div>
       <div style="font-size:12px;color:var(--t2);margin-bottom:8px">Step 12 ON HOLD / DELETE. Off the Capacity Board, week totals and capacity — never deleted. The next import with any other step puts the job back on the board.</div>
       ${heldAll.length?`<input class="search-input" id="sh-hq" placeholder="Search on-hold jobs…" value="${escA(shHoldQ)}" style="margin-bottom:8px">`:''}
-      ${hs.length?hs.slice(0,300).map(o=>`<div class="sh-card"><div class="sh-top"><span class="wo-num">${escA(o.wo)}</span>${stepBadge(o)}${fuHTML(o)}<span class="sh-pill no">⏸ On hold</span>${(am.get(o.wo)||0)?`<span class="sh-pill warn" title="Waiting (N/A) lines on its cutting/fittings lists">⚠ ${am.get(o.wo)} line${am.get(o.wo)!==1?'s':''} waiting</span>`:''}${!delHidden(o)&&o.delv?'<span class="sh-pill warn">🚚 Already loaded / on a van</span>':''}</div>
+      ${hs.length?hs.slice(0,300).map(o=>`<div class="sh-card"><div class="sh-top"><span class="wo-num">${escA(o.wo)}</span>${stepBadge(o)}${fuHTML(o)}<span class="sh-pill no">⏸ On hold</span>${(am.get(o.wo)||0)?`<span class="sh-pill warn" title="Waiting (N/A) lines on its cutting/fittings lists">⚠ ${am.get(o.wo)} line${am.get(o.wo)!==1?'s':''} waiting</span>`:''}${!delHoldOff(o)&&o.delv?'<span class="sh-pill warn">🚚 Already loaded / on a van</span>':''}</div>
         <div class="sh-t">${escA(o.title||'')}</div><div class="sh-m">${escA(o.customer||'')} · on hold since ${dt(o.holdAt)} · ${o.hours!=null?escA(String(o.hours))+'h · ':''}due ${fmt(o.dueDate)}</div>${o.holdDel?`<div class="sh-m">Taken off Deliveries when it went on hold (was ${escA(o.holdDel)}) — not put back automatically</div>`:''}</div>`).join(''):`<div class="empty">${heldAll.length?'No on-hold jobs match.':'No jobs on hold.'}</div>`}
     </div>
   </div>`;
@@ -2759,8 +2759,14 @@ const delSel=new Set();
 let delBarVeh='',delBarDay=''; /*d19-3: the selection bar's van and day pickers (kept while the page redraws)*/
 
 /* On hold in Cienapps (12): off the Deliveries board and badge. A job already loaded / on the road / delivered stays —
-   it is physically on a van and the driver must not lose it. */
-function delHidden(o){return isOnHold(o)&&!o.delLoadedAt&&!o.delDispAt&&!o.delDelivAt&&!o.delDone;}
+   it is physically on a van and the driver must not lose it. delHoldOff = that rule alone (the import's holdUntag uses it). */
+function delHoldOff(o){return isOnHold(o)&&!o.delLoadedAt&&!o.delDispAt&&!o.delDelivAt&&!o.delDone;}
+/* E (Garry 30 Nov: "completed and shipped jobs cannot appear on the deliveries pages"): a Cienapps / P-number job that is finished
+   (woFinished — shipped / installed / invoiced) and not loaded / on the road / delivered is hidden from Deliveries — display only,
+   its tag, van and day are never wiped. Exception: booked on a van THIS week (or an earlier week not closed yet) — it stays there,
+   marked 📦 SHIPPED, until 🔒 Close week files it in 📚 Past weeks as "shipped — not ticked". A hand job (delx) is never hidden. */
+function delShipOff(o){return !!o&&!o.manual&&dStage(o)===''&&woFinished(o)&&!(o.delDay&&slotWk(o)<=thisWk());}
+function delHidden(o){return delHoldOff(o)||delShipOff(o);}
 /* Planner overrides an import respects until the Cienapps step moves beyond the step they were made at:
    delvOverride — untagged from delivery by hand (stops the 7/8 auto-tag); completeOverride — "Undo complete" (stops 11 re-completing). */
 function delvMark(o){if(o.delv)delete o.delvOverride;else o.delvOverride=o.step||o.cienStep||'(none)';}
@@ -10874,7 +10880,7 @@ function wkManOk(){return true;}
   Manual jobs (Add Job, no due date): "Move to week…" sets planWk on the delx entry.*/
 function wkNoMoveWhy(o){
   if(!o)return 'not on the planner any more';
-  if(!delOnPage(o))return DB.orders.includes(o)&&delHidden(o)?'on hold in Cienapps — not on Deliveries':'not on Deliveries any more';
+  if(!delOnPage(o))return DB.orders.includes(o)&&delHoldOff(o)?'on hold in Cienapps — not on Deliveries':DB.orders.includes(o)&&delShipOff(o)?'shipped — not on Deliveries':'not on Deliveries any more';
   if(dStage(o)==='deliv')return 'already delivered'; // loaded / on the road DO move: they stay on the van, flagged "date moved after loading — check" (plan Q15, attack4 U9)
   if(isShipped(o))return 'already shipped in Cienapps';
   if(o.manual&&o.delDay)return 'on a van — a job added by hand keeps its booking';
@@ -12061,7 +12067,7 @@ function analyzeImport(input,source){
       // shipped / invoiced in Cienapps → the Shipped tab (once; "Bring back to board" is respected until Cienapps moves on)
       if(isShipC&&!ex.shippedAt&&!(ex.shipBack&&ex.shipBack.cs===cs)){
         const onVan=!!((ex.delv||ex.delLoadedAt||ex.delDispAt)&&!ex.delDelivAt&&!ex.delDone);
-        shipped.push({wo:ex.wo,key:r.key,title:ex.title||'',customer:ex.customer||'',cs,onVan});
+        shipped.push({wo:ex.wo,key:r.key,title:ex.title||'',customer:ex.customer||'',cs,onVan,keep:onVan&&!!(ex.delLoadedAt||ex.delDispAt||(ex.delDay&&slotWk(ex)<=thisWk()))}); // E: keep = stays on its van (loaded / on the road / booked this week)
         if(onVan)inTransit.push({wo:ex.wo,title:ex.title||'',reason:stepInvoiced(cs)?'invoiced':'shipped',veh:vehLbl(ex.delVeh)||'',day:ex.delDay?ex.delDay+' '+dShort(slotDate(ex)):''});
         if(!ex.delDispAt&&!ex.delDelivAt&&!ex.delDone)dispGaps.push({wo:ex.wo,title:ex.title||'',customer:ex.customer||'',floor:ex.floor||'',unit:ex.unit||'',reason:stepInvoiced(cs)?'invoiced':'shipped'});
       }
@@ -12183,7 +12189,7 @@ function renderImportPreview(plan){
       ${sd.slice(0,40).map(s=>line(s.wo,s.title,'planner '+escA(sh(s.planner))+' · Cienapps '+escA(sh(s.cien))+' — '+escA(s.why))).join('')}
       ${sd.length>40?`<div style="font-size:11px;color:#8a6d00">…and ${sd.length-40} more</div>`:''}`:''}
     </div>`:''}
-    ${section('📦 Moving to the Shipped tab — shipped/invoiced in Cienapps (off the Capacity Board; kept until installation is complete)','#b9cdec','#eef3fb',plan.shipped,s=>line(s.wo,s.title,escA(sh(s.cs))+(s.onVan?' · <b>stays on Deliveries until the driver confirms</b>':'')),15)}
+    ${section('📦 Moving to the Shipped tab — shipped/invoiced in Cienapps (off the Capacity Board; kept until installation is complete)','#b9cdec','#eef3fb',plan.shipped,s=>line(s.wo,s.title,escA(sh(s.cs))+(s.onVan?(s.keep?' · <b>stays on its van on Deliveries until the driver confirms</b>':' · leaves 🚚 Deliveries'):'')),15)}
     ${section('➕ Additions — A/C lines folded into their base work order','#c9b6f0','#f6f2fd',(plan.folds||[]).filter(f=>!f.code),f=>line(f.wo,f.title,'→ '+escA(f.base)+' · +€'+Math.round(f.value||0).toLocaleString()+(f.hours!=null?' · +'+f.hours+'h':'')),15)}
     ${section('🔗 Same job twice — WO-BI- / WO-PF- / WO-E- lines folded into their main work order (value counted once)','#b7cdea','#eef6ff',(plan.folds||[]).filter(f=>f.code),f=>line(f.wo,f.title,'→ '+escA(f.base)+' · not added as a job of its own'),15)}
     ${(plan.dups||[]).length?`<div id="imp-dups" style="background:#fdf3f2;border:1px solid #e57368;border-radius:8px;padding:10px 13px;margin-bottom:10px">
@@ -12328,7 +12334,7 @@ function planDiff(a,b,moves){
 // Deliveries with an ON HOLD marker on its chip).
 function holdUntag(ex){
   if(!ex.delv&&!ex.delVeh&&!ex.delDay)return;
-  if(!delHidden(ex))return;
+  if(!delHoldOff(ex))return; // E: the on-hold rule only — a shipped job hidden from Deliveries is never untagged here
   const was=[ex.delVeh?vehLbl(ex.delVeh)||ex.delVeh:'',ex.delDay||''].filter(Boolean).join(' · ')||'tagged, no van/day';
   ex.holdDel=was;ex.delv=false;ex.delVeh='';ex.delDay='';delete ex.delWk;delete ex.delRebook;
   logEdit(ex,'On hold in Cienapps — taken off Deliveries (was '+was+')','(import)');
@@ -13038,7 +13044,8 @@ function dqSub(r){
 function dqWhy(w){w=String(w||'');return /^Other: /.test(w)?{why:'Other',note:w.slice(7)}:{why:w};}
 // where the card is now, in words: "card is on the Wk 47 tab" / "still booked on Volvo Tue 17 Nov"
 function dqWhere(o){
-  if(!o)return'';if(o.delDay)return 'still booked on '+slotLblO(o);if(!o.delv&&!o.manual)return'';
+  if(!o)return'';if(!o.manual&&o.delv&&delShipOff(o))return''; /*E: shipped — no card on Deliveries*/
+  if(o.delDay)return 'still booked on '+slotLblO(o);if(!o.delv&&!o.manual)return'';
   const w=delPoolWk(o),W0=thisWk();return 'card is on the '+(w===W0?'This week':w>wkPlus(W0,3)?'Later':'Wk '+wkNum(w))+' tab';
 }
 function dqDone(res,label){
