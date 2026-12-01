@@ -10,8 +10,10 @@ const S8 = '8. PALLETED', S9 = '9. JOB SHIPPED', S11 = '11. COMPLETED AND INVOIC
 const W0 = '2026-11-30', W1 = '2026-12-07', WP = '2026-11-23';
 const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueDate: '2026-12-02', plannedWeek: W0, step: S8, cienStep: S8, delv: true, customer: 'ASPECT', title: 'House ' + wo, value: 1000, floor: '1', unit: '2' }, x));
 const SH = x => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28T10:00:00Z', shippedStep: S9 }, x);
+// (Coder, rule 1 — 1 Dec, Tester round 1 item 1) A1 / A9 / A12 now ship THIS week (1 Dec): a job stays on its van only when the
+// booking's week is not later than the week it shipped. Before, they shipped 28 / 29 Nov (Wk 48) and would now be hidden.
 const rows = () => [
-  O('WO-A1', SH({ delVeh: 'VOLVO', delDay: 'Tue', delWk: W0, value: 1100, customer: "O'Grady <b>Homes</b>" })), // stays (this week)
+  O('WO-A1', SH({ shippedAt: '2026-12-01T10:00:00Z', delVeh: 'VOLVO', delDay: 'Tue', delWk: W0, value: 1100, customer: "O'Grady <b>Homes</b>" })), // stays (this week)
   O('WO-A2', SH({ delVeh: 'VOLVO', delDay: 'Mon', delWk: W1, value: 2000 })),       // booked NEXT week → hidden, booking kept
   O('WO-A3', SH({ value: 3000 })),                                                   // pool → hidden
   O('WO-A4', SH({ delVeh: 'IVECO', delDay: 'Mon', delWk: W0, delLoadedAt: '2026-11-30T07:00:00Z', ldBy: 'Dan', value: 400 })), // shipped + loaded
@@ -20,11 +22,11 @@ const rows = () => [
   O('WO-A7', { value: 700 }),                                                        // live pool
   O('WO-A8', { step: S8, cienStep: S8, shipBack: { at: '2026-11-20T10:00:00Z', by: 'Mary', cs: S9 }, delVeh: 'IVECO', delDay: 'Tue', delWk: W0,
     delLoadedAt: '2026-12-01T07:00:00Z', delDispAt: '2026-12-01T08:00:00Z', delDelivAt: '2026-12-01T12:00:00Z', delDone: true, delivBy: 'Joe', value: 800 }), // E5, Cienapps back at 8
-  O('WO-A9', { step: S9, cienStep: S8, shippedAt: '2026-11-29T10:00:00Z', shippedStep: S9, stepHand: { from: S8, to: S9, at: '2026-11-29T10:00:00Z', by: 'Op' },
+  O('WO-A9', { step: S9, cienStep: S8, shippedAt: '2026-12-01T10:00:00Z', shippedStep: S9, stepHand: { from: S8, to: S9, at: '2026-12-01T10:00:00Z', by: 'Op' },
     delVeh: 'ARTIC', delDay: 'Wed', delWk: W0, value: 900 }),                        // shipped BY HAND, on a van this week
   O('WO-A10', { cienHold: true, step: '12. ON HOLD / DELETE', cienStep: '12. ON HOLD / DELETE', value: 100 }),            // on hold → hidden
   O('WO-A11', { cienHold: true, step: '12. ON HOLD / DELETE', cienStep: '12. ON HOLD / DELETE', delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, delLoadedAt: '2026-12-01T07:00:00Z', value: 110 }), // held + loaded → stays
-  O('WO-A12', SH({ step: S11, cienStep: S11, shippedStep: S11, delVeh: 'RENAULT', delDay: 'Fri', delWk: W0, value: 1200 })), // 11, on van this week
+  O('WO-A12', SH({ shippedAt: '2026-12-01T10:00:00Z', step: S11, cienStep: S11, shippedStep: S11, delVeh: 'RENAULT', delDay: 'Fri', delWk: W0, value: 1200 })), // 11, on van this week
   O('WO-A13', SH({ delVeh: 'RENAULT', delDay: 'Fri', delWk: W1, delRebook: null, value: 1300 })), // shipped, next week (for the "next Monday" check)
 ];
 const DELX = [{ wo: 'JOB-H1', title: 'Spare doors', customer: 'Cairn', value: 50, manual: true, delVeh: 'VOLVO', delDay: 'Wed', delWk: W0, delDone: false, step: S9 }];

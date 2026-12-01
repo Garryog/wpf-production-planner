@@ -16,7 +16,7 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
   const row = { id: 'main', nid: 9, settings: { delx: [{ wo: 'JOB-M1', title: 'Spare doors', customer: 'Cairn', value: 50, manual: true, delVeh: '', delDay: '', delDone: false }] }, orders: [
     O('WO-3001-1', SH({})),                                                          // shipped, pool → hidden
     O('WO-3002-1', SH({ step: S11, cienStep: S11, shippedStep: S11, dueDate: '2027-02-01', plannedWeek: '' })), // shipped 11, Later → hidden
-    O('WO-3003-1', SH({ delVeh: 'VOLVO', delDay: 'Tue', delWk: W0 })),             // shipped, on a van this week, no tick → stays + 📦
+    O('WO-3003-1', SH({ shippedAt: '2026-12-01T10:00:00Z', delVeh: 'VOLVO', delDay: 'Tue', delWk: W0 })),             // shipped, on a van this week, no tick → stays + 📦
     O('WO-3004-1', SH({ delVeh: 'ARTIC', delDay: 'Mon', delWk: W1 })),             // shipped, booked NEXT week → hidden, booking kept
     O('WO-3005-1', SH({ delVeh: 'IVECO', delDay: 'Mon', delWk: W0, delLoadedAt: '2026-11-30T07:00:00Z', ldBy: 'Dan' })), // loaded → stays
     O('WO-3006-1', {}),                                                                // live job in the pool → shown
@@ -65,7 +65,7 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
   rec('Later tab: the shipped step-11 job is not there', !r1.later.includes('WO-3002-1'), JSON.stringify(r1.later));
   rec('Next week: the shipped job booked there is not on the grid; tab count excludes it', !r1.next.includes('WO-3004-1') && r1.tab1 === '(0)', JSON.stringify(r1.next) + ' ' + r1.tab1);
   rec('Past unclosed week: the shipped job not ticked stays on its van', r1.past.includes('WO-3010-1'), JSON.stringify(r1.past));
-  rec('📦 Shipped tab pill: hidden job "Not delivered", the one on a van "🚚 On Deliveries"', /Not delivered/.test(r1.pill1) && /On Deliveries/.test(r1.pill3), r1.pill1 + ' | ' + r1.pill3);
+  rec('📦 Shipped tab pill: hidden job "Off Deliveries", the one on a van "🚚 On Deliveries"', /Off Deliveries/.test(r1.pill1) && /On Deliveries/.test(r1.pill3), r1.pill1 + ' | ' + r1.pill3);
   rec('📦 Shipped tab: "↩ Back to Deliveries" offered on a hidden step-9 job', r1.back1 === true);
 
   // ---- Close This week

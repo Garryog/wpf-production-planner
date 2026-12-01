@@ -17,7 +17,7 @@ const row = () => ({ id: 'main', nid: 9, settings: { delx: [{ wo: 'JOB-M1', titl
   O('WO-5002-1', { delVeh: 'VOLVO', delDay: 'Tue', delWk: W0, customer: 'Glenveagh', unit: LONG, floor: 'Ground-Floor-Mezzanine-Level-Long-Name' }),
   O('WO-5003-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: "O'Grady & Sons 😀", title: '<img src=x onerror="window.__x=1">Doors' }),
   O('WO-5004-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: "O'Grady & Sons 😀" }),
-  O('WO-5005-1', { delVeh: 'RENAULT', delDay: 'Fri', delWk: W0, step: S9, cienStep: S9, shippedAt: '2026-11-29T10:00:00Z', shippedStep: S9 }),
+  O('WO-5005-1', { delVeh: 'RENAULT', delDay: 'Fri', delWk: W0, step: S9, cienStep: S9, shippedAt: '2026-12-01T10:00:00Z', shippedStep: S9 }), // (Coder, rule 1: shipped this week — booked in the week it shipped, so it stays on its van)
   O('WO-5006-1', { delVeh: 'CRAFTER', delDay: 'Mon', delWk: W0, siteReq: true }),
   O('WO-5007-1', {}),
 ] });
