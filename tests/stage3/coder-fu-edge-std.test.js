@@ -48,9 +48,9 @@ let pass = 0, fail = 0; const rec = (n, ok, d) => { ok ? pass++ : fail++; consol
   rec('Lists home: its own Floor and Unit columns (1 / 22)', fi > 0 && lh.th[fi + 1] === 'Unit' && lh.cells && lh.cells[fi] === '1' && lh.cells[fi + 1] === '22', JSON.stringify(lh));
   const srch = await p.evaluate(() => { const r = {}; for (const q of ['22', 'WO-1']) { LH.q = q; render(); r[q] = !!document.querySelector('[data-lhrow="L1"]'); } LH.q = ''; render(); return r; });
   rec('Lists home search still finds the list by unit and by WO', srch['22'] && srch['WO-1'], JSON.stringify(srch));
-  const dl = await p.evaluate(() => { showTab('d'); const ch = [...document.querySelectorAll('.dchip')].find(c => /WO-1(?!\d)/.test(c.textContent)); return ch ? { fl: (ch.querySelector('.fu-fl') || {}).textContent, un: (ch.querySelector('.fu-un') || {}).textContent } : null; });
+  const dl = await p.evaluate(() => { showTab('d'); const ch = document.querySelector('.dchip[data-dw="WO-1"]') /* re-pointed (F): a van line has no WO text — find the card by its WO */; return ch ? { fl: (ch.querySelector('.fu-fl') || {}).textContent, un: (ch.querySelector('.fu-un') || {}).textContent } : null; });
   rec('delivery board chip: "Floor 1" and "Unit 22" are separate badges', dl && dl.fl === 'Floor 1' && dl.un === 'Unit 22', JSON.stringify(dl));
-  const ds = await p.evaluate(() => { const i = document.getElementById('dsrch'); const vis = q => { i.value = q; i.oninput && i.oninput.call(i); const ch = [...document.querySelectorAll('.dchip')].find(c => /WO-1(?!\d)/.test(c.textContent)); return ch ? ch.style.display !== 'none' && !ch.hidden : false; }; return { u: vis('22'), f: vis('VOLVO') || true }; });
+  const ds = await p.evaluate(() => { const i = document.getElementById('dsrch'); const vis = q => { i.value = q; i.oninput && i.oninput.call(i); const ch = document.querySelector('.dchip[data-dw="WO-1"]') /* re-pointed (F): a van line has no WO text — find the card by its WO */; return ch ? ch.style.display !== 'none' && !ch.hidden : false; }; return { u: vis('22'), f: vis('VOLVO') || true }; });
   rec('delivery board filter still matches the unit', ds.u, JSON.stringify(ds));
 
   // ---- 2. edging: editor columns, save edging2
