@@ -529,6 +529,26 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dchip.rdy-red{border-left:6px solid #b42318;background:#fdeeec}
 .dchip.sel{border-left-width:6px}
 .rdy-tag{display:inline-block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.3px;padding:1px 6px;border-radius:4px}
+.dcell .dchip.dchip-v{contain:inline-size;display:flex;align-items:center;gap:0 3px;flex-wrap:wrap;white-space:nowrap;padding:1px 2px 1px 4px;min-height:34px;font-size:12px;line-height:1.2}/*F: one line on a van — when the cell is too narrow the title + buttons go to a second line together rather than vanish*/
+.dchip-v .dv-l,.dchip-v .dv-r{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;min-width:0}
+.dchip-v .dv-l{flex:0 1 auto}
+.dchip-v .dv-r{flex:1 1 140px}
+.dchip-v .dtick{color:#14335c;font-size:15px;padding:0 1px}
+.dchip-v.sel .dtick{color:#1a56db}
+.dchip-v .dvfu{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c}
+.dchip-v .dvfu.fu-un{background:#14335c;border-color:#14335c;color:#fff;font-size:11px;font-weight:800}
+.dchip-v .dv-ref{flex:0 0 auto;font-family:monospace;font-size:11px;font-weight:700;color:#5b3fb3}
+.dchip-v .dv-c{flex:0 1 auto;min-width:52px;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:#0f1b2d}
+.dchip-v .dv-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;color:#0f1b2d}
+.dchip-v .dv-warn{flex:0 0 auto;color:#b42318;font-weight:800;cursor:help;padding:0 1px}
+.dchip-v button{flex:0 0 auto;background:none;border:none;cursor:pointer;font-size:14px;line-height:1;min-width:32px;min-height:32px;padding:0 3px;border-radius:5px;color:#4a5568}
+.dchip-v button:hover{background:#dde3ea;color:var(--text)}
+.dchip-v button.dv-more{min-width:22px}
+@media(pointer:coarse){.dchip-v button.dv-more{min-width:32px}.dchip-v .dtick{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;margin:0 -4px}}
+.dchip-v .dchk.on{color:#0b7e44;font-weight:700}
+.dchip-v.done .dv-t,.dchip-v.done .dv-c{text-decoration:line-through;opacity:.6}
+.dcell-cust{contain:inline-size;font-size:12px;font-weight:800;color:#fff;background:#14335c;border-radius:4px;padding:2px 6px;margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcard-dlg .dchip{width:100%;cursor:default}
 .dchip .rdy-tag.dship{background:#e4ecf7;color:#14335c;border:1px solid #9cbce8}/*E: shipped, still on a van*/
 .rdy-green .rdy-tag{background:#0d6e46;color:#fff}.rdy-amber .rdy-tag{background:#8a5a00;color:#fff}.rdy-red .rdy-tag{background:#b42318;color:#fff}
 .dmoved{display:inline-block;margin:3px 0 0 4px;font-size:10px;font-weight:700;color:#4a5568}
@@ -10458,7 +10478,60 @@ function dlBind(root){
       if(o.listNA){delete o.listNA;logEdit(o,'Cutting list: "no list needed" undone',by);sched();}
       render();toast(w+' — needs a cutting list again');});};});
 }
-function dchip(o){ /*d19-1: the customer band is on every card now (showCust gone)*/
+/* F (Garry 30 Nov: "when the work orders are placed on the vehicle we need to really condense the card: location, customer and
+   title is all that is needed. keep to one line if possible"): a card in a van cell is ONE line — tick · Unit / Floor · Customer ·
+   Title · one ⚠ (reasons in its hover text) · status button · ⋯ (the full card in a window, delCardDlg). The outer div keeps
+   class dchip, data-dw, draggable and the colour / stage / selected / green-strip classes, so select, drag, ⤵ Place and the
+   status menu work as before. noCust: the cell shows the customer once at its top (every job in it is for that customer).
+   WO number: hover text and the ⋯ window. A hand job (no floor / unit) shows its reference instead. Pool / Later cards unchanged. */
+function delAttn(o){const st=dStage(o),a=[];
+  if(isOnHold(o))a.push('On hold in Cienapps');
+  if(delShipNT(o))a.push('📦 Shipped in Cienapps — the driver has not ticked it');
+  if(o.dueMv&&o.dueMv.loaded&&st&&st!=='deliv')a.push('Date moved after loading — check');
+  if(!o.manual&&delivMvOn(o))a.push('Delivery date changed — not the booked day');
+  const s=siteState(o);if(s&&s.k!=='ok')a.push(s.k==='again'?'Site confirmed for another date — confirm again':'Site not confirmed');
+  if(!o.manual&&st!=='deliv'&&!woListOk(o))a.push('No cutting list yet');
+  return a;}
+function dchipVan(o,noCust){
+  const st=dStage(o),man=!!o.manual,cu=String(o.customer||'').trim(),sel=delSel.has(o.wo),f=fuF(o),u=fuU(o);
+  let rd=(!st&&!man)?woReady(o.wo):null;
+  if(rd&&rd.saw==='nolist'&&lsNA(o))rd=null; // d24: same colour rule as the full card
+  const why=delAttn(o);
+  const tip=[o.wo+(man?' (added by hand)':''),fuLbl(o),cu,o.title||'',st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',...why].filter(Boolean).join(' · ');
+  return `<div class="dchip dchip-v${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${man?' manual':''}${sel?' sel':''}${!man&&woListOk(o)?' lst-ok':''}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(tip)} — click to select · drag onto a day · ⋯ full card">
+    <span class="dv-l"><span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>${man?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}${noCust||!cu?'':`<b class="dv-c">${escA(cu)}</b>`}</span><span class="dv-r"><span class="dv-t">${escA(o.title||'')||'—'}</span>${why.length?`<span class="dv-warn" title="${escA(why.join(' · '))}" aria-label="${escA(why.join(' · '))}">⚠</span>`:''}<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':'·'}</button><button class="dv-more" data-dcard="${escA(o.wo)}" title="Full card — WO, readiness, list, dates, return to pool" aria-label="Full card">⋯</button></span></div>`;
+}
+/* the customer shown once at the top of a van-day cell when every job in it is for that customer ('' = show it on each card) */
+function delCellCust(cj){const cs=[...new Set(cj.map(o=>String(o.customer||'').trim()))];return cj.length&&cs.length===1?cs[0]:'';}
+/* F3: ⋯ on a one-line van card — the full card (as in the pool) in a window, with every button working. It follows the page:
+   redrawn after each change, closed when the job leaves Deliveries. */
+function delCardDlg(wo){
+  let ov=document.getElementById('dcard-dlg');if(ov)ov.remove();
+  ov=document.createElement('div');ov.className='pod-ovl dcard-dlg';ov.id='dcard-dlg';ov.dataset.wo=wo;
+  document.body.appendChild(ov);
+  ov.onclick=e=>{if(e.target===ov||e.target.id==='dcard-x')ov.remove();};
+  delCardFill(ov);
+}
+function delCardFill(ov){
+  const o=findDel(ov.dataset.wo);if(!o||!delOnPage(o)){ov.remove();return;}
+  ov.innerHTML=`<div class="pod-in" style="width:min(340px,94vw);box-sizing:border-box">
+    <div style="font-size:12px;color:var(--t3);margin-bottom:6px">${escA(o.wo)} · ${o.delDay?escA(slotLblO(o)):'To plan'}</div>
+    ${dchip(o)}
+    <div style="text-align:right;margin-top:8px"><button class="btn btn-s" id="dcard-x">Close</button></div></div>`;
+  const ch=ov.querySelector('.dchip');if(ch){ch.removeAttribute('data-dw');ch.draggable=false;ch.title='';}
+  const on=(sel,fn)=>ov.querySelectorAll(sel).forEach(b=>b.onclick=e=>{e.stopPropagation();fn(b);});
+  on('[data-dd]',b=>{const x=findDel(b.dataset.dd);if(x)delStatusMenu(x);});
+  on('[data-dx]',b=>{const x=findDel(b.dataset.dx);if(x)delXDo(x);});
+  on('[data-dinfo]',b=>showReadiness([b.dataset.dinfo],b.dataset.dinfo,true));
+  on('[data-dladd]',b=>lsNewChoose(b.dataset.dladd));
+  on('[data-wknext]',b=>wkMoveDo([b.dataset.wknext],b.dataset.wk));
+  on('[data-wkpick]',b=>wkPickDlg([b.dataset.wkpick]));
+  dlBind(ov);dmBindChips(ov);bindSiteOk(ov);
+}
+/* × on a card: a booked card back to the pool (same who / why as before), else d19-4 "Take off board" */
+function delXDo(o){if(!o)return;if(o.delDay){placeJobs([o],'','');return;}delTakeOff(o);}
+function dchip(o,van,noCust){ /*d19-1: the customer band is on every card now (showCust gone)*/
+  if(van)return dchipVan(o,noCust); /*F: one line on a van*/
   const st=dStage(o);
   let rd=(!st&&!o.manual)?woReady(o.wo):null; // one colour per job until it's loaded — detail behind the ⓘ button
   if(rd&&rd.saw==='nolist'&&lsNA(o))rd=null; // d24: "no list needed" — nothing to cut or pick, so no red NOT READY on the card
@@ -10622,7 +10695,7 @@ function renderDeliveries(app){
       <tbody>
         ${DEL_VEH.map((v,i)=>{const vc=tagged.filter(o=>o.delVeh===v.k&&slotIn(o,wk)).length;return `<tr${i===1?' style="border-top:3px double var(--border)"':''}>
           <td class="dveh">${v.n}<span class="dsub">${v.cat}${v.sub?' · '+v.sub:''} · ${vc} job${vc!==1?'s':''}</span></td>
-          ${DEL_DAYS.map(d=>{const cj=tagged.filter(o=>o.delVeh===v.k&&slotIn(o,wk,d)).sort(woCmp);const ppk0=podKey(v.k,d,wk);const ppk=(DB.pod&&DB.pod[ppk0]&&(DB.pod[ppk0].photos||[]).length)?ppk0:null;const allDlv=cj.length&&cj.every(o=>dStage(o)==='deliv');const hol=!isWorkDay(addDayISO(wk,DEL_DAYS.indexOf(d)))&&d!=='Sat';const ddt=addDayISO(wk,DEL_DAYS.indexOf(d)),dn=vanDrv(v.k,ddt),drs=staffFor('driver').map(x=>x.n);return `<td class="dcell${allDlv?' cell-done':''}${hol?' hol':''}" data-cell="${v.k}|${d}|${wk}"><div class="ddrv-w">${ROLE==='prod'||ROLE==='office'||!ROLE?`<select class="ddrv${dn?' on':''}" data-ddrv="${escA(v.k+'|'+ddt)}" title="Driver for this van on this day"><option value="">👤 driver…</option>${[...new Set([...drs,...(dn?[dn]:[])])].map(n=>`<option${n===dn?' selected':''}>${escA(n)}</option>`).join('')}</select>`:dn?`<span class="ddrv-ro">👤 ${escA(dn)}</span>`:''}</div>${allDlv?'<div style="font-size:10px;font-weight:800;color:#0d6e46;padding:2px 0">✓ COMPLETE DELIVERY</div>':''}${cj.map(o=>dchip(o,true)).join('')}${cj.length&&cj.some(o=>!o.delDispAt&&!o.delDelivAt&&!o.delDone)?`<button class="cell-disp" data-cdisp="${v.k}|${d}|${wk}" title="Mark this whole van load as dispatched (left the factory) — runs the part-load check first">🚚→ Dispatch van</button>`:''}${ppk?`<button class="cell-disp" style="background:#eef6ff;border-color:#9cbce8;color:#1450a8" data-pod="${escA(ppk)}" title="Proof-of-delivery photos taken by the driver on site">📷 ${DB.pod[ppk].photos.length} proof photo${DB.pod[ppk].photos.length!==1?'s':''}</button>`:''}${delSel.size?`<button class="cell-disp" style="background:#eaf2ff;border-color:#1a56db;color:#1a56db" data-place="${v.k}|${d}|${wk}">⤵ Place ${delSel.size} here</button>`:''}</td>`;}).join('')}
+          ${DEL_DAYS.map(d=>{const cj=tagged.filter(o=>o.delVeh===v.k&&slotIn(o,wk,d)).sort(woCmp);const ppk0=podKey(v.k,d,wk);const ppk=(DB.pod&&DB.pod[ppk0]&&(DB.pod[ppk0].photos||[]).length)?ppk0:null;const allDlv=cj.length&&cj.every(o=>dStage(o)==='deliv');const hol=!isWorkDay(addDayISO(wk,DEL_DAYS.indexOf(d)))&&d!=='Sat';const ddt=addDayISO(wk,DEL_DAYS.indexOf(d)),dn=vanDrv(v.k,ddt),drs=staffFor('driver').map(x=>x.n);return `<td class="dcell${allDlv?' cell-done':''}${hol?' hol':''}" data-cell="${v.k}|${d}|${wk}"><div class="ddrv-w">${ROLE==='prod'||ROLE==='office'||!ROLE?`<select class="ddrv${dn?' on':''}" data-ddrv="${escA(v.k+'|'+ddt)}" title="Driver for this van on this day"><option value="">👤 driver…</option>${[...new Set([...drs,...(dn?[dn]:[])])].map(n=>`<option${n===dn?' selected':''}>${escA(n)}</option>`).join('')}</select>`:dn?`<span class="ddrv-ro">👤 ${escA(dn)}</span>`:''}</div>${allDlv?'<div style="font-size:10px;font-weight:800;color:#0d6e46;padding:2px 0">✓ COMPLETE DELIVERY</div>':''}${(cu=>(cu?`<div class="dcell-cust" title="${escA(cu)}">${escA(cu)}</div>`:'')+cj.map(o=>dchip(o,true,!!cu)).join(''))(delCellCust(cj))}${cj.length&&cj.some(o=>!o.delDispAt&&!o.delDelivAt&&!o.delDone)?`<button class="cell-disp" data-cdisp="${v.k}|${d}|${wk}" title="Mark this whole van load as dispatched (left the factory) — runs the part-load check first">🚚→ Dispatch van</button>`:''}${ppk?`<button class="cell-disp" style="background:#eef6ff;border-color:#9cbce8;color:#1450a8" data-pod="${escA(ppk)}" title="Proof-of-delivery photos taken by the driver on site">📷 ${DB.pod[ppk].photos.length} proof photo${DB.pod[ppk].photos.length!==1?'s':''}</button>`:''}${delSel.size?`<button class="cell-disp" style="background:#eaf2ff;border-color:#1a56db;color:#1a56db" data-place="${v.k}|${d}|${wk}">⤵ Place ${delSel.size} here</button>`:''}</td>`;}).join('')}
         </tr>`;}).join('')}
         <tr><td class="dveh">Notes</td>${DEL_DAYS.map((d,i)=>{const dt=addDayISO(wk,i);return `<td style="border:1px solid var(--border);padding:4px;background:#fffef7"><input class="dnote" data-dnote="${dt}" value="${escA(delNoteGet(dt))}" placeholder="${d} ${dShort(dt)} note…"></td>`;}).join('')}</tr>
         <tr><td class="dtot" style="text-align:left">Value / day<br><span style="color:#0d6e46">Week: €${Math.round(wkTot).toLocaleString()}</span></td>
@@ -10752,11 +10825,8 @@ function renderDeliveries(app){
     document.body.appendChild(ov);
     ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
   });
-  document.querySelectorAll('[data-dx]').forEach(b=>b.onclick=()=>{
-    const o=findDel(b.dataset.dx);if(!o)return;
-    if(o.delDay){placeJobs([o],'','');return;} // a booked card back to the pool: the same who / why as before
-    delTakeOff(o); /*d19-4: two steps, typed WO (or DELETE), a name; a job added by hand is archived, never erased*/
-  });
+  document.querySelectorAll('[data-dx]').forEach(b=>b.onclick=()=>delXDo(findDel(b.dataset.dx))); /*d19-4 / F3: delXDo*/
+  document.querySelectorAll('[data-dcard]').forEach(b=>{b.onmousedown=e=>e.stopPropagation();b.draggable=false;b.onclick=e=>{e.stopPropagation();delCardDlg(b.dataset.dcard);};}); /*F3: ⋯ full card*/
   // Every placement is stamped with who; every MOVE of a planned job also needs a reason (placeJobs)
   const dropTo=(el,veh,day,dwk)=>{
     el.ondragover=e=>{e.preventDefault();el.classList.add('dragover');};
@@ -10821,6 +10891,7 @@ function renderDeliveries(app){
   };
   const rs=document.getElementById('btn-delreset');
   if(rs)rs.onclick=()=>closeWeek(wk); /*dates: Close week replaces "Clear Week — Start Fresh"*/
+  const dcd=document.getElementById('dcard-dlg');if(dcd)delCardFill(dcd); /*F3: an open ⋯ full card follows the change (or closes)*/
 }
 
 /*d19-4 (Garry 19 Nov): × on a card still to plan = "Take off board", in two steps. (a) says exactly what will happen; (b) type the
