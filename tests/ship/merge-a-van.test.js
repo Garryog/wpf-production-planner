@@ -42,8 +42,8 @@ const REF = process.env.MERGE_REF || ''; // '' = this working tree (the merge)
     // ---------- 1. ship by hand vs ship by import
     const ans = {};
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) ans[wo] = await pick(p, wo, '9. JOB SHIPPED');
-    // re-pointed (E, 1 Dec): a shipped job not loaded leaves 🚚 Deliveries unless it is on a van this week (or an earlier unclosed one)
-    rec('ship question says it leaves 🚚 Deliveries unless it is on a van this week, for each booked / pooled job', Object.values(ans).every(a => a.asked && /leaves 🚚 Deliveries unless it is on a van this week/.test(a.asked[0] || '')), JSON.stringify(Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, (v.asked || [v])[0] && String((v.asked || [v])[0]).slice(0, 60)]))));
+    // re-pointed (E, 1 Dec): a shipped job not loaded leaves 🚚 Deliveries unless it is on a van this week (or an earlier unclosed one) (Coder, round 1 item 5: the confirm now says which applies)
+    rec('ship question says which applies (leaves 🚚 Deliveries now / stays on its van until the week is closed), for each booked / pooled job', Object.values(ans).every(a => a.asked && /leaves 🚚 Deliveries now|stays on .* on 🚚 Deliveries until the (week is closed|driver confirms)/.test(a.asked[0] || '')), JSON.stringify(Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, (v.asked || [v])[0] && String((v.asked || [v])[0]).slice(0, 60)]))));
     const twins = await p.evaluate(() => ['WO-4602-1', 'WO-4604-1', 'WO-4606-1', 'WO-4608-1', 'WO-4610-1'].map(wo => { const o = DB.orders.find(x => x.wo === wo); return [wo, o.title, o.customer, o.dueDate, o.value]; }));
     await importRows(p, twins.map(([wo, ti, cu, dd, v]) => [wo, ti, cu, XD(dd), '9. JOB SHIPPED', v]));
     const J = {}; for (const wo of ['WO-4601-1', 'WO-4602-1', 'WO-4603-1', 'WO-4604-1', 'WO-4605-1', 'WO-4606-1', 'WO-4607-1', 'WO-4608-1', 'WO-4609-1', 'WO-4610-1']) J[wo] = await job(p, wo);

@@ -14,7 +14,7 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
     O('WO-4001-1', { delVeh: 'VOLVO', delDay: 'Tue', delWk: W0 }),
     O('WO-4002-1', { delVeh: 'VOLVO', delDay: 'Tue', delWk: W0, unit: '14', floor: 'GF', title: 'Wardrobes' }),
     O('WO-4003-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Cairn <b>Homes</b>', title: '<img src=x onerror="window.__x=1">Doors' }),
-    O('WO-4004-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Glenveagh', step: '9. JOB SHIPPED', shippedAt: '2026-11-28T10:00:00Z' }),
+    O('WO-4004-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Glenveagh', step: '9. JOB SHIPPED', shippedAt: '2026-12-01T10:00:00Z' }), // rule 1: shipped this week, so it stays on its van
     O('WO-4005-1', {}),
   ] };
   const t = await H.open({ browser, now: '2026-12-02T10:00:00Z', row }); const p = t.page;
