@@ -17,7 +17,7 @@ const base = (o = []) => ({ id: 'main', version: 1, orders: o.length ? o : [H.or
   }
   { // manual delivery jobs added at once both get JOB-5
     const [S, A, B] = await two(base());
-    const add = (p, t, c) => p.evaluate(async ({ t, c }) => { showTab('d'); await new Promise(r => setTimeout(r, 100)); document.getElementById('aj-title').value = t; document.getElementById('aj-cust').value = c; document.getElementById('aj-wo').value = ''; document.getElementById('aj-add').click(); await saveDB(); }, { t, c });
+    const add = (p, t, c) => p.evaluate(async ({ t, c }) => { showTab('d'); await new Promise(r => setTimeout(r, 100)); document.getElementById('aj-title').value = t; custPickSet(document.getElementById('aj-cust'), custPickList().find(e => e.cust === c) || custPickList()[0]); /* customer-pick (Garry 30 Nov): picked, never typed */ document.getElementById('aj-wo').value = ''; document.getElementById('aj-add').click(); await saveDB(); }, { t, c });
     let ok = true; try { await add(A.page, 'Worktop drop Galway', 'Murphy'); await add(B.page, 'Doors to Athenry', "O'Brien"); } catch (e) { ok = false; console.log('  (could not drive Add job form: ' + e.message.split('\n')[0] + ')'); }
     if (ok) { const dx = (S.row.settings.delx || []).map(x => x.wo + ':' + x.title + '/' + x.customer); rec('two manual delivery jobs added at once both kept', dx.length === 2, JSON.stringify(dx)); }
     await A.close(); await B.close();

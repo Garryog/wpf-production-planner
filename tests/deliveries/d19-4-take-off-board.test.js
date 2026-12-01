@@ -81,7 +81,7 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-11-19', origDueD
   rec('attack20 D: the same job revived by a stale screen WITHOUT a booking → stays off: the live copy goes, the record stays and says why', T.t4 && !T.staleLive && T.t4log.some(w => /out-of-date screen/.test(w)) && T.n === 2, JSON.stringify(T));
   rec('attack20: merge notes are cut at a whole word with "…"', /^taken off the board on another screen…$/.test(T.cut), T.cut);
   rec('attack20: the same "Brought back" line from two screens is kept once; other lines untouched', T.tidy === 3, T.tidy);
-  const jid = await p.evaluate(() => { document.getElementById('aj-title').value = 'Remedial work'; document.getElementById('aj-wo').value = 'Remedial-9'; document.getElementById('aj-add').click(); const x = DB.delx.find(z => z.wo === 'Remedial-9'); return x && x.jid; });
+  const jid = await p.evaluate(() => { document.getElementById('aj-title').value = 'Remedial work'; custPickSet(document.getElementById('aj-cust'), custPickList()[0]); /* customer-pick (Garry 30 Nov): picked, never typed */ document.getElementById('aj-wo').value = 'Remedial-9'; document.getElementById('aj-add').click(); const x = DB.delx.find(z => z.wo === 'Remedial-9'); return x && x.jid; });
   rec('＋ Add Job gives the job its hidden id', /^J/.test(jid || ''), jid);
   rec('no page errors', !(t.server.errors || []).length, (t.server.errors || []).join(' | '));
   await t.close(); await browser.close();

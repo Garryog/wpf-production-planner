@@ -262,7 +262,7 @@ const XSS = '<img src=x onerror="window.__xss=(window.__xss||0)+1">';
     rec('T3: same manual job planned on two PCs — both PCs agree on one week (last save wins)', a3.m1 === b3.m1 && ['2026-11-30', '2026-12-07'].includes(a3.m1), JSON.stringify([a3.m1, b3.m1, a3.m1log]));
     // A moves a manual job's week while B adds a new manual job (Add Job)
     await mv(A.page, ['JOB-M2'], '2026-12-14', 'Production');
-    await B.page.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 80)); document.getElementById('aj-wo').value = 'JOB-M3'; document.getElementById('aj-title').value = 'New kit'; document.getElementById('aj-add').click(); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.pod-ovl').forEach(o => o.remove()); });
+    await B.page.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 80)); document.getElementById('aj-wo').value = 'JOB-M3'; document.getElementById('aj-title').value = 'New kit'; custPickSet(document.getElementById('aj-cust'), custPickList()[0]); /* customer-pick (Garry 30 Nov): picked, never typed */ document.getElementById('aj-add').click(); await new Promise(r => setTimeout(r, 80)); document.querySelectorAll('.pod-ovl').forEach(o => o.remove()); });
     await save(A.page); await save(B.page); await w(300); await reload(A.page); await reload(B.page);
     const a4 = await st(A.page);
     rec('T4: A plans a manual job for Wk 51 while B adds a new manual job — both kept', a4.m2 === '2026-12-14' && a4.m3, JSON.stringify(a4));

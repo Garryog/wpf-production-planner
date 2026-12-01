@@ -17,7 +17,7 @@ async function takeOff(p, wo, typed) {
   if (!ok) return 'no × button';
   await p.waitForTimeout(80); await p.click('#tob-next'); await p.fill('#tob-t', typed); await p.click('#tob-go'); await p.waitForTimeout(100); await NAME(p, 'Ann'); return 'ok';
 }
-const addJob = (p, wo, title) => p.evaluate(async ({ wo, title }) => { showTab('d'); await new Promise(r => setTimeout(r, 100)); document.getElementById('aj-title').value = title; document.getElementById('aj-wo').value = wo; document.getElementById('aj-cust').value = 'Cairn'; document.getElementById('aj-val').value = '50'; document.getElementById('aj-add').click(); await new Promise(r => setTimeout(r, 100)); return (DB.delx || []).filter(x => x.wo === wo).map(x => x.jid); }, { wo, title });
+const addJob = (p, wo, title) => p.evaluate(async ({ wo, title }) => { showTab('d'); await new Promise(r => setTimeout(r, 100)); document.getElementById('aj-title').value = title; document.getElementById('aj-wo').value = wo; custPickSet(document.getElementById('aj-cust'), custPickList()[0]); /* customer-pick (Garry 30 Nov): picked, never typed */ document.getElementById('aj-val').value = '50'; document.getElementById('aj-add').click(); await new Promise(r => setTimeout(r, 100)); return (DB.delx || []).filter(x => x.wo === wo).map(x => x.jid); }, { wo, title });
 (async () => {
   const browser = await H.chromium.launch();
   try {
@@ -51,7 +51,7 @@ const addJob = (p, wo, title) => p.evaluate(async ({ wo, title }) => { showTab('
     }
     // ---------- 2. reused reference
     {
-      const S = makeServer({ id: 'main', version: 1, nid: 9, settings: {}, orders: [] });
+      const S = makeServer({ id: 'main', version: 1, nid: 9, settings: {}, orders: [H.order({ wo: 'WO-CUST' })] }); // customer-pick (Garry 30 Nov): a hand job's customer is picked from the planner's customers, so the planner needs one
       const A = await openRef(browser, S, ''), B = await openRef(browser, S, ''); const p = A.page;
       const j1 = await addJob(p, 'Remedial', 'Old remedial doors'); await save(p);
       await takeOff(p, 'Remedial', 'DELETE'); await save(p);
