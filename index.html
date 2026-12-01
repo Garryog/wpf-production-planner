@@ -2859,7 +2859,7 @@ function jobInfoSet(o,k,v){
 function woInfoEdHTML(o){if(!o)return woInfoHTML(o);
   const b=(cls,k)=>{const l=POV_F[k],v=povVal(o,k),pv0=o.pov&&o.pov[k],pv=pv0&&typeof pv0==='object'&&String(pv0.cien==null?'':pv0.cien).trim()!==v?pv0:null;
     const ttl=`${escA(v)}${k==='customer'?' — changing the customer needs the Admin PIN':''}${pv?' — changed in the planner (Cienapps: '+escA(pv.cien||'(blank)')+')':''}`;
-    return `<div class="${cls}"><label>${l}</label>${k==='customer'?`<button type="button" class="wo-ed cp-f on${pv?' wo-ov':''}" data-woi="${l}" data-woe="customer" data-woc="1" data-cpf="1" data-cpt="Customer of ${escA(o.wo)}" data-cust="${escA(v)}" data-pid="${escA(/^P-\d+$/.test(o.wo)&&o.pid||'')}" title="${ttl} — pick from the customers the planner knows">${escA(v)||'&nbsp;'} ▾</button>` /*Garry 30 Nov / 1 Dec: picked, never typed*/
+    return `<div class="${cls}"><label>${l}</label>${k==='customer'?`<button type="button" class="wo-ed cp-f on${pv?' wo-ov':''}" data-woi="${l}" data-woe="customer" data-woc="1" data-cpf="1" data-cpt="Customer of ${escA(o.wo)}" data-cust="${escA(v)}" data-pid="${escA(/^P-\d+$/.test(o.wo)&&o.pid||'')}"${/^P-\d+$/.test(o.wo)?'':(cx=>cx?' data-cpx="'+escA(cx)+'"':'')(String(pv0&&typeof pv0==='object'?pv0.cien==null?'':pv0.cien:v).replace(/\s+/g,' ').trim())} title="${ttl} — pick from the customers the planner knows">${escA(v)||'&nbsp;'} ▾</button>` /*Garry 30 Nov / 1 Dec: picked, never typed*/
       :`<input class="wo-ed${pv?' wo-ov':''}" data-woi="${l}" data-woe="${k}" value="${escA(v)}" title="${ttl}" autocomplete="off">`}${pv?`<div class="wo-ovn" title="Cienapps says ${escA(pv.cien||'(blank)')}">Cienapps: ${escA(pv.cien||'(blank)')} <button data-woundo="${k}" title="Put the Cienapps value back">↺</button></div>`:''}</div>`;};
   return b('wf','floor')+b('wf','unit')+b('wt','title')+b('wc','customer');}
 /* Garry 25 Nov (1A): the job's Floor / Unit / Title / Customer are read-only in the list window; they are corrected HERE — a small
@@ -2872,15 +2872,19 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 function woInfoBind(root,o){if(!root||!o)return;
   const redo=()=>{root.innerHTML=woInfoEdHTML(o);woInfoBind(root,o);};
   // the customer (Garry 30 Nov / 1 Dec): picked from the customers the planner knows — then the Admin PIN, as before
-  root.querySelectorAll('[data-woc]').forEach(b=>b.onchange=()=>{const cp=custPickVal(b),isP=/^P-\d+$/.test(o.wo);
-    const ce=cp.cust?custResolve(cp.cust,cp.pid):null;if(!ce){custPickOk(cp.cust,'change');redo();return;}
-    const pidCh=isP&&ce.pid&&String(o.pid||'')!==ce.pid; // a P-number follows its project (pid); a Cienapps job's project follows its customer
-    if(ce.cust===povVal(o,'customer')&&!pidCh){redo();return;}
+  root.querySelectorAll('[data-woc]').forEach(b=>b.onchange=()=>{const cp=custPickVal(b),isP=/^P-\d+$/.test(o.wo),cx=b.dataset.cpx||'';
+    const ce=cx&&!cp.pid&&cp.cust===cx?{cust:cx,pid:''}:cp.cust?custResolve(cp.cust,cp.pid):null; // the job's own Cienapps spelling is always allowed
+    if(!ce){custPickOk(cp.cust,'change');redo();return;}
+    let txt=ce.cust; // a Cienapps job's project follows its customer: a project picked is saved as text that belongs to THAT project
+    if(!isP&&ce.pid){txt=custTxtFor(ce.pid);if(!txt){toast('"'+lsProjName(ce.pid)+'" shares its customer with another project and has no name of its own the planner can match — not changed. Pick its customer on the Projects page first.',true);redo();return;}}
+    const nPid=isP?String(ce.pid||''):'',pidCh=isP&&String(o.pid||'')!==nPid; // a P-number follows its project (pid) — or none
+    if(txt===povVal(o,'customer')&&!pidCh){redo();return;}
     const v=prompt('Only an Admin can change the customer of a job.\n\nEnter the Admin PIN:','');
     if(v===null){redo();return;}if(v.trim()!==pins().admin){toast('Wrong PIN — customer not changed');redo();return;}
-    if(!confirm('Change the customer of '+o.wo+' to "'+ce.cust+'"?\n\nThe customer decides which project the job belongs to (materials and project details for NEW lists; lists already made stay on their project). Cienapps is not changed — the change is listed in Export Changes for Cienapps.')){redo();return;}
-    const did=jobInfoSet(o,'customer',ce.cust);
-    if(pidCh){const was=String(o.pid||'');o.pid=ce.pid;logEdit(o,'Project changed in the planner: '+(lsProjName(was)||was||'(none)')+' → '+(lsProjName(ce.pid)||ce.pid),lqBy(''));sched();}
+    if(!confirm('Change the customer of '+o.wo+' to "'+txt+'"?\n\nThe customer decides which project the job belongs to (materials and project details for NEW lists; lists already made stay on their project). Cienapps is not changed — the change is listed in Export Changes for Cienapps.')){redo();return;}
+    const did=jobInfoSet(o,'customer',txt);
+    if(pidCh){const was=String(o.pid||'');if(nPid)o.pid=nPid;else delete o.pid;
+      logEdit(o,'Project changed in the planner: '+(lsProjName(was)||was||'(none)')+' → '+(nPid?lsProjName(nPid)||nPid:'(none — the customer has no project)'),lqBy(''));sched();}
     if(did||pidCh)toast('Customer saved on '+o.wo+(isP?'':' — listed in Export Changes for Cienapps'));redo();});
   root.querySelectorAll('[data-woe]:not([data-woc])').forEach(i=>i.onchange=()=>{const k=i.dataset.woe;
     // the Customer decides the job's project: Admin only (Garry, 11 Nov) — the Admin PIN is asked every time, never remembered
