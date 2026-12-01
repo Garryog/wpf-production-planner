@@ -66,7 +66,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
     // A3: loaded grid card → Wk 47 tab: stays on its van, flagged
     await p.locator('.dcell .dchip[data-dw="WO-L1"] .dchip-t').dragTo(p.locator('[data-deltab="1"]'));
     await p.waitForTimeout(150);
-    const a3 = await p.evaluate(async () => { const prev = (document.getElementById('wkprev-dlg') || {}).textContent || ''; const go = document.getElementById('wkp-go'); if (go) go.click(); await W(80); await __why('Production'); __closeAll(); render(); await W(60); const o = __g('WO-L1'); const card = (document.querySelector('.dchip[data-dw="WO-L1"]') || {}).textContent || ''; return { prev: prev.replace(/\s+/g, ' ').slice(0, 300), due: o.dueDate, day: o.delDay, veh: o.delVeh, loaded: !!(o.dueMv && o.dueMv.loaded), card: card.replace(/\s+/g, ' ') }; });
+    const a3 = await p.evaluate(async () => { const prev = (document.getElementById('wkprev-dlg') || {}).textContent || ''; const go = document.getElementById('wkp-go'); if (go) go.click(); await W(80); await __why('Production'); __closeAll(); render(); await W(60); const o = __g('WO-L1'); const cEl = document.querySelector('.dchip[data-dw="WO-L1"]'); const card = cEl ? cEl.textContent + ' ' + ((cEl.querySelector('.dv-warn') || {}).title || '') + ' ' + (cEl.classList.contains('dchip-v') ? dchip(__g('WO-L1')) : '') : ''; /* re-pointed (F): a van line says it in its ⚠ hover text; the full card (⋯ window) says it in words */ return { prev: prev.replace(/\s+/g, ' ').slice(0, 300), due: o.dueDate, day: o.delDay, veh: o.delVeh, loaded: !!(o.dueMv && o.dueMv.loaded), card: card.replace(/\s+/g, ' ') }; });
     rec('A3 real drag: LOADED grid card onto Wk 47 tab → "Stays on its van" → due Thu 19 Nov, still Volvo Thu, flagged on the card', /Stays on its van/.test(a3.prev) && a3.due === '2026-11-19' && a3.day === 'Thu' && a3.veh === 'VOLVO' && a3.loaded && /date moved after loading/.test(a3.card), JSON.stringify(a3));
     // A4: pool card → van cell = booking only (due unchanged, no history)
     const b4 = await p.evaluate(() => __g('WO-P2').dueDate);
@@ -429,7 +429,10 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       rec('G ' + W_ + ': every group footer "N jobs · €total" adds up (string "1500", null and junk values)', G.foot.every(f => f.f === f.exp), JSON.stringify(G.foot.filter(f => f.f !== f.exp)));
       const realClip = G.clipped.filter(x => !/^WO-UNBROKEN/.test(x));
       rec('G ' + W_ + ': realistic data — WO number and "Floor BLOCK T09 FLOOR 12" never cut off on a card', !realClip.some(x => /:B:|fu-fl/.test(x)), 'clipped: ' + realClip.join(' | '));
-      rec('G ' + W_ + ': realistic data — Unit badge and customer name not cut off (…) on a card', !realClip.length, 'cut off with …: ' + realClip.slice(0, 8).join(' | '));
+      // re-pointed (F, 1 Dec — Garry: "keep to one line"): on a one-line van card the TITLE is shortened with … by design (full title in
+      // the card's hover text and the ⋯ window); the Unit badge and the customer must still not be cut
+      const vanTitle = realClip.filter(x => /:dv-t dchip-t:/.test(x)), realClip2 = realClip.filter(x => !/:dv-t dchip-t:/.test(x));
+      rec('G ' + W_ + ': realistic data — Unit badge and customer name not cut off (…) on a card (a van line\'s title may be)', !realClip2.length, 'cut off with …: ' + realClip2.slice(0, 8).join(' | ') + ' · van titles shortened: ' + vanTitle.length);
       rec('G ' + W_ + ': week bar stays on screen and clickable after scrolling down to the van grid', G.sticky.vis && G.sticky.nextHit, JSON.stringify(G.sticky));
       if (vw.width > 1000) rec('G ' + W_ + ' × 768: with a booked van card on screen, a week drop target is on screen too (tabs scroll away; the sticky week bar is not a drop target)', !G.gridCardOnScreen || G.tabOnScreen || G.barDrop, JSON.stringify({ gridCard: G.gridCardOnScreen, tabOnScreen: G.tabOnScreen, weekBarAcceptsDrop: G.barDrop }));
       rec('G ' + W_ + ': pressing Next ▶ while scrolled keeps the bar usable (page does not jump to the top)', G.afterNext.sy > 0, JSON.stringify(G.afterNext));
@@ -508,7 +511,9 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       showTab('d'); await W(150); const out = {};
       if (legacy) await __go('-1');
       out.tab = delTab; out.inGrid = !!document.querySelector('.dcell .dchip[data-dw="WO-OLD1"]'); out.legacyQ = !!document.getElementById('del-legacy');
+      // re-pointed (F, 1 Dec): due tags are on pool cards and in a van job's ⋯ full card (the one-line van card has none)
       out.tags = [...document.querySelectorAll('.dchip .due-tag')].map(b => b.textContent);
+      if (out.inGrid) { delCardDlg('WO-OLD1'); out.tags = out.tags.concat([...document.querySelectorAll('#dcard-dlg .due-tag')].map(b => b.textContent)); const d = document.getElementById('dcard-dlg'); if (d) d.remove(); }
       await __go('0'); out.pool = __pool();
       // move the legacy booking a week on (ticked → Move ticked to week…)
       delSel.clear(); delSel.add('WO-OLD1'); render(); await W(50); document.getElementById('selwk').click(); await W(50);
@@ -559,7 +564,9 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       out.cards = cards;
       const b = [...document.querySelectorAll('[data-wkpick]')].find(x => x.dataset.wkpick === evil); if (b) { b.click(); await W(60); document.querySelector('#wkpick-dlg [data-wkp="2026-11-16"]').click(); await W(60); await __why('Production'); __closeAll(); }
       out.moved = (__g(evil) || {}).dueDate;
-      const q = [...document.querySelectorAll('.dq-in')].find(x => x.dataset.dq === "WO-O'GRADY"); if (q) { q.value = '2026-11-20'; q.dispatchEvent(new Event('change')); await W(60); out.sub = __ovl().join(); await __why('Production'); }
+      let q = [...document.querySelectorAll('.dq-in')].find(x => x.dataset.dq === "WO-O'GRADY");
+      if (!q && document.querySelector('.dchip-v[data-dw="WO-O\'GRADY"]')) { delCardDlg("WO-O'GRADY"); q = [...document.querySelectorAll('#dcard-dlg .dq-in')].find(x => x.dataset.dq === "WO-O'GRADY"); } // re-pointed (F): booked → quick date in the ⋯ window
+      if (q) { q.value = '2026-11-20'; q.dispatchEvent(new Event('change')); await W(60); out.sub = __ovl().join(); await __why('Production'); }
       out.sum = __ovl().join(); __closeAll();
       out.o = __g("WO-O'GRADY").dueDate;
       delSel.clear(); cards.forEach(c => delSel.add(c)); render(); await W(60); document.getElementById('selwk').click(); await W(60); document.querySelector('#wkpick-dlg [data-wkp="2026-11-30"]').click(); await W(60);

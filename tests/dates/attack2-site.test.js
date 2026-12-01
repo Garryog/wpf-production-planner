@@ -31,7 +31,9 @@ const NOW = '2026-11-10T10:00:00Z';
       const why = document.querySelector('.pod-ovl [data-why]'); if (why) why.click(); await new Promise(r => setTimeout(r, 100)); document.querySelectorAll('.pod-ovl').forEach(o => o.remove());
       out.moved = { st: st('S-5'), day: g('S-5').delDay };
       showTab('d'); await new Promise(r => setTimeout(r, 120)); document.querySelector('[data-deltab="1"]').click(); await new Promise(r => setTimeout(r, 100));
-      out.chip5 = (document.querySelector('[data-siteok="S-5"]') || {}).textContent || '';
+      // re-pointed (F, 1 Dec): S-5 is booked = a one-line van card; the site chip is in its ⋯ full-card window, the line's ⚠ hover says it
+      { const c = document.querySelector('.del-grid .dchip[data-dw="S-5"]'); out.warn5 = c ? (c.querySelector('.dv-warn') || {}).title || '' : 'no card';
+        if (c) { delCardDlg('S-5'); out.chip5 = (document.querySelector('#dcard-dlg [data-siteok="S-5"]') || {}).textContent || ''; const d = document.getElementById('dcard-dlg'); if (d) d.remove(); } else out.chip5 = ''; }
       // roles
       out.roles = {};
       for (const role of ['saw', 'stores', 'driver', 'floor', 'pm', 'prod']) { ROLE = role; const before = JSON.stringify(g('S-6').siteOk || null); siteOkDo(['S-6']); await new Promise(r => setTimeout(r, 30)); out.roles[role] = JSON.stringify(g('S-6').siteOk || null) !== before; delete g('S-6').siteOk; }
@@ -48,7 +50,7 @@ const NOW = '2026-11-10T10:00:00Z';
     rec('A10: delivery today and this Saturday ask; far-off / delivered / pool do not', r.edge.today === 'need' && r.edge.sat === 'need' && r.edge.far === 'none' && r.edge.done === 'none' && r.edge.pool === 'none', JSON.stringify(r.edge));
     rec('A10: confirm logs who and for which date', r.ok5.st === 'ok' && r.ok5.by === 'Tester' && r.ok5.for === '2026-11-17' && /Site ready confirmed/.test(r.ok5.log.what), JSON.stringify(r.ok5));
     rec('A10: moved to another van the same day — still confirmed (same date)', r.sameDay === 'ok', r.sameDay);
-    rec('A10: booking moved to another day → "confirm again" chip', r.moved.st === 'again' && r.moved.day === 'Mon' && /confirm again/.test(r.chip5), JSON.stringify(r.moved) + ' chip=' + r.chip5);
+    rec('A10: booking moved to another day → "confirm again" chip (⋯ window) and the van line\'s ⚠ says so', r.moved.st === 'again' && r.moved.day === 'Mon' && /confirm again/.test(r.chip5) && /confirm again/.test(r.warn5), JSON.stringify(r.moved) + ' chip=' + r.chip5 + ' warn=' + r.warn5);
     rec('A10 roles: saw / stores / driver / floor cannot confirm; PM and Production Manager can', !r.roles.saw && !r.roles.stores && !r.roles.driver && !r.roles.floor && r.roles.pm && r.roles.prod, JSON.stringify(r.roles));
     rec('A10 "Site ready for all" (PM, GLEN): every booked unconfirmed GLEN delivery confirmed, not CAIRN, not delivered', /Site ready for all/.test(r.allBtn) && r.after.s6 === 'ok' && r.after.today === 'ok' && r.after.far === 'ok' && r.after.other !== 'ok' && !r.after.done, JSON.stringify(r) .slice(0, 400));
     rec('no page errors (site edges)', !(t.server.errors || []).length, (t.server.errors || []).join(' | '));
@@ -120,7 +122,8 @@ const NOW = '2026-11-10T10:00:00Z';
       showTab('d'); await new Promise(r => setTimeout(r, 150)); document.querySelector('[data-deltab="1"]').click(); await new Promise(r => setTimeout(r, 120));
       const card = document.querySelector('.dchip[data-dw="WO-ESC1"]'); const cr = card ? card.getBoundingClientRect() : null;
       out.card = card ? { l: Math.round(cr.left), r: Math.round(cr.right), kids: [...card.querySelectorAll('*')].filter(e => e.offsetParent && e.getBoundingClientRect().right > cr.right + 1).map(e => e.className + ':' + e.textContent.slice(0, 30)), txt: card.innerText.replace(/\s+/g, ' ') } : null;
-      out.siteTitle = card ? card.innerText : '';
+      // re-pointed (F): the confirmer's name is on the full card in the ⋯ window (the van line is tick · Unit / Floor · customer · title)
+      if (card) { delCardDlg('WO-ESC1'); const d = document.getElementById('dcard-dlg'); out.siteTitle = d ? d.querySelector('.dchip').innerText : ''; if (d) d.remove(); } else out.siteTitle = '';
       showTab('b'); await new Promise(r => setTimeout(r, 150));
       const hc = document.querySelector('[data-dhold="WO-H"]'); out.hold = hc ? (() => { const b = hc.getBoundingClientRect(); return { r: Math.round(b.right), t: hc.textContent }; })() : null;
       out.banner = movedBanner(g('WO-H'));

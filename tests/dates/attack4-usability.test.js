@@ -277,8 +277,9 @@ const XSS = '<img src=x onerror="window.__xss=(window.__xss||0)+1">';
     const Q = await t.page.evaluate(async () => {
       const wt = ms => new Promise(r => setTimeout(r, ms)), out = {}, g = x => DB.orders.find(o => o.wo === x);
       showTab('d'); await wt(120);
-      const qe = async (wo, v) => { const i = document.querySelector('.dq-in[data-dq="' + wo + '"][data-f="due"]'); if (!i) return 'no input'; i.value = v; i.dispatchEvent(new Event('change')); await wt(60);
-        const sub = (document.querySelector('.pod-ovl .pod-in') || {}).textContent || ''; const b = document.querySelector('.pod-ovl [data-why="Production"]'); if (b) b.click(); await wt(100);
+      // re-pointed (F, 1 Dec): a booked / loaded job is a one-line van card — its quick date is in the ⋯ full-card window (delCardDlg)
+      const qe = async (wo, v) => { let i = document.querySelector('.dq-in[data-dq="' + wo + '"][data-f="due"]'); if (!i && document.querySelector('.dchip-v[data-dw="' + wo + '"]')) { delCardDlg(wo); i = document.querySelector('#dcard-dlg .dq-in[data-dq="' + wo + '"][data-f="due"]'); } if (!i) return 'no input'; i.value = v; i.dispatchEvent(new Event('change')); await wt(60);
+        const sub = ([...document.querySelectorAll('.pod-ovl:not(#dcard-dlg) .pod-in')].pop() || {}).textContent || ''; const b = document.querySelector('.pod-ovl [data-why="Production"]'); if (b) b.click(); await wt(100);
         const sum = (document.getElementById('date-sum') || {}).textContent || ''; document.querySelectorAll('.pod-ovl').forEach(o => o.remove()); return { sub: sub.replace(/\s+/g, ' ').slice(0, 220), sum: sum.replace(/\s+/g, ' ').slice(0, 220), toast: (document.getElementById('toast') || {}).textContent || '' }; };
       out.bk = await qe('WO-BK', '2026-11-19'); out.bkS = { due: g('WO-BK').dueDate, day: g('WO-BK').delDay, rb: !!g('WO-BK').delRebook };
       out.ld = await qe('WO-LD', '2026-11-19'); out.ldS = { due: g('WO-LD').dueDate, day: g('WO-LD').delDay, mv: !!(g('WO-LD').dueMv && g('WO-LD').dueMv.loaded) };
