@@ -362,6 +362,8 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
           }
           if (t) await t.page.context().close(); out._err = (S.errors || []).length; return out; };
         const a = await grab(HEADHTML, LW && on), b = await grab(MAIN);
+        // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
+        Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.').join('and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.'); });
         if (LW && on) rec('11 lists switch ON, list window release: the three deliberate changes ARE on these screens (PM list status, the three list owners named, Settings → Storage on this device) — they are taken out before the comparison below', lwn.pm > 0 && lwn.owner > 0 && lwn.store === 1, j(lwn));
         const names = Object.keys(a).filter(k => k !== '_err');
         const same = names.filter(k => a[k] === b[k]), diff = names.filter(k => a[k] !== b[k]);
