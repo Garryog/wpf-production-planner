@@ -531,11 +531,11 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .rdy-tag{display:inline-block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.3px;padding:1px 6px;border-radius:4px}
 .dcell .dchip.dchip-v{contain:inline-size;display:flex;align-items:center;gap:0 3px;flex-wrap:wrap;white-space:nowrap;padding:1px 2px 1px 4px;min-height:34px;font-size:12px;line-height:1.2}/*F: one line on a van — when the cell is too narrow the title + buttons go to a second line together rather than vanish*/
 .dchip-v .dv-l,.dchip-v .dv-r{display:flex;align-items:center;gap:3px;flex-wrap:nowrap;min-width:0}
-.dchip-v .dv-l{flex:0 1 auto}
+.dchip-v .dv-l{flex:0 1 auto;flex-wrap:wrap;row-gap:1px}/*a long Unit / Floor / customer wraps inside the card rather than be cut*/
 .dchip-v .dv-r{flex:1 1 140px}
 .dchip-v .dtick{color:#14335c;font-size:15px;padding:0 1px}
 .dchip-v.sel .dtick{color:#1a56db}
-.dchip-v .dvfu{flex:0 1 auto;min-width:0;max-width:9em;overflow:hidden;text-overflow:ellipsis;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c}
+.dchip-v .dvfu{flex:0 0 auto;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c}
 .dchip-v .dvfu.fu-un{background:#14335c;border-color:#14335c;color:#fff;font-size:11px;font-weight:800}
 .dchip-v .dv-ref{flex:0 0 auto;font-family:monospace;font-size:11px;font-weight:700;color:#5b3fb3}
 .dchip-v .dv-c{flex:0 1 auto;min-width:52px;max-width:100%;overflow:hidden;text-overflow:ellipsis;color:#0f1b2d}
