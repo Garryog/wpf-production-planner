@@ -10608,7 +10608,7 @@ function renderDeliveries(app){
     <div class="addjob-row" id="ajform">
       <input id="aj-wo" placeholder="WO / ref (optional)" style="width:140px">
       <input id="aj-title" placeholder="Description *" style="flex:1;min-width:180px">
-      <input id="aj-cust" placeholder="Customer" style="width:180px">
+      ${custPickField('aj-cust','','','width:200px')}
       <input id="aj-val" type="number" min="0" placeholder="€ value" style="width:100px">
       <button class="btn btn-g" id="aj-add">Add to pool</button>
     </div>
@@ -10849,11 +10849,14 @@ function renderDeliveries(app){
   if(aja)aja.onclick=()=>{
     const title=document.getElementById('aj-title').value.trim();
     if(!title){toast('Give the job a description');return;}
+    // Garry 30 Nov / 1 Dec: a hand job's customer is an existing one, picked — checked again here
+    const cp=custPickVal(document.getElementById('aj-cust'));if(!cp.cust){toast('Pick the customer — '+CP_NEW);return;}
+    const ce=custResolve(cp.cust,cp.pid);if(!ce){custPickOk(cp.cust,'job');return;}
     let wo=document.getElementById('aj-wo').value.trim();
     if(!wo){wo=uniqId('JOB-');while(delAll().some(o=>o.wo===wo))wo=uniqId('JOB-');}
     if(findDel(wo)||DB.orders.find(o=>o.wo===wo)){toast(wo+' already exists — use a different ref');return;}
     DB.delx=DB.delx||[];
-    DB.delx.push({wo,title,customer:document.getElementById('aj-cust').value.trim(),value:parseFloat(document.getElementById('aj-val').value)||0,manual:true,delVeh:'',delDay:'',delDone:false,jid:uid('J'),addedAt:nowISO()}); /*jid: which job this is, whatever its reference*/
+    DB.delx.push({wo,title,customer:ce.cust,...(ce.pid?{pid:ce.pid}:{}),value:parseFloat(document.getElementById('aj-val').value)||0,manual:true,delVeh:'',delDay:'',delDone:false,jid:uid('J'),addedAt:nowISO()}); /*jid: which job this is, whatever its reference*/
     sched();render();toast(wo+' added to the pool');
   };
   const ex=document.getElementById('btn-delexp');if(ex)ex.onclick=()=>exportDeliveries(wk); /*dates: this tab's week*/
