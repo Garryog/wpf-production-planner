@@ -74,7 +74,8 @@ const closeAll = p => p.evaluate(() => document.querySelectorAll('.pod-ovl').for
     await p.evaluate(() => openListEditor(null, '', 'P1')); await sleep(200);
     const fillJ = (f, u, tt) => p.evaluate(({ f, u, tt }) => { const s = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input')); }; s('me-jf', f); s('me-ju', u); s('me-jt', tt); }, { f, u, tt });
     const optNew = () => p.evaluate(() => [...document.querySelectorAll('.me-ed #me-pid option')].some(o => o.value === '__new'));
-    rec('list window: "＋ New project…" offered while NOT making a P-number', await optNew());
+    // (Tester cp2, 1 Dec) "＋ New project…" only with a Cienapps WO picked — without one, a hint says where new projects come from
+    rec('list window: no Cienapps WO picked → "＋ New project…" NOT offered, the hint says Projects page / Cienapps import', !(await optNew()) && /Projects page/.test(await p.evaluate(() => (document.getElementById('me-newphint') || {}).innerText || '')));
     await fillJ('T50', '1', 'HOUSE TYPE Z'); await click(p, '#me-new');
     const w1 = await p.evaluate(() => ({ pw: !!document.getElementById('me-ptitle'), inp: !!document.querySelector('.me-ed input#me-pcust'), ro: (document.getElementById('me-pcustro') || {}).innerText }));
     rec('list window: P-number panel — customer shown read-only "Aderrig Homes" (the project\'s), no customer box', w1.pw && !w1.inp && w1.ro === 'Aderrig Homes', JSON.stringify(w1));
@@ -88,7 +89,8 @@ const closeAll = p => p.evaluate(() => document.querySelectorAll('.pod-ovl').for
     await fillJ('Q1', '1', 'KITCHEN'); await click(p, '#me-new');
     rec('list window: project Lucan → the read-only customer follows ("Lucan Homes")', await p.evaluate(() => (document.getElementById('me-pcustro') || {}).innerText) === 'Lucan Homes');
     await click(p, '#me-pick');
-    rec('list window: back to "use an existing WO" → "＋ New project…" offered again (making a project from a WO\'s customer unchanged)', await optNew());
+    await p.evaluate(() => { const w = document.querySelector('.me-ed #me-wo'); if (w) { w.value = 'WO-6'; w.dispatchEvent(new Event('change')); } }); await sleep(200);
+    rec('list window: back to "use an existing WO", Cienapps WO-6 picked → "＋ New project…" offered (making a project from a WO\'s customer unchanged)', await optNew());
     await closeAll(p);
 
     // ---------- 4. Deliveries ＋ Add Job

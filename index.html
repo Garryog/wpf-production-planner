@@ -7172,8 +7172,10 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       st.pmsg=off?{st:'off',c}:{st:'err',c,m:x.message};draw();});
   };
   const projSet=()=>{if(st.pid&&st.matAfter!=null){const j=st.matAfter;st.matAfter=null;if(R()[j])setTimeout(()=>{if(document.body.contains(ov)&&st.pid)addMat(j);},0);}}; // (L6) the new material asked for before the project was set
+  // Garry 30 Nov / 1 Dec (Tester cp2): "＋ New project…" makes a project from a picked Cienapps WO's customer only — never a typed new customer
+  const newPOk=()=>!st.newWO&&!!st.wo&&!/^P-\d+$/.test(String(st.wo))&&!!DB.orders.find(x=>x.wo===st.wo);
   const pmsgHTML=()=>{
-    if(st.tpl)return'';const pm=st.pmsg,E=escA,o=st.wo?DB.orders.find(x=>x.wo===st.wo):null,pick=st.newWO?'Pick the project — the new P-number\'s customer is the project\'s':'Pick the project — or ＋ New project… at the bottom of the list';
+    if(st.tpl)return'';const pm=st.pmsg,E=escA,o=st.wo?DB.orders.find(x=>x.wo===st.wo):null,pick=st.newWO?'Pick the project — the new P-number\'s customer is the project\'s':newPOk()?'Pick the project — or ＋ New project… at the bottom of the list':'Pick the project';
     const box=(t,warn)=>`<div class="me-pm" id="me-pm" style="font-size:12px;margin-top:3px;max-width:420px;${warn?'color:#8a5a00;font-weight:700':'color:var(--t3)'}">${t}</div>`;
     if(pm&&pm.st==='busy')return box('Setting up project \''+E(pm.c)+'\'…');
     if(!st.pid&&pm&&pm.st==='ask')return box('Is this project \''+E(pm.p.name)+'\'? <span style="font-weight:400">(the WO\'s customer is \''+E(pm.c)+'\')</span><br><button class="btn btn-s" id="me-pyes" style="font-size:12px;padding:3px 10px;margin:3px 4px 0 0">Yes, use it</button><button class="btn btn-s" id="me-pno" style="font-size:12px;padding:3px 10px;margin-top:3px">No — make project \''+E(pm.c)+'\'</button>',true);
@@ -7377,7 +7379,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       ${tbc.length?`<div style="margin-bottom:6px">${lsTbcChip(tbc,true)}</div>`:''}
       ${(c=>c?`<div style="margin-bottom:6px">${c}</div>`:'')(st.pid?specChip(st.pid,true):'')}
       <div class="me-top">
-        <div${sim?' hidden':''}><label>Project</label><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="me-pid" style="${inp};max-width:230px"><option value="">— pick the project —</option>${lsProjects().map(p=>`<option value="${escA(p.id)}"${p.id===st.pid?' selected':''}>${escA(p.name)}</option>`).join('')}${st.newWO?'':'<option value="__new">＋ New project…</option>'}</select></div>${pmsgHTML()}</div>
+        <div${sim?' hidden':''}><label>Project</label><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="me-pid" style="${inp};max-width:230px"><option value="">— pick the project —</option>${lsProjects().map(p=>`<option value="${escA(p.id)}"${p.id===st.pid?' selected':''}>${escA(p.name)}</option>`).join('')}${newPOk()?'<option value="__new">＋ New project…</option>':''}</select></div>${newPOk()?'':'<div class="me-pm" id="me-newphint" style="font-size:11px;color:var(--t3);margin-top:2px;max-width:300px">New project? Set it up on the Projects page — or it arrives with a Cienapps import.</div>'}${pmsgHTML()}</div>
         ${st.tpl?'':`<div${sim?' hidden':''}><label>Work order</label>
           ${st.newWO?`<div style="font-size:12px;color:#5b21b6;font-weight:700;padding:7px 0">New work order ${escA(nextPNumber())} <button class="btn btn-s" id="me-pick" style="font-size:11px;padding:2px 8px">use an existing WO instead</button></div>`
           :`<div style="display:flex;gap:6px"><select id="me-wo" style="${inp};max-width:340px">${woOpts()}</select>
@@ -7572,8 +7574,10 @@ function openListEditor2(listId,presetWo,presetPid,opt){
     const msp=g('me-spec');if(msp)msp.onclick=()=>{keep();if(st.pid)lsSpecDlg(st.pid);};
     g('me-pid').onchange=e=>{keep();
       if(e.target.value==='__new'){const o=st.wo?DB.orders.find(x=>x.wo===st.wo):null; // (L5) no PIN — the customer = project rule
+        if(!newPOk()){draw();return;} // only with a Cienapps WO picked (customer pick, 1 Dec)
         const n=prompt('New project name:',String(o&&o.customer||'').trim());if(!n||!n.trim()){draw();return;}
-        lsProject(n.trim()).then(id=>{keep();st.pid=id;st.pauto=false;st.pmsg=null;edges=lsProjEdges(id);draw();projSet();}).catch(x=>{draw();g('me-err').textContent='Project not added — '+x.message;});return;}
+        const had=!!lsProjFind(n.trim()),wo0=st.wo;
+        lsProject(n.trim()).then(id=>{keep();if(!had)(st.madeP=st.madeP||{})[id]=wo0;st.pid=id;st.pauto=false;st.pmsg=null;edges=lsProjEdges(id);draw();projSet();}).catch(x=>{draw();g('me-err').textContent='Project not added — '+x.message;});return;}
       st.pid=e.target.value;st.pauto=false;if(st.pid)st.pmsg=null;edges=lsProjEdges(st.pid);
       let cl=''; // (L11) a NEW list: a WO of another project is cleared (said why); an existing list keeps its WO, marked "(other project)"
       if(!ex&&st.pid&&st.wo){const o=DB.orders.find(x=>x.wo===st.wo),k=o&&keyProj(o);if(k&&k!==st.pid){cl=st.wo+' is a '+lsProjName(k)+' job, not '+lsProjName(st.pid)+' — it was taken off this list. Pick one of '+lsProjName(st.pid)+'\'s work orders.';st.wo='';st.jm=null;}}
@@ -7833,6 +7837,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
     let wo=st.wo;
     if(st.newWO){const title=(g('me-ptitle').value||'').trim(),due=g('me-pdue').value;
       if(!title)return err('The new work order needs a title.');if(!due)return err('The new work order needs a due date — it drives the cutting deadline.');
+      if(st.madeP&&st.pid in st.madeP&&!DB.orders.some(x=>x.wo===st.madeP[st.pid]&&!/^P-\d+$/.test(String(x.wo))))return err('The project "'+lsProjName(st.pid)+'" was made in this window without a Cienapps work order — the new work order was not made. '+CP_NEW);
       if(!custKnown(pCustOf(st.pid)))return err('"'+pCustOf(st.pid)+'" is not a customer the planner knows — the new work order was not made. '+CP_NEW);wo='__NEW__';}
     // (final round) what is saved is a COPY of the rows as they were checked here — a box changed while "Saving…" is on screen can't slip into the save unchecked
     const live0=JSON.stringify(R());
