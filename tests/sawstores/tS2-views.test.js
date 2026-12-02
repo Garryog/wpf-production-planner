@@ -112,6 +112,7 @@ const writes = S => ({ p: S.patches.length, r: (S.rpcCalls || []).length, w: S.l
     for (let i = 0; i < 400; i++) F.seedList(S, 'L' + i, { wos: ['WO-' + i, 'WO-' + (i + 300)], name: 'House ' + i, list: i % 17 === 0 ? { sent_at: '2026-10-20T08:00:00Z', locked: true } : {} });
     for (const role of ['saw', 'stores', 'dash']) {
       const t = await F.dev(browser, S, role);
+      await t.page.evaluate(async () => { for (let i = 0; i < 50 && V2() && !LST.loaded; i++) { await lsLoad(); await new Promise(r => setTimeout(r, 100)); } }); // wait for the lists to load (the timing below is of a full page)
       const ms = await t.page.evaluate(() => { wlShowUpcoming = true; render(); const t0 = performance.now(); for (let i = 0; i < 3; i++) render(); return Math.round((performance.now() - t0) / 3); });
       const n = await t.page.evaluate(() => document.querySelectorAll('[data-wldone]').length + ' (bench ' + workLists(ROLE === 'stores' ? 'fit' : 'saw').length + ', loaded ' + LST.loaded + ', role ' + ROLE + ')');
       rec('5 ' + role + ' render with ~400 lists / 700 jobs < 1000 ms (and the cards are really drawn)', ms < 1000 && (role === 'dash' || +String(n).split(' ')[0] > 50), ms + ' ms, cards ' + n);
