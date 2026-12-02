@@ -105,3 +105,29 @@ each time the dialog opens). Unticking it drops any hidden rows from the selecti
 sent list on both sides, snag unchanged, parked unchanged, WAITING tab, prints / sheets / tiles, booked-with-no-list line, phone
 360 px, nothing written to the database by merely viewing. Existing tests that assume every list shows get the minimal fixture
 change (book the job on a van, or mark the list sent) — listed in the report.
+
+---
+
+## As built (Coder, 2 Dec)
+- **Booking removed — decided behaviour:** "started" is per side. If nothing was started on that side (no line ticked, no line
+  waiting / released, not signed off) the list leaves that page. If anything was started, it stays on that side while the job is
+  live: part done → TO DO (dates back to the old due-date rule), signed off → DONE as now. So a list cut on the saw but not
+  touched by stores stays on the Saw only. Undo of a sign-off never makes a started list vanish.
+- **Send:** shown on every live list that is not sent and not finished (was: drafts only), labelled "➜ Send to saw & stores",
+  asks first. The database already accepted Send on a locked list (it only stamps `sent_at`).
+- **Snag lists** keep today's rule exactly, even when tagged to a shipped house (their old due date still counts).
+- **Saw "waiting for a cutting list":** only the red "ON DELIVERY – NO CUTTING LIST" box is left (booked jobs); the amber line no
+  longer appears on the saw. A job with a van and day but not ticked for delivery (`delv` off — not on the Deliveries page) is not
+  "booked" (the old red box counted it).
+- **Lists page chip** also says "(the saw sees it once it is checked)" when the check switch is on and the list is unchecked.
+- **Test support:** `tests/sawstores/book-due.js` books a fixture's jobs on a van ON THEIR DUE DATE, so every date older tests
+  check is unchanged. `WPF_BENCH_PROBE=1` (harness) prints every list the rule keeps off the bench — used to find checks that went
+  quiet. Screen-for-screen "same as main" checks set aside this ONE rule (named ALLOWED DIFFERENCE), everything else still compared.
+
+## Results (2 Dec)
+- New: `tests/sawstores/sched1-rule.test.js` 34/34, `tests/sawstores/sched2-views.test.js` 15/15.
+- Full suite (416 files, fake database, one file at a time): 10,675 pass / 253 fail; after re-running the 15 files changed or
+  fixed after that run, one at a time: **10,731 pass / 236 fail — main (dcb8089) 10,678 / 236.** No check fails here that passes
+  on main, except `stores-docket/attack2-cancel` "Items sent report still lists the 10 Taps…", which fails on main too when run
+  today (date rot: the report range ends 30 Nov, the fake database stamps today's real date). `stage1/t4-fleet-offline` passes
+  here and failed on main (timing).

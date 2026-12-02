@@ -513,3 +513,8 @@ sent directly to saw." Stores: "same as saw. only jobs that are scheduled for de
 - Bench dates come from the van booking (cut by = the day before the earliest van day); old due dates of shipped houses ignored.
 - No "Start clean" button; no data changed or deleted. Live numbers on 2 Dec: 174 lists on Saw/Stores today → about 15 booked + 1 sent.
 - Go-live: reload every Saw / Stores screen (old tabs keep the old view until reloaded).
+- Built 2 Dec (Coder): a booking taken off a van with nothing started on that side → the list leaves that page; anything started
+  (ticked / waiting / released / signed off) → it stays on that side while the job is live. ➜ Send is on every unsent live list
+  (was drafts only). The saw's amber "n jobs waiting for a cutting list" line is gone (booked jobs only, the red box). Full suite:
+  10,731 pass / 236 fail (main 10,678 / 236), nothing newly failing. Open for Garry: snag lists keep the old rule even on a
+  shipped house; a list signed off long ago on a job that never ships in the planner stays in DONE.
