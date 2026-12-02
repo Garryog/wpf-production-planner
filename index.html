@@ -6039,7 +6039,7 @@ function lsSupersededBy(l){if(!V2()||!l||!l.archived||l.tpl)return null;return l
 // Cutting Lists page (Garry, 2 Dec): where a list stands for the Saw / Stores, so the office can see why it is (not) there
 function lsBenchChip(l){
   if(!V2()||!l||l.tpl||l.archived)return'';
-  const w=listBenchWhy(l),ch=(t,bg,fg)=>`<div><span class="lst-chip lh-bench" style="background:${bg};color:${fg}">${escA(t)}</span></div>`;
+  const w=listBenchWhy(l),wc=lsWaitCheck(l)?' (the saw sees it once it is checked)':'',ch=(t,bg,fg)=>`<div><span class="lst-chip lh-bench" style="background:${bg};color:${fg}">${escA(t+(fg==='#0d6e46'?wc:''))}</span></div>`;
   if(w==='fin')return'';
   if(listParked(l))return ch('Not on saw/stores — job on hold','#f1f3f6','#5b6b82');
   if(w==='booked'){const o=listBookWo(l);return ch('On saw/stores: 🚚 booked '+o.delDay+' '+dShort(slotDate(o)),'#e3f6ec','#0d6e46');}
