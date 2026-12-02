@@ -2,7 +2,9 @@
 // (due now on TO DO, later behind "Work ahead"), the TO DO count, the Customer filter and the paper "Print today" /
 // "Next 3 days"; an honest message when only some photos upload; a new first photo starts uncut.
 // Storage is FAKED (never the live bucket). Run: node tests/stage3/coder-photo-r6.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + String(d).slice(0, 400) : '')); };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');

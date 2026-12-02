@@ -1,7 +1,9 @@
 // Stage 3 C8: Plan B "What must NOT change", checked with the lists switch ON (v2): board readiness colours, the saw
 // seeing tomorrow's lists, the sheets panel, WAITING / Release all, combined table, labels, Print today, released work
 // after sign-off. Fake Supabase only. Run: node tests/stage3/c8-bench-v2.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const L = F.line;

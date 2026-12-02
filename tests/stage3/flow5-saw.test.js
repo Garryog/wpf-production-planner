@@ -2,7 +2,9 @@
 // for every other job waiting, opens on a tap), the board's "📋 no list" chip (red once late), the Production Manager's
 // "Lists late" / "Lists to issue" tiles, the management tiles, and the "List due N working days" setting.
 // Switch off: none of it. Fake Supabase only. Run: node tests/stage3/flow5-saw.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const far = '2026-12-15';

@@ -1,7 +1,9 @@
 // Tester attack 1 on the cutting-list flow (browser): confirm racing other ways a WO gets a list, two PCs clearing the
 // same WO, saw red/amber rules, due-date maths over a bank holiday and with no procAt, 360 px with long names.
 // Fake Supabase only (srv3.js). Run: node tests/stage3/flow-attack1-confirm.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 let pass = 0, fail = 0; const rec = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || !d ? '' : '  -> ' + String(d).slice(0, 500))); };
 const CH = 'CAIRN HOMES - CHERRYWOOD PHASE 2';
