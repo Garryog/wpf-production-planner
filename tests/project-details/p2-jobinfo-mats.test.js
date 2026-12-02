@@ -2,10 +2,11 @@
 // through imports, logged, on Export Changes) and who may edit materials. Fake Supabase only.
 // Run: node tests/project-details/p2-jobinfo-mats.test.js
 const X = require('./fixp.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { H, D, rec, sleep } = X;
 (async () => {
   const browser = await H.chromium.launch();
-  const S = X.makeServer();
+  const S = X.makeServer(bookRow(X.v2Row()));
   const of = await X.dev(browser, S, 'office');
   // Garry 25 Nov (1A): the boxes are read-only in the list window; they are edited in the ✎ Job details window (from the sequence)
   await of.page.evaluate(() => { woInfoDlg('WO-1'); }); await sleep(400);

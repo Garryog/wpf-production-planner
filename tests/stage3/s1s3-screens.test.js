@@ -9,7 +9,7 @@ const txt = p => p.evaluate(() => document.body.innerText);
 function fixture(on) {
   const row = F.v2Row(on ? {} : { listStore: undefined, listStoreAt: undefined });
   if (!on) { delete row.settings.listStore; delete row.settings.listStoreAt; }
-  row.orders.push(H.order({ wo: 'WO-4', customer: 'Crown Builders', unit: '4', dueDate: '2026-10-26', origDueDate: '2026-10-26' }));
+  row.orders.push(require('../sawstores/book-due').bookDue(H.order({ wo: 'WO-4', customer: 'Crown Builders', unit: '4', dueDate: '2026-10-26', origDueDate: '2026-10-26' }))); // (2 Dec) booked on a van (Mon 26) — the saw's no-list strip shows booked jobs only
   const S = F.makeServer(row);
   F.seedList(S, 'L1', { name: 'House 1', wos: ['WO-1'] });
   D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { customer: 'Aderrig Homes', list_owner: 'Ciara (design)' });

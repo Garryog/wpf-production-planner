@@ -75,7 +75,7 @@ const made = (S, wo) => S.db.t.lists.filter(l => (l.wos || []).includes(wo) && !
     const saw = await F.dev(browser, S, 'saw');
     const w = await saw.page.evaluate(() => { const g = id => document.getElementById(id); sawWaitOpen = true; render(); return { red: g('wait-red') ? [...g('wait-red').querySelectorAll('[data-waitwo]')].map(r => r.dataset.waitwo) : [], amb: g('wait-amber') ? [...g('wait-amber').querySelectorAll('[data-waitwo]')].map(r => r.dataset.waitwo) : [] }; });
     rec('RED only for WOs with a van AND a day (D-VANDAY, D-STEP4; an old "Paper list issued" mark D-PAPER needs a list again, Garry 4 Nov)', w.red.sort().join() === 'D-PAPER,D-STEP4,D-VANDAY', JSON.stringify(w));
-    rec('pool / van-without-day only AMBER', w.amb.includes('D-POOL') && w.amb.includes('D-VANONLY') && !w.red.includes('D-POOL') && !w.red.includes('D-VANONLY'), JSON.stringify(w));
+    rec('pool / van-without-day: not on the saw at all (Garry 2 Dec: the saw lists only jobs booked on a van AND a day — was AMBER)', !w.amb.length && !w.red.includes('D-POOL') && !w.red.includes('D-VANONLY'), JSON.stringify(w));
     rec('on-hold jobs on a van are not shown at all', !w.red.concat(w.amb).some(x => /D-HOLD/.test(x)), JSON.stringify(w));
     const due = await saw.page.evaluate(() => Object.fromEntries(['BH-1', 'BH-SAT', 'NP-1', 'NP-2'].map(wo => { const n = lsNeedInfo(DB.orders.find(o => o.wo === wo), '2026-10-21'); return [wo, n.due + (n.late ? ':late' : '')]; })));
     rec('due: processed Thu 22 Oct, 2 working days over the October bank holiday → Tue 27 Oct', due['BH-1'] === '2026-10-27', JSON.stringify(due));

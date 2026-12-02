@@ -8,6 +8,7 @@
 //     "Not right — edit" at the bottom. Only Confirm checks it (same PIN / who rules); Close changes nothing.
 // Fake Supabase only. Run: node tests/list-window/h19-green-step-check.test.js   (SHOTS=<dir> also saves screenshots)
 const L = require('./lw.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { X, H, D, sleep, rec, finish, closeAll, asks, setv, rows, liveFor } = L;
 const SHOTS = process.env.SHOTS || '';
 const J = JSON.stringify;
@@ -24,7 +25,7 @@ const GREEN = 'rgb(45, 158, 84)';
     set('WO-4', { step: '5. WORK ORDER PROCESSED' }); // only an ARCHIVED list
     set('WO-6', { step: '7. ASSEMBLY COMPLETE', delv: true, dueDate: '2026-10-23', origDueDate: '2026-10-23', listPhotos: [{ url: 'https://example.invalid/p.jpg', at: '2026-10-20T09:00:00Z', by: 'Ann' }] });
     set('WO-5', { step: '9. JOB SHIPPED' });
-    const S = X.makeServer(r);
+    const S = X.makeServer(bookRow(r));
     X.F3.seedList(S, 'LA', { name: 'Old WO-4 list', wos: ['WO-4'], list: { archived: true } });
     X.F3.seedList(S, 'LC', { name: 'Needs check', wos: ['WO-6'], list: { check_req: true } });
     const t = await X.dev(browser, S, 'office', { viewport: { width: 1400, height: 900 } }), p = t.page; await asks(p);
