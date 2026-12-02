@@ -92,6 +92,7 @@ const NAME = { office: 'Office', pm: 'PM', prod: 'Production Manager', saw: 'Saw
       const after = S.db.t.lists.find(l => l.id === 'L9');
       rec('B1: …the list is STILL archived in the database (Save did not quietly bring it back to the saw)', after.archived === true, JSON.stringify({ archived: after.archived, rev: after.rev }));
       rec('(info) B1: …what was typed (qty 5) ' + (linesOf(S, 'L9').some(x => x.part === 'Side' && String(x.qty) === '5') ? 'WAS written onto the archived list' : 'was NOT written — the panel still says "Saved"'), linesOf(S, 'L9').some(x => x.part === 'Side' && String(x.qty) === '5'), JSON.stringify(linesOf(S, 'L9').filter(x => x.part === 'Side').map(x => x.qty)));
+      Object.assign(S.row.orders.find(o => o.wo === 'WO-3'), { delv: true, delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-10-19' }); // (2 Dec) booked on a van, so only the archive can keep it off the saw
       const saw = await X.dev(browser, S, 'saw'); await sleep(700);
       const st = await saw.page.evaluate(() => document.body.innerText.includes('House 9'));
       rec('B1: …and the saw screen does not show it', !st);
