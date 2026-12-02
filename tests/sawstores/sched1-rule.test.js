@@ -104,15 +104,6 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   await st.page.evaluate(() => { wlShowUpcoming = true; render(); });
   const sv = await ids(st.page);
   rec('stores TO DO + Work ahead: LA, LS, LN1, LG, LM; not LT, LH, LB, LC', ['LA', 'LS', 'LN1', 'LG', 'LM'].every(x => sv.todo.includes(x)) && !['LT', 'LH', 'LB', 'LC', 'LD'].some(x => sv.todo.includes(x)), sv.todo.join());
-  // ---- booking taken off the van
-  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-A'); o.delVeh = ''; o.delDay = ''; delete o.delWk; render(); });
-  rec('booking removed, nothing started: LA leaves the saw', !(await bench(saw.page, 'saw')).includes('LA'));
-  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-G'); Object.assign(o, { delv: true, delVeh: 'VOLVO', delDay: 'Fri', delWk: '2026-10-19' }); render(); });
-  const bk = await saw.page.evaluate(() => listDueKey(lists().find(l => l.id === 'LT'), true));
-  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-G'); o.delVeh = ''; o.delDay = ''; delete o.delWk; render(); });
-  rec('booking removed after a line was cut: LT stays on the saw (dates back to its due date)', (await bench(saw.page, 'saw')).includes('LT') && bk === '2026-10-23' && (await saw.page.evaluate(() => listDueKey(lists().find(l => l.id === 'LT'), true))) === '2026-10-22', bk);
-  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-R'); Object.assign(o, { delv: true, delVeh: 'IVECO', delDay: 'Fri', delWk: '2026-10-19' }); render(); });
-  rec('brought back from Shipped and then booked: LR shows on both sides', (await bench(saw.page, 'saw')).includes('LR') && (await saw.page.evaluate(() => workLists('fit').some(l => l.id === 'LR'))));
   // ---- the Lists page (office)
   const off = await F.dev(browser, S, 'office');
   await off.page.evaluate(() => { window.__c = []; window.confirm = m => { window.__c.push(m); return true; }; showTab('l'); });
@@ -133,6 +124,15 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   const tl = await dash.page.evaluate(() => [...document.querySelectorAll('.dsh-tile')].map(t => t.innerText.replace(/\s+/g, ' ')).join(' | '));
   const exp = await dash.page.evaluate(() => [workLists('saw').filter(l => l.saw > 0 && !listDone(l.id).saw).length, workLists('fit').filter(l => l.fit > 0 && !listDone(l.id).fit).length]);
   rec('Management tiles count bench lists only (cutting open / fittings to pick / waiting on material 1)', new RegExp('\\b' + exp[0] + ' CUTTING LISTS OPEN').test(tl) && new RegExp('\\b' + exp[1] + ' FITTINGS TO PICK').test(tl) && /\b1 WAITING ON MATERIAL/.test(tl) && exp[0] < 12, exp.join() + ' :: ' + tl.slice(0, 400));
+  // ---- booking taken off the van (last: these changes are saved and the other screens would see them)
+  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-A'); o.delVeh = ''; o.delDay = ''; delete o.delWk; render(); });
+  rec('booking removed, nothing started: LA leaves the saw', !(await bench(saw.page, 'saw')).includes('LA'));
+  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-G'); Object.assign(o, { delv: true, delVeh: 'VOLVO', delDay: 'Fri', delWk: '2026-10-19' }); render(); });
+  const bk = await saw.page.evaluate(() => listDueKey(lists().find(l => l.id === 'LT'), true));
+  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-G'); o.delVeh = ''; o.delDay = ''; delete o.delWk; render(); });
+  rec('booking removed after a line was cut: LT stays on the saw (dates back to its due date)', (await bench(saw.page, 'saw')).includes('LT') && bk === '2026-10-23' && (await saw.page.evaluate(() => listDueKey(lists().find(l => l.id === 'LT'), true))) === '2026-10-22', bk);
+  await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-R'); Object.assign(o, { delv: true, delVeh: 'IVECO', delDay: 'Fri', delWk: '2026-10-19' }); render(); });
+  rec('brought back from Shipped and then booked: LR shows on both sides', (await bench(saw.page, 'saw')).includes('LR') && (await saw.page.evaluate(() => workLists('fit').some(l => l.id === 'LR'))));
   rec('no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
   for (const t of [saw, st, off, dash]) await t.close();
   await browser.close();
