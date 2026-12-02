@@ -131,3 +131,15 @@ change (book the job on a van, or mark the list sent) — listed in the report.
   on main, except `stores-docket/attack2-cancel` "Items sent report still lists the 10 Taps…", which fails on main too when run
   today (date rot: the report range ends 30 Nov, the fake database stamps today's real date). `stage1/t4-fleet-offline` passes
   here and failed on main (timing).
+
+## Tester round 1 fixes (2 Dec)
+- Undo of a sign-off: a side that was ever signed off / sent back (the list's own history, or this tablet's unsent sign-off / Undo)
+  counts as started, so Undo puts the list back in TO DO instead of making it vanish (old mode: an Undo now writes a history line).
+- A job a Cienapps date change (or "not delivered") took off the van and still waiting to be rebooked (`delRebook`, ticked, no day)
+  counts as on the bench: the card says "🚚 taken off the van — to be rebooked" (red), cut-by from its new due date, until it is
+  rebooked (the booking clears `delRebook`) or untagged from delivery. A rebook job left in the pool by hand keeps this until then.
+- `lsLocked` uses the bench date (van day), the same as the queue.
+- Lists chip names the side for "work started" (saw / stores / saw and stores); a rebook job shows "taken off the van — to be rebooked".
+- A SENT list on a WO not in the planner (hand job, typo) shows — a missing job is not a shipped one; unsent stays hidden.
+- Attach toast says "on the saw and stores queues now" only when it is.
+- **Known limit:** with the lists switch OFF (old mode) there is no Send action, so an unbooked list can only reach the bench by booking.
