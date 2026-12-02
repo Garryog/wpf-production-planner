@@ -19,7 +19,9 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
     // ---------- 1. every role × every sub-tab, four database states ----------
     const CFG = [['lists ON, all SQL run', false, {}], ['lists ON, PM sequence SQL NOT run', false, { seq: 1 }], ['lists ON, sequence + Project details SQL NOT run', false, { seq: 1, spec: 1 }], ['lists OFF', true, {}]];
     for (const [name, v1, miss] of CFG) {
-      const S = X.makeServer(mkRow(v1)); if (!v1 && !miss.seq) seed(S); if (miss.seq) S.noSeqTables = true; if (miss.spec) S.noSpecTables = true;
+      const S = X.makeServer(mkRow(v1)); if (!v1 && !miss.seq) seed(S);
+      // (2 Dec) Saw / Stores show booked or sent lists only: the list is sent, so the saw / stores screens below still draw it
+      if (v1) (S.row.settings.lists || []).forEach(l => { l.sentAt = '2026-10-20T08:00:00Z'; }); else X.D.update(S.db, 'lists', X.D.find(S.db, 'lists', 'L1'), { sent_at: '2026-10-20T08:00:00.000Z' }); if (miss.seq) S.noSeqTables = true; if (miss.spec) S.noSpecTables = true;
       const t = await X.dev(browser, S, 'office', { me: { pm: 'John Burke' } }), p = t.page; const bag = []; M.watch(p, bag); await M.asks(p);
       const st = await p.evaluate(() => ({ v2: V2(), seq: seqVis(), spec: specVis() }));
       rec('[' + name + '] switches read right (lists ' + (v1 ? 'off' : 'on') + ', sequence ' + (!v1 && !miss.seq ? 'on' : 'off') + ', project details ' + (!v1 && !miss.spec ? 'on' : 'off') + ')', st.v2 === !v1 && st.seq === (!v1 && !miss.seq) && st.spec === (!v1 && !miss.spec), JSON.stringify(st));
