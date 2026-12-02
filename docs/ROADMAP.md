@@ -500,3 +500,16 @@ house until the next import) — to be closed in this release.
 - **Project sequence (Garry 26 Nov, NOT BUILT YET):** numbering always 1 upwards; a job's number ("#7") shown beside the work order
   everywhere the WO shows; a shipped job drops off the table and the rest renumber; shipped rows behind a "Show shipped (n)" link.
 - **Build order (Garry 26 Nov):** 1) coded work orders, 2) sequence numbers, 3) Saw and Stores day buttons + missed lists.
+
+### 2 Dec 2026 (Garry) — Saw and Stores: scheduled jobs only (branch feature/saw-stores-scheduled, plan docs/PLAN-saw-stores-scheduled.md)
+Garry: "we need to clean out the saw and stores pages. we need to start clean. any jobs that are at shipped stage should not appear
+on these pages." … "Jobs only appear on saw and store page when they are scheduled for delivery. Only other time is when a job is
+sent directly to saw." Stores: "same as saw. only jobs that are scheduled for delivery."
+- **Scheduled = booked on a van AND a day** on 🚚 Deliveries (any week). Ticked 🚚 but still in "To plan" does NOT count.
+- **Sent directly** (Cutting Lists → ➜ Send) = on BOTH Saw and Stores straight away, booked or not, until finished.
+- **Shipped jobs never show** on Saw / Stores (TO DO, Work ahead, DONE, WAITING, sheets, prints, Management tiles).
+- Snag lists with a deliver-by date: unchanged. Work already started on a side (ticked / waiting / released / signed off) stays
+  while the job is live, so nothing started vanishes. A booking taken off a van with nothing started: the list leaves again.
+- Bench dates come from the van booking (cut by = the day before the earliest van day); old due dates of shipped houses ignored.
+- No "Start clean" button; no data changed or deleted. Live numbers on 2 Dec: 174 lists on Saw/Stores today → about 15 booked + 1 sent.
+- Go-live: reload every Saw / Stores screen (old tabs keep the old view until reloaded).
