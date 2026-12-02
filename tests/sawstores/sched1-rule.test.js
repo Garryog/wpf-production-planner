@@ -24,6 +24,7 @@ function build() {
     O('WO-K'),                                                                                               // not booked, saw signed off
     O('WO-N', BOOK('VOLVO', 'Thu')),                                                                         // booked, NO list
     O('WO-O'),                                                                                               // not booked, no list (due soon)
+    O('WO-M', Object.assign({ dueDate: '2026-10-15', origDueDate: '2026-10-15' }, BOOK('VOLVO', 'Fri'))),   // booked, NO list, due earlier than WO-N (listed after it)
     O('WO-P', Object.assign({ listPhotos: [{ url: 'https://x.test/p.jpg', at: '2026-10-20T08:00:00Z', by: 'Op' }] }, BOOK('VOLVO', 'Thu'))), // photo list, booked
     O('WO-Q', { listPhotos: [{ url: 'https://x.test/q.jpg', at: '2026-10-20T08:00:00Z', by: 'Op' }] }),     // photo list, not booked
     O('WO-R', { step: '8. PALLETED', delDelivAt: '2026-10-10T10:00:00Z', shipBack: { at: '2026-10-15T10:00:00Z' } }), // brought back from Shipped: live, not booked
@@ -98,6 +99,8 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   // ---- the no-list line and photo lists
   const wait = await saw.page.evaluate(() => { wlShowDone = false; wlShowHold = false; render(); return (document.getElementById('wait-list') || {}).innerText || ''; });
   rec('saw "waiting for a cutting list": the booked job with no list (WO-N) in the red box; the unbooked one (WO-O) gone', /WO-N/.test(wait) && !/WO-O/.test(wait) && !/waiting for a cutting list/.test(wait), wait.slice(0, 200));
+  const ord = await saw.page.evaluate(() => { const rows = [...document.querySelectorAll('#wait-red [data-waitwo]')].map(r => r.dataset.waitwo); return { rows, due: rows.map(w => lsNeedInfo(DB.orders.find(o => o.wo === w), todayLocal()).due) }; });
+  rec('saw red box: two booked jobs with no list, earliest "list due by" first (WO-M before WO-N)', ord.rows.join() === 'WO-M,WO-N' && ord.due[0] < ord.due[1], JSON.stringify(ord));
   const ph = await saw.page.evaluate(() => [...document.querySelectorAll('[data-phcard]')].map(c => c.dataset.phcard).join());
   rec('photo lists: booked WO-P shows, unbooked WO-Q does not', ph === 'WO-P', ph);
   // ---- stores page
