@@ -3357,7 +3357,7 @@ function listSetDone(l,mode,on,by,why){ // sign-off; off = "Undo" on the bench, 
   if(on){markListDone([l.id],mode,by);return;}
   const was=listDone(l.id)[mode];
   if(DB.listDone&&DB.listDone[l.id])delete DB.listDone[l.id][mode];
-  if(why!=null){l.log=(l.log||[]);l.log.push({at:nowISO(),by,what:(mode==='saw'?'Sent back for re-cutting':'Sent back for re-picking')+(was?' (was done '+new Date(was.at).toLocaleDateString('en-IE')+(was.by?' by '+was.by:'')+')':''),why});}
+  if(why!=null||was){l.log=(l.log||[]);l.log.push({at:nowISO(),by,what:(mode==='saw'?'Sent back for re-cutting':'Sent back for re-picking')+(was?' (was done '+new Date(was.at).toLocaleDateString('en-IE')+(was.by?' by '+was.by:'')+')':''),why:why==null?'Undo on the bench':why});}
 }
 function listSetFlag(l,f,on,by){ // f: 'noCut' | 'noFit'
   if(V2()){lqList({t:'done',list:l.id,mode:f==='noCut'?'no_cut':'no_fit',on:!!on,by});return;}
@@ -6045,7 +6045,8 @@ function lsBenchChip(l){
   if(w==='booked'){const o=listBookWo(l);return ch('On saw/stores: 🚚 booked '+o.delDay+' '+dShort(slotDate(o)),'#e3f6ec','#0d6e46');}
   if(w==='sent')return ch('On saw/stores: sent','#e3f6ec','#0d6e46');
   if(w==='snag')return ch('On saw/stores: snag list, deliver by '+fmt(l.deliverBy),'#e3f6ec','#0d6e46');
-  if(w==='started')return ch('On saw/stores: work started','#e3f6ec','#0d6e46');
+  if(w==='started'){const s=['saw','fit'].filter(m=>listStarted(l,m));return ch('On '+(s.length>1?'saw and stores':s[0]==='saw'?'saw':'stores')+': work started','#e3f6ec','#0d6e46');}
+  if(w==='rebook')return ch('On saw/stores: taken off the van — to be rebooked','#fdecea','#a31515');
   return ch('Not on saw/stores yet — not booked','#fff4d6','#7a5200');
 }
 function lsState(l){if(l.archived)return'archived';if(listFinished(l))return'done';return lsLocked(l)?'live':'draft';}
@@ -8481,7 +8482,7 @@ function renderPMV2(app){
 function lsLocked(l){
   if(!l||l.tpl)return false;
   if(l.locked||l.sentAt)return true;
-  const d=listDeadline(l);return !!d&&lsSawDay(d)<=nextWorkDay(todayLocal()); // the saw cuts it today or the next working day
+  const d=listDeadline(l,true);return !!d&&lsSawDay(d)<=nextWorkDay(todayLocal()); // the saw cuts it today or the next working day — the bench's own date (the van day), as the queue (tS1 4i)
 }
 function lsRevInfo(id,mode){
   const r=LST.l.get(id),rev=+((r||{}).rev)||1,ls0=lsLinesOf(id).filter(x=>x.kind!=='hdr'&&(!mode||x.kind===mode));
@@ -8867,16 +8868,27 @@ function listBookDay(l){let b='';listBookWos(l).forEach(o=>{const d=slotDate(o);
 function listBookWo(l){const d=listBookDay(l);return d?listBookWos(l).find(o=>slotDate(o)===d):null;}
 // work already started on this side of the bench: signed off, a line ticked, or a line waiting on / released from material
 function listStarted(l,mode){
-  if(listDone(l.id)[mode])return true;
+  if(listDone(l.id)[mode]||listSideTouched(l,mode))return true;
   const tk=rowTicks(l.id);if(Object.keys(tk).some(k=>tk[k]&&tk[k].m===mode))return true;
   return listHoldRows(l,mode).length>0;
 }
+// a side signed off before (or sent back / Undone) — from the list's own history (V2: written by the database; this tablet's
+// unsent sign-off / Undo counts at once). An Undo clears the ticks, so without this the list would vanish (Tester tS1 2c).
+function listSideTouched(l,mode){
+  const re=mode==='saw'?/^(Cut complete|Sent back for re-cutting)/:/^(Fittings picked|Sent back for re-picking)/;
+  if((l.log||[]).some(x=>x&&re.test(String(x.what||''))))return true;
+  return V2()&&LQ.q.some(e=>e&&e.t==='done'&&e.list===l.id&&e.mode===mode);
+}
+// a job a Cienapps date change took off the van (or not delivered) and still waiting to be rebooked: still the bench's work (tS1 3b)
+function woRebook(o){return !!(o&&o.delv&&o.delRebook&&!o.delRebook.back&&!o.delDay&&!delHidden(o));}
 // why a list is (or is not) on the Saw / Stores: 'snag' | 'fin' | 'booked' | 'sent' | 'started' | '' (not on)
 function listBenchWhy(l,mode){
   if(l.deliverBy)return'snag';                 // (c) snag list with a deliver-by date — exactly as before
-  if(listAllFin(l))return'fin';                // every house shipped: never on the bench, sent or not
+  const ws=listWoObjs(l),miss=l.sentAt&&ws.some(o=>!o); // a SENT list whose WO is not in the planner (hand job, typo): missing is not shipped
+  if(miss?ws.every(o=>o&&woFinished(o)):listAllFin(l))return'fin'; // every house shipped: never on the bench, sent or not
   if(listBookWos(l).length)return'booked';     // (a) a live job booked on a van + day
-  if(listFinished(l))return'fin';              // no job, both sides signed off
+  if(ws.some(o=>o&&!woFinished(o)&&woRebook(o)))return'rebook'; // taken off the van by a date change, waiting to be rebooked
+  if(!miss&&listFinished(l))return'fin';       // no job, both sides signed off
   if(l.sentAt)return'sent';                    // (b) sent directly from Cutting Lists — both sides
   if(mode?listStarted(l,mode):(listStarted(l,'saw')||listStarted(l,'fit')))return'started'; // (d) nothing started ever silently vanishes
   return'';
@@ -9277,7 +9289,7 @@ function renderLists(app){
     e.stopPropagation();
     const[id,wo]=b.dataset.attdo.split('|');const l=lists().find(x=>x.id===id);if(!l)return;
     listTag(l,wo,true);
-    lstAttachOpen=null;lsSched();render();toast(wo+' attached to "'+l.name+'" — it\'s now on the saw and stores queues');
+    lstAttachOpen=null;lsSched();render();toast(wo+' attached to "'+l.name+'"'+((lu=>lu&&(listOnBench(lu,'saw')||listOnBench(lu,'fit')))(lists().find(x=>x.id===id))?' — it is on the saw and stores queues now':' — it shows on the saw and stores when the job is booked on a van, or send it from Cutting Lists'));
   });
   document.querySelectorAll('[data-attsel]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
@@ -9632,7 +9644,7 @@ function renderWorkList(app,mode){
   const woChips=l=>(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wl-wo">${woChip(w)}${o&&woFinished(o)?'<span class="lst-chip wl-shp" style="background:#e5e7eb;color:#4b5563" title="This house has shipped — nothing to do for it">SHIPPED</span>':''}${o&&fuLbl(o)?fuHTML(o,'lst-chip'):''}${o&&o.title?`<div class="wl-wt">${escA(o.title)}</div>`:''}</div>`;}).join('');
   const card=(l,isDone)=>{const dn=listDone(l.id)[mode];const due=listDueKey(l,true),bk=listBookWo(l);const relOnly=!isDone&&!!dn&&relOpen(l,mode);const nh=listHoldRows(l,mode,'hold').length;return `<div class="wl-card${isDone?' cdone':''}">
     <div class="wl-h"><div style="display:flex;gap:10px;align-items:flex-start">${!isDone?`<button class="wl-chk${wlSel.has(l.id)?' on':''}" data-wlsel="${escA(l.id)}" title="Select for batch cutting across houses">${wlSel.has(l.id)?'✓':''}</button>`:''}<div><span class="wn">${escA(l.name)}</span> <span class="wd">${escA(l.project||'')}${(c=>c&&c!==l.project?' · '+escA(c):'')(listCust(l))}</span><div>${woChips(l)}</div></div></div>
-    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l,true))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l,true)):'<span class="wd">no delivery date yet</span>'}${bk?`<span class="wl-bk">🚚 ${escA(slotLblO(bk))}</span>`:l.sentAt&&!l.deliverBy?'<span class="wl-bk wl-sent">➜ sent to the saw — not booked on a van yet</span>':''}</div>
+    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l,true))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l,true)):'<span class="wd">no delivery date yet</span>'}${bk?`<span class="wl-bk">🚚 ${escA(slotLblO(bk))}</span>`:listWoObjs(l).some(o=>o&&!woFinished(o)&&woRebook(o))?'<span class="wl-bk wl-rebook" style="background:#c0392b;color:#fff">🚚 taken off the van — to be rebooked</span>':l.sentAt&&!l.deliverBy?'<span class="wl-bk wl-sent">➜ sent to the saw — not booked on a van yet</span>':''}</div>
     ${pTwinWarn(l.wos)}${movedBanners(l.wos)}${relOnly?`<div class="rel-note">▶ MATERIAL HAS ARRIVED — ${relRows(l)} row${relRows(l)!==1?'s':''} released from the waiting list. The rest of this house was done ${new Date(dn.at).toLocaleDateString('en-IE')}${dn.by?' by '+escA(dn.by):''}.</div>`:''}
     ${lsRevBannerBoth(l)}${lsRevBanner(l,mode)}${V2()?((t,sc)=>t.length||sc||lsIssuedHTML(l)?`<div class="chk-bar">${lsIssuedHTML(l)}${sc}${lsTbcChip(t,true)}</div>`:'')(lsTbc(lsView(l.id).rows),specChip(l.pid,true)):''}
     ${nh?`<div class="hold-note">⏸ ${nh} row${nh!==1?'s':''} waiting on ${mode==='saw'?'material':'stock'} — ${mode==='saw'?'cut':'pick'} the rest and tap ${cfg.done}; the waiting rows come back when released.</div>`:''}
