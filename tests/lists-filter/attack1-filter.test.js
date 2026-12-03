@@ -365,6 +365,18 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
         // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
         Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.').join('and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.'); });
         if (LW && on) rec('11 lists switch ON, list window release: the three deliberate changes ARE on these screens (PM list status, the three list owners named, Settings → Storage on this device) — they are taken out before the comparison below', lwn.pm > 0 && lwn.owner > 0 && lwn.store === 1, j(lwn));
+        // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): office:d (🚚 Deliveries) is one line per work order on purpose
+        // (feature/deliveries-shipped-compact): page class "pg pg-del" and a reworded intro sentence. Both are put back to main's, then office:d
+        // must still be character-for-character origin/main; if job rows differ it must show the same jobs (data-dw) with no extra list-window /
+        // filter markup.
+        if (typeof a['office:d'] === 'string' && /class="pg pg-del"/.test(a['office:d']) && !/pg-del/.test(b['office:d'] || '')) {
+          const na = a['office:d'].replace('class="pg pg-del"', 'class="pg"').replace(/One line per job — <b>⋯<\/b> opens the full card \(WO, dates, week buttons, ⓘ readiness, take off board\); the status button also has <b>📦 Shipped<\/b> \(it leaves Deliveries\)\. Tick rows \(☐\)/, 'Tick cards (☐)');
+          const dws = h => [...new Set([...h.matchAll(/data-dw="([^"]+)"/g)].map(m => m[1]))].sort().join(','), lw = h => (h.match(/lsf-|pm-ls|data-lsproj/g) || []).length;
+          const ok = na === b['office:d'] || (dws(na) === dws(b['office:d']) && lw(na) <= lw(b['office:d']));
+          let i = 0; while (i < na.length && na[i] === b['office:d'][i]) i++;
+          rec(`11 lists switch ${on ? 'ON' : 'OFF'} (G_DELIV, allowed difference: one-line Deliveries rows + reworded intro): office:d ` + (na === b['office:d'] ? 'identical to origin/main once those are put back' : 'shows the same jobs as origin/main, no extra filter / list-window markup'), ok, na === b['office:d'] ? '' : '@' + i + ' HEAD «' + na.slice(Math.max(0, i - 60), i + 120) + '» MAIN «' + b['office:d'].slice(Math.max(0, i - 60), i + 120) + '» jobs HEAD ' + dws(na) + ' MAIN ' + dws(b['office:d']));
+          delete a['office:d']; delete b['office:d'];
+        }
         const names = Object.keys(a).filter(k => k !== '_err');
         const same = names.filter(k => a[k] === b[k]), diff = names.filter(k => a[k] !== b[k]);
         diff.forEach(k => { let i = 0; while (i < a[k].length && a[k][i] === b[k][i]) i++; diffs.push((on ? 'ON ' : 'OFF ') + k + ' @' + i + ': HEAD «' + a[k].slice(Math.max(0, i - 60), i + 120) + '» MAIN «' + b[k].slice(Math.max(0, i - 60), i + 120) + '»'); });
