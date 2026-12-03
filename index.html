@@ -13347,13 +13347,14 @@ function wlPark(l,keys,mode,by){
   if(!V2()){const h=holdsOf(l.id);keys.forEach(k=>{if(h[k]&&h[k].st==='hold')h[k].why='unticked';});}
 }
 function wlAutoKeys(l,mode){
-  const dn=listDone(l.id)[mode],hs=listHoldRows(l,mode,'hold');if(!dn||!hs.length)return new Set();
-  if(!V2())return new Set(hs.filter(x=>x.why==='unticked').map(x=>x.k));
-  const e=LQ.q.find(x=>x.t==='done'&&x.list===l.id&&x.mode===mode&&x.on); // signed off here, not sent yet
-  const lg=((LST.l.get(l.id)||{}).log||[]).filter(x=>x&&x.what===(mode==='saw'?'Cut complete':'Fittings picked')).pop();
-  const m=/^(\d+) lines? not (cut|picked)\b/.exec(String(e?e.why||'':lg&&lg.why||''));if(!m)return new Set();
-  const T=v=>new Date(v).getTime(),d=T(dn.at);
-  return new Set(hs.filter(x=>x.by===dn.by&&T(x.at)<=d+120000&&T(x.at)>=d-900000).sort((a,b)=>T(b.at)-T(a.at)).slice(0,+m[1]).map(x=>x.k));
+  const hs=listHoldRows(l,mode,'hold'),out=new Set();if(!hs.length)return out;
+  if(!V2()){hs.forEach(x=>{if(x.why==='unticked')out.add(x.k);});return out;}
+  const T=v=>new Date(v).getTime(),sg=mode==='saw'?'Cut complete':'Fittings picked';
+  const offs=((LST.l.get(l.id)||{}).log||[]).filter(x=>x&&x.what===sg); // every sign-off in the history (a later one can follow a release)
+  LQ.q.forEach(e=>{if(e.t==='done'&&e.list===l.id&&e.mode===mode&&e.on)offs.push(e);}); // signed off here, not sent yet
+  offs.forEach(o=>{const m=/^(\d+) lines? not (cut|picked)\b/.exec(String(o.why||''));if(!m)return;const d=T(o.at);
+    hs.filter(x=>!out.has(x.k)&&x.by===o.by&&T(x.at)<=d+120000&&T(x.at)>=d-900000).sort((a,b)=>T(b.at)-T(a.at)).slice(0,+m[1]).forEach(x=>out.add(x.k));});
+  return out;
 }
 function wlWhy(mode){return mode==='saw'?'not cut at Cut complete':'not picked at Fittings picked';}
 // ask(ids): the box(es) before the name; go(by,park) signs off — park = ids of lists whose unticked lines go to WAITING
