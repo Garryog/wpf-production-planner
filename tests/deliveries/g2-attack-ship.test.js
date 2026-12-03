@@ -145,11 +145,11 @@ const prep = p => p.evaluate(async () => { Object.keys(origStep).forEach(k => de
       return { bars, a1: DB.orders.find(x => x.wo === 'WO-A1').step, a2: DB.orders.find(x => x.wo === 'WO-A2').step };
     });
     rec('D6 [Low]: ship WO-A1 then WO-A2 within 10 s → Undo can still put back WO-A1', d2.a1 === S8, JSON.stringify(d2));
-    // Undo bar outlives a tab switch? (10 s) and after the bar is gone the job is still recoverable from the Shipped tab
+    // Undo bar outlives a tab switch? (10 s) and after the bar is gone the job is still recoverable from the Shipped tab // (Coder, round 2: D6 now undoes WO-A1 as it should, so D7 uses WO-A2, still shipped)
     const d3 = await A.page.evaluate(async () => {
       document.querySelectorAll('.ship-undo').forEach(b => b.remove()); showTab('h'); await new Promise(r => setTimeout(r, 120));
-      const b = document.querySelector('[data-shb="WO-A1"]'); if (b) b.click(); await new Promise(r => setTimeout(r, 400));
-      const o = DB.orders.find(x => x.wo === 'WO-A1'); showTab('d'); await new Promise(r => setTimeout(r, 80));
+      const b = document.querySelector('[data-shb="WO-A2"]'); if (b) b.click(); await new Promise(r => setTimeout(r, 400));
+      const o = DB.orders.find(x => x.wo === 'WO-A2'); showTab('d'); await new Promise(r => setTimeout(r, 80));
       return { btn: !!b, step: o.step, sh: !!o.shippedAt, on: delOnPage(o), d: !!o.delShipD };
     });
     await who(A.page);
@@ -255,13 +255,15 @@ const prep = p => p.evaluate(async () => { Object.keys(origStep).forEach(k => de
         let ship = false; if (dd) { dd.click(); await new Promise(r => setTimeout(r, 60)); const m = [...document.querySelectorAll('.pod-ovl')].pop(); ship = !!(m && m.querySelector('[data-st="ship"]')); if (m) m.remove(); }
         const bulk = !!document.getElementById('selship') || /Mark shipped/.test(document.body.innerText);
         const stepSel = !!document.querySelector('[data-stepsel]');
-        return { role: ROLE, dd: !!dd, ship, bulk, stepSel };
+        const can = typeof delShipCan === 'function' && delShipCan(DB.orders.find(x => x.wo === 'WO-A1')); // the role rule itself, whatever is on screen
+        return { role: ROLE, dd: !!dd, ship, bulk, stepSel, can };
       }, role);
       await t.close();
     }
     rec('I1: office gets 📦 Shipped (it could set 9 by hand on the Capacity Board before)', out.office.ship, JSON.stringify(out.office));
-    rec('I2: driver / floor / pm / dash screens: no 📦 Shipped anywhere', ['driver', 'floor', 'pm', 'dash'].every(r => !out[r].ship && !out[r].bulk), JSON.stringify(out));
-    rec('I3 [decide]: Production Manager (prod) gets 📦 Shipped on Deliveries though it has no step drop-down to set 9 by hand', !out.prod.ship || out.prod.stepSel, JSON.stringify(out.prod));
+    rec('I2: driver / floor / pm / dash screens: no 📦 Shipped anywhere', ['driver', 'floor', 'pm', 'dash'].every(r => !out[r].ship && !out[r].bulk && !out[r].can), JSON.stringify(out));
+    // re-pointed (Coder, round 2 item 5 — coordinator: keep it, office + Production Manager only, Garry to confirm): prod is allowed by an explicit role check
+    rec('I3: Production Manager (prod) gets 📦 Shipped on Deliveries (office + Production Manager only — Garry to confirm)', out.prod.ship && out.prod.can && out.office.can, JSON.stringify(out.prod));
   }
   await browser.close();
   const f = res.filter(x => !x).length; console.log((f ? 'FAILED ' : 'ALL PASS ') + (res.length - f) + '/' + res.length); process.exit(f ? 1 : 0);
