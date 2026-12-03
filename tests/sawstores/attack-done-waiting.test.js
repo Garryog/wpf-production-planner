@@ -2,7 +2,11 @@
 // Focus: a real "Material not in" hold must never be labelled "not cut at Cut complete" nor un-parked by Undo;
 // double taps; Escape; release → second sign-off → Undo; another tablet unticking while the box is open; viewing writes nothing.
 // Fake Supabase only. Run: node tests/sawstores/attack-done-waiting.test.js
-const F = require('../stage3/fix3.js');
+const F0 = require('../stage3/fix3.js');
+// jobs booked on a van on their due date (as done-waiting.test.js) so this also runs once PR #23 (booked work only) is merged
+const bookDue = o => { const d = new Date(String(o.dueDate).slice(0, 10) + 'T12:00:00'), i = (d.getDay() + 6) % 7; if (i > 5) return o; const m = new Date(d); m.setDate(d.getDate() - i);
+  return Object.assign(o, { delv: true, delVeh: 'VOLVO', delDay: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i], delWk: m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0') }); };
+const F = Object.assign({}, F0, { v2Row: x => { const r = F0.v2Row(x); r.orders.forEach(bookDue); return r; } });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const L = F.line;
