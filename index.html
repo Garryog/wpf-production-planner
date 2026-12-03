@@ -12101,9 +12101,9 @@ function drawHTML(dq){
   if(!dq.length)return'';
   const fd=d=>{if(!d)return'—';const x=new Date(String(d).slice(0,10)+'T12:00:00');return isNaN(x)?String(d):x.toLocaleDateString('en-IE',{day:'numeric',month:'short'});};
   const nNew=dq.filter(d=>!d.seen).length;
-  return `<div id="imp-draw" style="background:#fff8e6;border:2px solid #e0a43a;border-radius:8px;padding:12px 15px;margin-bottom:12px">
+  return `<div id="imp-draw" class="imp-draw" style="background:#fff8e6;border:2px solid #e0a43a;border-radius:8px;padding:12px 15px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div style="font-size:14px;font-weight:800;color:#7a4a00">✏️ At drawing stage in Cienapps — ${dq.length} work order${dq.length!==1?'s':''}${nNew&&nNew<dq.length?' ('+nNew+' new)':''}. Tick the ones to bring into the planner</div>
-      <span style="white-space:nowrap"><button class="btn btn-s" id="drq-all" style="font-size:12px;padding:3px 9px">Tick all</button> <button class="btn btn-s" id="drq-none" style="font-size:12px;padding:3px 9px">None</button></span></div>
+      <span style="white-space:nowrap"><button type="button" class="btn btn-s drq-set" id="drq-all" data-drqset="1" style="font-size:12px;padding:3px 9px">Tick all</button> <button type="button" class="btn btn-s drq-set" id="drq-none" data-drqset="0" style="font-size:12px;padding:3px 9px">None</button></span></div>
     <div style="font-size:12px;color:#7a4a00;margin:2px 0 6px">Not ticked = left out of the planner (listed again at the next import, marked). New ones first, then earliest due.</div>
     <div style="max-height:50vh;overflow:auto">${dq.map(d=>{const o=d.o,fu=[o.floor,o.unit].filter(Boolean).join(' · ');
       return `<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid #f0d9a6;flex-wrap:wrap;cursor:pointer"><input type="checkbox" data-drq="${escA(o.wo)}" style="width:20px;height:20px;flex-shrink:0">
@@ -12114,6 +12114,11 @@ function drawHTML(dq){
         ${d.seen?`<span style="font-size:11px;background:#eee;border-radius:4px;padding:1px 6px;white-space:nowrap" title="Left out at an earlier import">left out ${escA(fd(d.seen.at))}${d.seen.by?' by '+escA(d.seen.by):''}</span>`:'<span style="font-size:11px;background:#1a56db;color:#fff;border-radius:4px;padding:1px 6px">NEW</span>'}</label>`;}).join('')}</div>
   </div>`;
 }
+/* (Garry 3 Dec: "None" left the ticks) Tick all / None in the drawing-stage box: one click listener for the whole page, acting
+   on the boxes of the SAME box as the button pressed — keeps working after any redraw, and a second copy of the box
+   (same ids) can never take its clicks or tick the wrong list. */
+document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('.drq-set');if(!b)return;const box=b.closest('.imp-draw');if(!box)return;
+  e.preventDefault();const v=b.dataset.drqset==='1';box.querySelectorAll('[data-drq]').forEach(c=>{c.checked=v;});});
 function renderImportPreview(plan){
   const c=plan.counts,el=document.getElementById('iprev');if(!el)return;
   const line=(wo,title,extra)=>`<div class="preview-row"><span style="font-family:monospace;color:var(--t2);width:140px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis">${escA(wo)}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escA(title||'')}</span><span style="color:var(--t3);font-size:11px;white-space:nowrap">${extra||''}</span></div>`;
@@ -12204,7 +12209,6 @@ function renderImportPreview(plan){
   const setAll=v=>el.querySelectorAll('[data-dk]').forEach(r=>{if(r.value===v)r.checked=true;});
   const tk=document.getElementById('dk-take'),kp=document.getElementById('dk-keep');
   if(tk)tk.onclick=()=>setAll('take');if(kp)kp.onclick=()=>setAll('keep');
-  {const a=document.getElementById('drq-all'),n=document.getElementById('drq-none'),set=v=>el.querySelectorAll('[data-drq]').forEach(c=>c.checked=v);if(a)a.onclick=()=>set(true);if(n)n.onclick=()=>set(false);}
   document.getElementById('imp-cancel').onclick=()=>{IMPPLAN=null;el.innerHTML='<div style="margin-top:14px;font-size:13px;color:var(--t3)">Import cancelled — nothing was changed.</div>';};
   document.getElementById('imp-apply').onclick=async()=>{
     if(!IMPPLAN)return;
