@@ -102,7 +102,7 @@ const HELP = `(()=>{window.W=ms=>new Promise(r=>setTimeout(r,ms));
   };
   const dev = async (S, role, who) => { const t = await X.dev(browser, S, role, { viewport: { width: 1366, height: 1000 } }); await t.page.evaluate(n => sessionStorage.setItem('wpfWho', n), who); await t.page.evaluate(HELP); return t; };
   const job = (S, wo) => S.row.orders.find(o => o.wo === wo);
-  const qd = (p, wo, d) => p.evaluate(async ({ wo, d }) => { let i = document.querySelector('.dq-in[data-dq="' + wo + '"][data-f="due"]'); if (!i && document.querySelector('.dchip-v[data-dw="' + wo + '"]')) { delCardDlg(wo); i = document.querySelector('#dcard-dlg .dq-in[data-dq="' + wo + '"][data-f="due"]'); } /* re-pointed (F, 1 Dec): a booked job's quick date is in its ⋯ full-card window */ if (!i) return 'no quick date on ' + wo; i.value = d; i.dispatchEvent(new Event('change')); await W(150); await __why('Customer delay'); __closeAll(); return 'ok'; }, { wo, d });
+  const qd = (p, wo, d) => p.evaluate(async ({ wo, d }) => { let i = document.querySelector('.dq-in[data-dq="' + wo + '"][data-f="due"]'); if (!i && document.querySelector('.dchip[data-dw="' + wo + '"]')) /*G: every row is one line*/ { delCardDlg(wo); i = document.querySelector('#dcard-dlg .dq-in[data-dq="' + wo + '"][data-f="due"]'); } /* re-pointed (F, 1 Dec): a booked job's quick date is in its ⋯ full-card window */ if (!i) return 'no quick date on ' + wo; i.value = d; i.dispatchEvent(new Event('change')); await W(150); await __why('Customer delay'); __closeAll(); return 'ok'; }, { wo, d });
   const flush = p => p.evaluate(async () => { clearTimeout(saveT); await saveDB(); });
 
   if (PARTS.includes('2')) {
