@@ -126,3 +126,12 @@ phone 390 px 18,130 → 4,544 px.
 **Deviations to confirm with Garry:** two columns of rows on a wide screen; on a van line Unit and Floor are "U 12" / "F 1" (full words on hover) — with the words there is
 no room for the title; the van grid is wider (about 265 px a day), so at 1366 px it scrolls sideways inside its panel; the Deliveries
 page uses up to 1900 px on a wide screen. A loaded / on-the-road job cannot be marked shipped here (the driver's tick decides).
+
+## Round 2 (Tester, 3 Dec) — fixes
+- **Who can use 📦 Shipped on Deliveries:** office and Production Manager only (explicit role check). **Garry to confirm** the
+  Production Manager — he has no step drop-down to set 9 by hand elsewhere.
+- Phone (≤ 480 px): a To plan / Later row puts tick · status · ⋯ first, so the status and ⋯ are on screen without scrolling the row.
+- The ship confirm warns when a cutting list is not finished ("WO-x still has not cut yet · fittings waiting on stock · 2 lines
+  waiting — they come off the Saw and Stores lists when it ships"). A warning, not a block.
+- Each ship has its own ↩ Undo line for 10 s (a second ship does not lose the first).
+- Shipping a brought-back job from the board clears its "brought back" mark, like every other ship path.

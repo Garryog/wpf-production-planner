@@ -541,7 +541,10 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .drow>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .drow .dr-c{font-weight:700;color:#14335c}.drow .dr-t{color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;-webkit-line-clamp:unset}
 .drow .stp-b{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
-@media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:760px}}/*G: phone — a row stays one line, the pool scrolls sideways*/
+@media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:760px}}
+@media(max-width:480px){.dchip.drow>*{order:3}.dchip.drow>.dtick{order:0}.dchip.drow>.dchk{order:1}.dchip.drow>.dv-more{order:2}
+  .dchip.drow{grid-template-columns:32px 32px 32px minmax(80px,1fr) minmax(100px,2fr) 68px 76px 100px 64px}
+  .dchip.drow.drow-nc{grid-template-columns:32px 32px 32px minmax(150px,1fr) 68px 76px 110px 64px}}/*round 2: on a phone the status and ⋯ come straight after the tick, so they are on screen without scrolling the row*//*G: phone — a row stays one line, the pool scrolls sideways*/
 .dchip .dtick{color:#14335c;font-size:15px;padding:0 1px}
 .dchip.drow.sel .dtick,.dchip-v.sel .dtick{color:#1a56db}
 .dcell .dchip.dchip-v{contain:inline-size;margin:0 0 2px;gap:2px}
@@ -570,7 +573,8 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 @media(pointer:coarse){.dchip.drow>button,.dchip-v>button,.dchip.drow>button.dv-more,.dchip-v>button.dv-more,.dchip button.dv-ls{min-width:32px!important;min-height:32px!important}.dchip.drow .dtick,.dchip-v .dtick{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px}.dchip.drow,.dcell .dchip.dchip-v{height:34px}}
 @media(max-width:900px){.dchip.drow .dtick,.dchip-v .dtick{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px}}
 .dchip.drow.done .dr-t,.dchip-v.done .dv-t{text-decoration:line-through;opacity:.6}
-.ship-undo{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:700;background:#14335c;color:#fff;border-radius:8px;padding:8px 10px 8px 14px;display:flex;gap:12px;align-items:center;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:94vw}
+.ship-undo{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:700;display:flex;flex-direction:column;gap:6px;max-width:94vw}
+.ship-undo-l{background:#14335c;color:#fff;border-radius:8px;padding:8px 10px 8px 14px;display:flex;gap:12px;align-items:center;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:94vw}
 .ship-undo button{background:#ffd27a;color:#14335c;border:none;border-radius:6px;font-weight:800;padding:6px 12px;min-height:32px;cursor:pointer}
 .dcell-cust{contain:inline-size;font-size:12px;font-weight:800;color:#fff;background:#14335c;border-radius:4px;padding:2px 6px;margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dcard-dlg .dchip{width:100%;cursor:default}
@@ -10663,28 +10667,39 @@ function delStatusMenu(o){
    logged, Export Changes until Cienapps has it), then it leaves Deliveries AT ONCE, even on a van this week (delShipD — a deliberate act
    here, so no "stays on its van"). Close week files a booked one in 📚 Past weeks "shipped from Deliveries by <name>" (no rebook).
    Undo (10 s bar) puts back exactly what it had. Cienapps / P-number jobs only, not loaded / on the road / delivered; hand jobs never. */
-function delShipCan(o){return !!o&&!o.manual&&DB.orders.includes(o)&&!isOnHold(o)&&!o.delShipD&&!o.delDelivAt&&!o.delDone;}
+function delShipRole(){return ROLE==='office'||ROLE==='prod'||!ROLE;} // office and Production Manager only (Garry to confirm the Production Manager)
+function delShipCan(o){return delShipRole()&&!!o&&!o.manual&&DB.orders.includes(o)&&!isOnHold(o)&&!o.delShipD&&!o.delDelivAt&&!o.delDone;}
 const SHIP_UNDO_K=['step','shippedAt','shippedStep','stepHand','installedAt','shipBack','delShipD'];
 function delShipDo(os){
   os=(os||[]).filter(o=>delShipCan(o)&&!dStage(o));if(!os.length){toast('Nothing to mark shipped (loaded / on the road / delivered jobs and jobs added by hand are left)',true);return;}
-  const one=os.length===1,V='9. JOB SHIPPED';
-  if(!confirm((one?'Mark '+os[0].wo+' shipped?':'Mark '+os.length+' jobs shipped?\n\n'+os.slice(0,10).map(o=>o.wo).join(', ')+(os.length>10?' …':''))+'\n\nStep → "'+V+'" (already shipped ones just leave Deliveries). '+(one?'It leaves':'They leave')+' 🚚 Deliveries now'+(os.some(o=>o.delDay)?' — including off '+(one?'its van':'their vans'):'')+' — and the Capacity Board, and '+(one?'goes':'go')+' to the 📦 Shipped tab.\n\nCienapps is not changed — listed in Export Changes until Cienapps has it.'))return;
+  const one=os.length===1,V='9. JOB SHIPPED',am=attnMap();
+  /*round 2 H3: a cutting list still open on the saw / stores — said in the confirm (a warning, not a block)*/
+  const lw=os.map(o=>{if(!woListSet().has(o.wo)&&!phHas(o))return'';const r=woReady(o.wo),n=am.get(o.wo)||0;if(r.lvl==='green'&&!n)return'';
+    return o.wo+' still has '+[...r.why,n?n+' line'+(n!==1?'s':'')+' waiting':''].filter(Boolean).join(' · ').toLowerCase();}).filter(Boolean);
+  const lwTxt=lw.length?'\n\n⚠ Cutting list not finished:\n'+lw.slice(0,8).join('\n')+(lw.length>8?'\n…':'')+'\n— '+(lw.length===1?'it comes':'they come')+' off the Saw and Stores lists when '+(one?'it ships':'they ship')+'.':'';
+  if(!confirm((one?'Mark '+os[0].wo+' shipped?':'Mark '+os.length+' jobs shipped?\n\n'+os.slice(0,10).map(o=>o.wo).join(', ')+(os.length>10?' …':''))+'\n\nStep → "'+V+'" (already shipped ones just leave Deliveries). '+(one?'It leaves':'They leave')+' 🚚 Deliveries now'+(os.some(o=>o.delDay)?' — including off '+(one?'its van':'their vans'):'')+' — and the Capacity Board, and '+(one?'goes':'go')+' to the 📦 Shipped tab.\n\nCienapps is not changed — listed in Export Changes until Cienapps has it.'+lwTxt))return;
   officeWho(by=>{const at=nowISO(),snap=[];
     os.forEach(o0=>{const o=DB.orders.find(x=>x.wo===o0.wo);if(!delShipCan(o)||dStage(o))return;
       snap.push({wo:o.wo,s:Object.fromEntries(SHIP_UNDO_K.map(k=>[k,Object.prototype.hasOwnProperty.call(o,k)?clone(o[k]):undefined]))});
       if(!isShipped(o)&&stepNo(o.step)!==9&&!(stepNo(o.step)>9))stepShipApply(o,V,by,at);
       else if(!isShipped(o)){o.shippedAt=at;o.shippedStep=String(o.step||V).trim();logEdit(o,'Moved to Shipped — from 🚚 Deliveries',by);}
+      delete o.shipBack; // round 2 D3b: like every other ship path, a "brought back" mark is cleared
       o.delShipD={at,by,was:o.delDay?o.delVeh+'|'+o.delDay+'|'+slotWk(o):''};delSel.delete(o.wo);
       logEdit(o,'Marked shipped on 🚚 Deliveries — off Deliveries'+(o.delDay?' (was '+slotLblO(o)+')':''),by);});
     updDelBadge();sched();render();
     if(snap.length)delShipUndoBar(snap,at,by);},()=>render());
 }
+/* round 2 D6: each ship gets its own line in the bar with its own ↩ Undo, for 10 s — a second ship does not lose the first */
 function delShipUndoBar(snap,at,by){
-  let b=document.getElementById('ship-undo');if(b)b.remove();
-  b=document.createElement('div');b.id='ship-undo';b.className='ship-undo';
-  b.innerHTML=`<span>📦 ${escA(snap.length===1?snap[0].wo+' is':snap.length+' jobs are')} shipped — off Deliveries (on the 📦 Shipped tab)</span><button type="button" id="ship-undo-b">↩ Undo</button>`;
-  document.body.appendChild(b);clearTimeout(delShipUndoBar._t);delShipUndoBar._t=setTimeout(()=>b.remove(),10000);
-  b.querySelector('#ship-undo-b').onclick=()=>{b.remove();let n=0,skip=[];
+  let b=document.getElementById('ship-undo');
+  if(!b){b=document.createElement('div');b.id='ship-undo';b.className='ship-undo';document.body.appendChild(b);}
+  const ln=document.createElement('div');ln.className='ship-undo-l';
+  ln.innerHTML=`<span>📦 ${escA(snap.length===1?snap[0].wo+' is':snap.length+' jobs are')} shipped — off Deliveries (on the 📦 Shipped tab)</span><button type="button" class="ship-undo-b">↩ Undo</button>`;
+  const ids=()=>b.querySelectorAll('.ship-undo-b').forEach((x,i)=>{if(i)x.removeAttribute('id');else x.id='ship-undo-b';}); // the oldest one keeps the old id
+  b.appendChild(ln);ids();
+  const drop=()=>{ln.remove();if(!b.querySelector('.ship-undo-l'))b.remove();else ids();};
+  setTimeout(drop,10000);
+  ln.querySelector('.ship-undo-b').onclick=()=>{drop();let n=0,skip=[];
     snap.forEach(x=>{const o=DB.orders.find(z=>z.wo===x.wo);if(!o||!o.delShipD||o.delShipD.at!==at){skip.push(x.wo);return;}
       SHIP_UNDO_K.forEach(k=>{if(x.s[k]===undefined)delete o[k];else o[k]=clone(x.s[k]);});
       logEdit(o,'Mark shipped undone — back on 🚚 Deliveries',by);n++;});
