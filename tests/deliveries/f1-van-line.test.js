@@ -30,7 +30,7 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
       c3cust: c3 && c3.querySelector('.dv-c') && c3.querySelector('.dv-c').innerHTML, c3t: c3 && c3.querySelector('.dv-t').innerHTML, x: window.__x || 0,
       c4warn: c4 && (c4.querySelector('.dv-more.warn') || {}).title || '', c4st: c4 && c4.querySelector('[data-dd]').textContent, c4cust: c4 && (c4.querySelector('.dv-c') || {}).textContent,
       m1: m1 && { ref: (m1.querySelector('.dv-ref') || {}).textContent, fu: m1.querySelectorAll('.dvfu').length, t: m1.querySelector('.dv-t').textContent, cls: m1.className },
-      pool: (c => c && { row: c.classList.contains('drow'), cust: (c.querySelector('.dr-c') || {}).textContent, v: c.classList.contains('dchip-v'), wo: /WO-4005-1/.test(c.innerText.replace('Kitchen WO-4005-1', '')), tip: /^WO-4005-1 · /.test(c.title) })(document.querySelector('#dpool .dchip[data-dw="WO-4005-1"]')),
+      pool: (c => c && { row: c.classList.contains('drow'), cust: (c.querySelector('.dr-c') || {}).textContent, grp: (c.closest('.dgrp').querySelector('.dgrp-n') || {}).textContent, v: c.classList.contains('dchip-v'), wo: /WO-4005-1/.test(c.innerText.replace('Kitchen WO-4005-1', '')), tip: /^WO-4005-1 · /.test(c.title) })(document.querySelector('#dpool .dchip[data-dw="WO-4005-1"]')),
     };
     return out;
   });
@@ -46,7 +46,7 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
   rec('customer and title are escaped', r1.c3cust === 'Cairn &lt;b&gt;Homes&lt;/b&gt;' && /&lt;img/.test(r1.c3t) && !/<img/.test(r1.c3t) && r1.x === 0, r1.c3cust + ' | ' + r1.c3t);
   rec('shipped job on a van: 📦 on its status button, red ⋯ says 📦 shipped', /📦 Shipped in Cienapps/.test(r1.c4warn) && r1.c4st === '📦', r1.c4warn);
   rec('hand job: its reference + title, no floor / unit badges', r1.m1 && r1.m1.ref === 'JOB-M1' && r1.m1.fu === 0 && r1.m1.t === 'Spare doors' && /manual/.test(r1.m1.cls), JSON.stringify(r1.m1));
-  rec('pool card: a one-line row (G) with the customer column, WO only in the hover text', r1.pool && r1.pool.row && r1.pool.cust === 'ASPECT' && !r1.pool.v && !r1.pool.wo && r1.pool.tip, JSON.stringify(r1.pool));
+  rec('pool card: a one-line row (G) in its customer group (heading = customer, no column), WO only in the hover text', r1.pool && r1.pool.row && r1.pool.cust === undefined && r1.pool.grp === 'ASPECT' && !r1.pool.v && !r1.pool.wo && r1.pool.tip, JSON.stringify(r1.pool));
 
   // select by clicking the line; ⤵ Place still offered; drag picks it up
   const r2 = await p.evaluate(async () => {
