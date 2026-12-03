@@ -92,6 +92,42 @@ const poll = p => p.evaluate(async () => { await lsPoll(); render(); });
     rec('no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
     await saw.close();
   }
+  { // ---- v2 (3 Dec, round 2): released lines only — the question counts only them, Yes marks only them
+    const S = F.makeServer(F.v2Row()); F.seedList(S, 'L1', { lines: [['saw', 'Back', '1', 2000, 600, 'MFC Oak'], ['saw', 'Side', '2', 720, 560, 'MFC White'], ['saw', 'Top', '1', 1200, 560, 'MFC White'], ['saw', 'Plinth', '1', 2000, 100, 'MFC White']] });
+    const saw = await F.dev(browser, S, 'saw');
+    await F.tapRow(saw.page, 'data-rt', 'L1:1'); await F.tapRow(saw.page, 'data-rna', 'L1:4'); await F.send(saw.page);
+    await done(saw.page, 'L1'); await tap(saw.page, 'ok'); await F.send(saw.page); // Side + Top parked at sign-off, Plinth = material not in
+    await saw.page.evaluate(() => { wlShowHold = true; render(); [...document.querySelectorAll('[data-rel1]')].filter(b => /L1:[23]$/.test(b.dataset.rel1)).forEach(b => b.click()); }); await F.send(saw.page);
+    await todoTab(saw.page); await done(saw.page, 'L1'); const b = await box(saw.page);
+    rec('released only, none ticked: "None of the 2 released lines is ticked. Are they cut?" listing Side and Top only', b && /None of the 2 released lines is ticked\. Are they cut\?/.test(b.t) && /Side ×2/.test(b.t) && /Top ×1/.test(b.t) && !/Plinth|Back/.test(b.t), b && b.t);
+    await tap(saw.page, 'ok'); await F.send(saw.page);
+    rec('Yes: only Side and Top marked cut; Plinth still waiting on material', st(S, ['L1:1', 'L1:2', 'L1:3', 'L1:4']) === 'cut,cut,cut,waiting', st(S, ['L1:1', 'L1:2', 'L1:3', 'L1:4']));
+    rec('released only: no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
+    await saw.close();
+  }
+  { // ---- v2 (round 2): the exact record — unreadable = ordinary hold; a second queued sign-off keeps the first one's lines
+    const S = F.makeServer(F.v2Row()); F.seedList(S, 'L1');
+    const saw = await F.dev(browser, S, 'saw');
+    const k = await saw.page.evaluate(() => [wlKeysOf('2 lines not cut ⟨keys:["a","b"]⟩'), wlKeysOf('2 lines not cut ⟨keys:[a,b⟩'), wlKeysOf('2 lines not cut'), wlKeysOf(null)].map(x => JSON.stringify(x)).join(' '));
+    rec('record read back exactly; broken or missing → nothing', k === '["a","b"] null null null', k);
+    S.offline = true;
+    await F.tapRow(saw.page, 'data-rt', 'L1:1');
+    await done(saw.page, 'L1'); await tap(saw.page, 'ok'); await F.sleep(100);
+    await saw.page.evaluate(() => markListDone(['L1'], 'saw', 'Op')); // e.g. a later sign-off on this device before the signal is back
+    const q = await saw.page.evaluate(() => LQ.q.filter(e => e.t === 'done').map(e => e.why).join(' | '));
+    rec('a second sign-off queued here keeps the lines the first parked', (q.match(/⟨keys:/g) || []).length === 1 && /L1:2/.test(q) && /L1:3/.test(q), q);
+    S.offline = false; await F.send(saw.page); await poll(saw.page);
+    const a = await saw.page.evaluate(() => [...wlAutoKeys(lists().find(l => l.id === 'L1'), 'saw')].sort().join());
+    rec('after sending: both lines read as parked at sign-off', a === 'L1:2,L1:3', a);
+    // the history note made unreadable (e.g. edited elsewhere) → ordinary holds: no label, Undo leaves them waiting
+    D.find(S.db, 'lists', 'L1').log.forEach(x => { if (x.what === 'Cut complete') x.why = '2 lines not cut ⟨keys:[broken⟩'; });
+    await poll(saw.page); await saw.page.evaluate(async () => { lsReset(); await lsLoad(); render(); });
+    const w = await waitTab(saw.page);
+    rec('unreadable record: no "not cut at Cut complete" label', !/not cut at Cut complete/.test(w), w.slice(0, 200));
+    await saw.page.evaluate(() => { wlShowDone = true; wlShowHold = false; render(); document.querySelector('[data-wlundo="L1"]').click(); }); await F.send(saw.page);
+    rec('unreadable record: Undo leaves both lines waiting (safe side)', st(S, ['L1:2', 'L1:3']) === 'waiting,waiting', st(S, ['L1:1', 'L1:2', 'L1:3']));
+    await saw.close();
+  }
   { // ---- v2 stores side: Fittings picked
     const S = F.makeServer(F.v2Row()); F.seedList(S, 'L1', { lines: [['fit', 'Hinge', '8', null, null, 'Blum hinge'], ['fit', 'Handle', '4', null, null, 'Bar 128'], ['fit', 'Leg', '6', null, null, 'Plastic'], ['saw', 'Side', '2', 720, 560, 'MFC White']] });
     const sto = await F.dev(browser, S, 'stores');
