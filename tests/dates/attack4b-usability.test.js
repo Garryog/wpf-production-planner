@@ -28,7 +28,7 @@ const HELP = `(()=>{
   window.__layout=()=>{const bad=[];const R=e=>e.getBoundingClientRect();
     const vis=e=>e.offsetParent!==null&&getComputedStyle(e).visibility!=='hidden';
     document.querySelectorAll('.dchip').forEach(c=>{if(!vis(c))return;const r=R(c);
-      const box=c.closest('.dcell')||c.closest('#dpool');if(box){const b=R(box);if(r.left<b.left-1||r.right>b.right+1)bad.push(c.dataset.dw+' card outside its '+(c.closest('.dcell')?'van cell':'pool')+' ('+Math.round(r.left)+'-'+Math.round(r.right)+' vs '+Math.round(b.left)+'-'+Math.round(b.right)+')');}
+      const box=c.closest('.dcell')||c.closest('.drows')||c.closest('#dpool');if(box){const b=R(box);/*G: a one-line row sits in its list, which may scroll sideways inside the pool box (the page does not — checked separately)*/if(r.left<b.left-1||r.right>b.right+1)bad.push(c.dataset.dw+' card outside its '+(c.closest('.dcell')?'van cell':'pool')+' ('+Math.round(r.left)+'-'+Math.round(r.right)+' vs '+Math.round(b.left)+'-'+Math.round(b.right)+')');}
       c.querySelectorAll('*').forEach(e=>{if(e.classList.contains('dq-in')||!vis(e))return;const q=R(e);if(q.width&&(q.right>r.right+1||q.left<r.left-1))bad.push(c.dataset.dw+':'+(e.className||e.tagName)+' spills '+Math.round(q.right-r.right)+'px');
         if(q.height&&q.bottom>r.bottom+1)bad.push(c.dataset.dw+':'+(e.className||e.tagName)+' below card');});});
     const cs=[...document.querySelectorAll('.dchip')].filter(vis).map(c=>[c.dataset.dw,R(c)]);
@@ -227,7 +227,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       const due = now.startsWith('2027') ? '2027-03-29' : '2026-10-26';
       const t = await H.open({ browser, now, row: { id: 'main', nid: 9, settings: {}, orders: [O('WO-K', { dueDate: due, origDueDate: due, plannedWeek: '' })] } });
       const p = await prep(t);
-      const r = await p.evaluate(async () => { showTab('d'); await W(150); return { bar: document.getElementById('wkb-lbl').textContent, tab0: document.querySelector('[data-deltab="0"]').textContent, pool: __pool(), tag: (document.querySelector('.dchip[data-dw="WO-K"] .due-tag') || {}).className, grid: [...document.querySelectorAll('.del-grid th.hol')].map(h => h.textContent) }; });
+      const r = await p.evaluate(async () => { showTab('d'); await W(150); return { bar: document.getElementById('wkb-lbl').textContent, tab0: document.querySelector('[data-deltab="0"]').textContent, pool: __pool(), tag: ((w => { if (!document.querySelector('.dchip[data-dw="' + w + '"]')) return null; delCardDlg(w); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('.due-tag'); const r = b ? { className: b.className, textContent: b.textContent } : null; if (d) d.remove(); return r; })('WO-K') || {}).className, /*G: due tag on the ⋯ full card*/ grid: [...document.querySelectorAll('.del-grid th.hol')].map(h => h.textContent) }; });
       rec('C ' + lbl + ': week bar ' + wk + ', job due today is on This week, amber, Monday shown as bank holiday', r.bar.includes(wk) && r.pool.includes('WO-K') && /amber/.test(r.tag) && r.grid.length === 1 && /^Mon/.test(r.grid[0]), JSON.stringify(r));
       await t.close();
     }
@@ -410,7 +410,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
         const vals = { 'WO-V1': 1500, 'WO-V2': 0, 'WO-V3': 0, 'WO-V4': 99.6 };
         out.foot = [...document.querySelectorAll('#dpool .dgrp')].map(g => { const ws = [...g.querySelectorAll('.dchip')].map(c => c.dataset.dw); const exp = ws.reduce((a, w) => a + (w in vals ? vals[w] : w.startsWith('JOB') ? 450 : 1000), 0); const f = (g.querySelector('.dgrp-f') || {}).textContent || ''; return { f, exp: ws.length + ' job' + (ws.length !== 1 ? 's' : '') + ' · €' + Math.round(exp).toLocaleString(), ws }; });
         // clipped text: WO / floor badge / title that are cut off (scrollWidth > clientWidth inside a card)
-        out.clipped = [...document.querySelectorAll('.dchip *')].filter(e => e.offsetParent && e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('dq-in')).map(e => e.closest('.dchip').dataset.dw + ':' + (e.className || e.tagName) + ':' + e.textContent.slice(0, 20));
+        out.clipped = [...document.querySelectorAll('.dchip *')].filter(e => e.offsetParent && e.children.length === 0 && e.scrollWidth > e.clientWidth + 1 && !e.classList.contains('dq-in') && !String(e.title || '').includes(e.textContent.trim().replace(/^[UF] /, ''))) /*G: a one-line row shortens long text with … — allowed only with the full text in its tooltip*/.map(e => e.closest('.dchip').dataset.dw + ':' + (e.className || e.tagName) + ':' + e.textContent.slice(0, 20));
         // sticky bar: scroll to the van grid and check the bar is on screen and not covered
         const grid = document.querySelector('.del-grid'); window.scrollTo(0, grid.getBoundingClientRect().top + window.scrollY - 50); await W(120);
         const wb = document.getElementById('del-wkbar').getBoundingClientRect();
@@ -430,7 +430,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       rec('G ' + W_ + ': no € on any card', !G.euro.length, G.euro.join());
       rec('G ' + W_ + ': every group footer "N jobs · €total" adds up (string "1500", null and junk values)', G.foot.every(f => f.f === f.exp), JSON.stringify(G.foot.filter(f => f.f !== f.exp)));
       const realClip = G.clipped.filter(x => !/^WO-UNBROKEN/.test(x));
-      rec('G ' + W_ + ': realistic data — WO number and "Floor BLOCK T09 FLOOR 12" never cut off on a card', !realClip.some(x => /:B:|fu-fl/.test(x)), 'clipped: ' + realClip.join(' | '));
+      rec('G ' + W_ + ': realistic data — WO number and "Floor BLOCK T09 FLOOR 12" never cut off on a card without the full text in its tooltip', !realClip.some(x => /:B:|fu-fl/.test(x)), 'clipped: ' + realClip.join(' | '));
       // re-pointed (F, 1 Dec — Garry: "keep to one line"): on a one-line van card the TITLE is shortened with … by design (full title in
       // the card's hover text and the ⋯ window); the Unit badge and the customer must still not be cut
       const vanTitle = realClip.filter(x => /:dv-t dchip-t:/.test(x)), realClip2 = realClip.filter(x => !/:dv-t dchip-t:/.test(x));
@@ -455,7 +455,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       for (const r of ['saw', 'stores', 'driver', 'floor', 'pm', 'dash', 'design']) {
         ROLE = r; tab = 'd'; render(); await W(80);
         const app = document.getElementById('app');
-        const x = { dqb: app.querySelectorAll('[data-dqb]').length, wk: app.querySelectorAll('[data-wknext],[data-wkpick]').length, dueTags: app.querySelectorAll('.due-tag').length, wkbar: !!document.getElementById('del-wkbar') };
+        const x = { dqb: app.querySelectorAll('[data-dqb]').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('[data-dqb]'), wk: app.querySelectorAll('[data-wknext],[data-wkpick]').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('[data-wknext],[data-wkpick]'), /*G: also inside the ⋯ window*/ dueTags: app.querySelectorAll('.due-tag').length, wkbar: !!document.getElementById('del-wkbar') };
         // forced calls (a stale button / console) must be refused too
         wkMoveDo(['WO-R1'], '2026-11-16'); await W(40); x.ovMove = __ovl().length; __closeAll();
         dqChange('WO-R1', 'due', '2026-11-20', null); await W(40); x.ovQ = __ovl().length; __closeAll();
@@ -467,7 +467,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       ROLE = 'prod'; tab = 'd'; render(); await W(80);
       // (Coder, fix round: the Production Manager's home stays his dashboard — he opens Deliveries with the new 🚚 Deliveries button)
       out.prodHome = (document.querySelector('#app h1') || {}).textContent || ''; const pdb = document.querySelector('[data-prodtab="deliv"]'); out.prodBtn = !!pdb; if (pdb) pdb.click(); await W(80);
-      out.prod = { wkbar: !!document.getElementById('del-wkbar'), tabsBar: getComputedStyle(document.querySelector('.tabs')).display, h1: (document.querySelector('#app h1') || {}).textContent || '', dqb: document.querySelectorAll('#app [data-dqb]').length };
+      out.prod = { wkbar: !!document.getElementById('del-wkbar'), tabsBar: getComputedStyle(document.querySelector('.tabs')).display, h1: (document.querySelector('#app h1') || {}).textContent || '', dqb: document.querySelectorAll('#app [data-dqb]').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('[data-dqb]') }; /*G: the quick date is in the ⋯ window*/
       ROLE = 'office'; render();
       return out;
     });
@@ -541,8 +541,9 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
     const K = await p.evaluate(async () => {
       const tag = (sel) => { const b = document.querySelector(sel); return b ? b.className.replace('due-tag', '').trim() + ':' + b.textContent : ''; };
       showTab('b'); await W(150); const b = ['WO-WED', 'WO-FRI', 'WO-NXT'].map(w => tag('tr[data-wo="' + w + '"] .due-tag'));
-      showTab('d'); await W(150); const d = ['WO-WED', 'WO-FRI'].map(w => tag('.dchip[data-dw="' + w + '"] .due-tag'));
-      await __go('1'); d.push(tag('.dchip[data-dw="WO-NXT"] .due-tag'));
+      const dt = w => { const b = (w => { if (!document.querySelector('.dchip[data-dw="' + w + '"]')) return null; delCardDlg(w); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('.due-tag'); const r = b ? { className: b.className, textContent: b.textContent } : null; if (d) d.remove(); return r; })(w); return b ? b.className.replace('due-tag', '').trim() + ':' + b.textContent : ''; }; /*G: the card's due tag is on the ⋯ full card*/
+      showTab('d'); await W(150); const d = ['WO-WED', 'WO-FRI'].map(dt);
+      await __go('1'); d.push(dt('WO-NXT'));
       return { b, d };
     });
     rec('K job due Wed 11 Nov built in its own week (Wk 46): board and Deliveries card show the SAME colour', K.b[0].split(':')[0] === K.d[0].split(':')[0], 'board ' + K.b.join(' | ') + ' vs cards ' + K.d.join(' | '));
@@ -564,10 +565,11 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       const out = {};
       const cards = [...document.querySelectorAll('.dchip')].map(c => c.dataset.dw);
       out.cards = cards;
-      const b = [...document.querySelectorAll('[data-wkpick]')].find(x => x.dataset.wkpick === evil); if (b) { b.click(); await W(60); document.querySelector('#wkpick-dlg [data-wkp="2026-11-16"]').click(); await W(60); await __why('Production'); __closeAll(); }
+      if (document.querySelector('.dchip[data-dw]') && findDel(evil)) delCardDlg(evil); /*G: the week buttons are in the ⋯ window*/
+      const b = [...document.querySelectorAll('[data-wkpick]')].find(x => x.dataset.wkpick === evil); { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); } if (b) { b.click(); await W(60); document.querySelector('#wkpick-dlg [data-wkp="2026-11-16"]').click(); await W(60); await __why('Production'); __closeAll(); }
       out.moved = (__g(evil) || {}).dueDate;
       let q = [...document.querySelectorAll('.dq-in')].find(x => x.dataset.dq === "WO-O'GRADY");
-      if (!q && document.querySelector('.dchip-v[data-dw="WO-O\'GRADY"]')) { delCardDlg("WO-O'GRADY"); q = [...document.querySelectorAll('#dcard-dlg .dq-in')].find(x => x.dataset.dq === "WO-O'GRADY"); } // re-pointed (F): booked → quick date in the ⋯ window
+      if (!q && document.querySelector('.dchip[data-dw="WO-O\'GRADY"]')) { delCardDlg("WO-O'GRADY"); q = [...document.querySelectorAll('#dcard-dlg .dq-in')].find(x => x.dataset.dq === "WO-O'GRADY"); } // re-pointed (F): booked → quick date in the ⋯ window
       if (q) { q.value = '2026-11-20'; q.dispatchEvent(new Event('change')); await W(60); out.sub = __ovl().join(); await __why('Production'); }
       out.sum = __ovl().join(); __closeAll();
       out.o = __g("WO-O'GRADY").dueDate;

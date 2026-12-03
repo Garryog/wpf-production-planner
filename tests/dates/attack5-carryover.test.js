@@ -31,7 +31,7 @@ const HELP = `(()=>{
   window.__layout=()=>{const bad=[];const R=e=>e.getBoundingClientRect();
     const vis=e=>e.offsetParent!==null&&getComputedStyle(e).visibility!=='hidden';
     document.querySelectorAll('.dchip').forEach(c=>{if(!vis(c))return;const r=R(c);
-      const box=c.closest('.dcell')||c.closest('#dpool');if(box){const b=R(box);if(r.left<b.left-1||r.right>b.right+1)bad.push(c.dataset.dw+' card outside its '+(c.closest('.dcell')?'van cell':'pool')+' ('+Math.round(r.left)+'-'+Math.round(r.right)+' vs '+Math.round(b.left)+'-'+Math.round(b.right)+')');}
+      const box=c.closest('.dcell')||c.closest('.drows')||c.closest('#dpool');if(box){const b=R(box);/*G: a one-line row sits in its list, which may scroll sideways inside the pool box (the page does not — checked separately)*/if(r.left<b.left-1||r.right>b.right+1)bad.push(c.dataset.dw+' card outside its '+(c.closest('.dcell')?'van cell':'pool')+' ('+Math.round(r.left)+'-'+Math.round(r.right)+' vs '+Math.round(b.left)+'-'+Math.round(b.right)+')');}
       c.querySelectorAll('*').forEach(e=>{if(e.classList.contains('dq-in')||!vis(e))return;const q=R(e);if(q.width&&(q.right>r.right+1||q.left<r.left-1))bad.push(c.dataset.dw+':'+(e.className||e.tagName)+' spills '+Math.round(q.right-r.right)+'px');
         if(q.height&&q.bottom>r.bottom+1)bad.push(c.dataset.dw+':'+(e.className||e.tagName)+' below card');});});
     const cs=[...document.querySelectorAll('.dchip')].filter(vis).map(c=>[c.dataset.dw,R(c)]);
@@ -137,9 +137,10 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
     // A8 a cancelled drag over the bar (released outside the window area: back on the card's own spot) — nothing lit, nothing armed
     await p.evaluate(async () => { delSel.clear(); await __go('1'); });
     {
+      const own = await p.locator('.dchip .dchip-t').first().boundingBox(); /*G: the rows are short now — 'let go elsewhere' = back on the card's own spot, as the comment says*/
       await p.locator('.dchip .dchip-t').first().hover(); await p.mouse.down();
       const nb = await p.locator('#wkb-next').boundingBox(); await p.mouse.move(nb.x + 5, nb.y + 5, { steps: 6 });
-      const hd = await p.locator('#del-wkh').boundingBox(); await p.mouse.move(hd.x + 20, hd.y + 4, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(120);
+      const hd = await p.locator('.dchip .dchip-t').first().boundingBox() || own; await p.mouse.move(hd.x + 20, hd.y + 4, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(120);
     }
     const a8 = await p.evaluate(() => ({ ...__after(), ov: __ovl() }));
     rec('A8' + tag + ' drag over Next ▶ then let go elsewhere: Next stops glowing, nothing in hand, nothing opens', !a8.lit && a8.dl === null && !/del-dragging/.test(a8.body) && !a8.ov.length, JSON.stringify(a8));
@@ -179,7 +180,7 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
       const strip = () => [...document.querySelectorAll('#prod-strip [data-prodtab]')].map(b => b.dataset.prodtab + (b.style.background.includes('20, 51, 92') || /14335c/i.test(b.getAttribute('style')) && /background:#14335c/i.test(b.getAttribute('style')) ? '*' : ''));
       out.home = { strip: strip(), wkbar: !!document.getElementById('del-wkbar'), h1: (document.querySelector('#app h1') || {}).textContent || '', nStrip: document.querySelectorAll('#prod-strip').length };
       document.querySelector('[data-prodtab="deliv"]').click(); await W(150);
-      out.del = { strip: strip(), wkbar: !!document.getElementById('del-wkbar'), dqb: document.querySelectorAll('#app [data-dqb]').length, wkn: document.querySelectorAll('#app [data-wknext]').length, nStrip: document.querySelectorAll('#prod-strip').length, stripFirst: document.getElementById('app').firstElementChild.id };
+      out.del = { strip: strip(), wkbar: !!document.getElementById('del-wkbar'), dqb: document.querySelectorAll('#app [data-dqb]').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('[data-dqb]'), wkn: document.querySelectorAll('#app [data-wknext]').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('[data-wknext]'), /*G: in the ⋯ window*/ nStrip: document.querySelectorAll('#prod-strip').length, stripFirst: document.getElementById('app').firstElementChild.id };
       // → Wk 47 on a card
       (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-R1').querySelector('[data-wknext="WO-R1"]').click(); await W(80); await __why('Production'); __closeAll();
       out.r1 = __g('WO-R1').dueDate; out.r1by = ((__g('WO-R1').dueHist || [])[0] || {}).by;
@@ -289,7 +290,7 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
         return { cls: tg.className.replace('due-tag', '').trim(), txt: tg.textContent, chips, late: /built after due/.test(td.textContent), orig: (td.querySelector('.due-orig') || {}).textContent || '', deliv: [...td.querySelectorAll('.due-tag')].map(x => x.textContent).filter(x => /🚚/.test(x)), spill, lateTitle: ([...td.querySelectorAll('.dm-chip')].find(c => /built after due/.test(c.textContent)) || {}).title || '' }; };
       out.mv = cell('WO-MV'); out.fri = cell('WO-FRI'); out.ok = cell('WO-OK');
       showTab('d'); await W(150); await __go('1');
-      const card = wo => { const c = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!c) return null; const tg = c.querySelector('.due-tag'); return { cls: tg.className.replace('due-tag', '').trim(), txt: tg.textContent, late: /built after due/.test(c.textContent), deliv: [...c.querySelectorAll('.due-tag')].map(x => x.textContent).filter(x => /🚚/.test(x)) }; };
+      const card = wo => { let c = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!c) return null; delCardDlg(wo); const dd = document.getElementById('dcard-dlg'); c = dd ? dd.querySelector('.dchip') : c; const tg = c.querySelector('.due-tag'); setTimeout(() => dd && dd.remove(), 0); /*G: the due / delivery tags are on the ⋯ full card*/ return { cls: tg.className.replace('due-tag', '').trim(), txt: tg.textContent, late: /built after due/.test(c.textContent), deliv: [...c.querySelectorAll('.due-tag')].map(x => x.textContent).filter(x => /🚚/.test(x)) }; };
       out.cmv = card('WO-MV'); out.cfri = card('WO-FRI');
       await __go('2'); out.cok = card('WO-OK');
       return out;
@@ -323,7 +324,7 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
         showTab('b'); await W(200);
         for (let i = 0; i < n; i++) { const b = document.querySelector('tr[data-wo="WO-C' + i + '"] .due-tag'); out.board[i] = b ? b.className.replace('due-tag', '').trim() : 'missing'; }
         showTab('d'); await W(150);
-        for (const tb of ['0', '1', '2', '3', 'later']) { await __go(tb); for (let i = 0; i < n; i++) { const b = document.querySelector('.dchip[data-dw="WO-C' + i + '"] .due-tag'); if (b && !out.card[i]) out.card[i] = b.className.replace('due-tag', '').trim(); } }
+        for (const tb of ['0', '1', '2', '3', 'later']) { await __go(tb); for (let i = 0; i < n; i++) { if (out.card[i] || !document.querySelector('.dchip[data-dw="WO-C' + i + '"]')) continue; delCardDlg('WO-C' + i); const dd = document.getElementById('dcard-dlg'); const b = dd && dd.querySelector('.due-tag'); if (b) out.card[i] = b.className.replace('due-tag', '').trim(); if (dd) dd.remove(); } /*G: the due tag is on the ⋯ full card*/ }
         return out;
       }, dues.length);
       const bad = dues.map((d, i) => (r.board[i] !== exp[i] || r.card[i] !== exp[i]) ? d + ' exp ' + exp[i] + ' board ' + r.board[i] + ' card ' + r.card[i] : '').filter(Boolean);
@@ -480,8 +481,8 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
           t.bad = __layout();
           t.docW = document.documentElement.scrollWidth;
           t.titles = [...document.querySelectorAll('.dchip .dchip-t')].filter(e => e.offsetParent).map(e => [e.closest('.dchip').dataset.dw, __lines(e)]).filter(x => x[1] > 2);
-          t.cust = [...document.querySelectorAll('.dchip .dchip-c')].filter(e => e.offsetParent).map(e => [e.closest('.dchip').dataset.dw, __lines(e), !!e.title]).filter(x => x[1] > 2 || !x[2]);
-          t.custN = document.querySelectorAll('.dchip .dchip-c').length;
+          t.cust = [...document.querySelectorAll('.dchip .dchip-c, .dchip .dr-c')].filter(e => e.offsetParent).map(e => [e.closest('.dchip').dataset.dw, __lines(e), !!e.title]).filter(x => x[1] > 2 || !x[2]);
+          t.custN = document.querySelectorAll('.dchip .dchip-c, .dchip .dr-c').length; /*G: the row's customer column*/
           t.grpH = [...document.querySelectorAll('.dgrp-h')].map(h => { const r = h.getBoundingClientRect(); return r.right > innerWidth + 1 ? h.textContent.slice(0, 30) + ' ' + Math.round(r.right) : ''; }).filter(Boolean);
           // van grid cells: card inside the cell, and cards in one cell don't overlap each other or the next cell
           t.cells = [...document.querySelectorAll('.dcell')].map(c => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('.dchip')].filter(x => x.offsetParent).map(x => { const q = x.getBoundingClientRect(); return (q.right > r.right + 1 || q.bottom > r.bottom + 1) ? x.dataset.dw + ' outside cell' : ''; }).filter(Boolean); }).flat();
