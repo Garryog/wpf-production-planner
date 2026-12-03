@@ -561,6 +561,7 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dchip.drow>button:hover,.dchip-v>button:hover{background:#dde3ea;color:var(--text)}
 @media(pointer:coarse){.dchip.drow>button,.dchip-v>button,.dchip button.dv-ls{min-width:32px!important;min-height:32px}.dchip.drow,.dcell .dchip.dchip-v{height:34px}}
 .dchip.drow .dchk.on,.dchip-v .dchk.on{color:#0b7e44;font-weight:700}
+.dchip>button.dv-more.warn{color:#fff;background:#b42318;font-weight:800}
 .dchip.drow.done .dr-t,.dchip-v.done .dv-t{text-decoration:line-through;opacity:.6}
 .ship-undo{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:700;background:#14335c;color:#fff;border-radius:8px;padding:8px 10px 8px 14px;display:flex;gap:12px;align-items:center;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:94vw}
 .ship-undo button{background:#ffd27a;color:#14335c;border:none;border-radius:6px;font-weight:800;padding:6px 12px;min-height:32px;cursor:pointer}
@@ -10534,17 +10535,21 @@ function dlMini(o,wide){
 function dRowCls(o){const st=dStage(o),man=!!o.manual;let rd=(!st&&!man)?woReady(o.wo):null;if(rd&&rd.saw==='nolist'&&lsNA(o))rd=null;
   return{rd,cls:`${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${man?' manual':''}${delSel.has(o.wo)?' sel':''}${!man&&woListOk(o)?' lst-ok':''}${isOnHold(o)?' dhold':''}`};}
 function dRowTip(o,rd){const st=dStage(o);return [o.wo+(o.manual?' (added by hand)':''),String(o.customer||'').trim(),o.title||'',fuLbl(o),o.manual?'':String(o.step||'').trim(),
-  st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',...delAttn(o)].filter(Boolean).join(' · ')+' — click to select · drag onto a day · ⋯ full card';}
+  st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',dRebookTxt(o),...delAttn(o)].filter(Boolean).join(' · ')+' — click to select · drag onto a day · ⋯ full card';}
+function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
+/* the ⋯ button turns red when something needs a look (reasons in its hover text) — no extra field on the line */
+function dMoreBtn(o,t){const a=delAttn(o).filter(x=>!/^No cutting list/.test(x)),rb=dRebookTxt(o),w=[...(rb?[rb]:[]),...a];
+  return `<button class="dv-more${a.length?' warn':''}" data-dcard="${escA(o.wo)}" title="${escA((w.length?w.join(' · ')+' — ':'')+t)}" aria-label="Full card${a.length?' — needs a look':''}">⋯</button>`;}
 function dStatusBtn(o){const st=dStage(o),ns=delShipNT(o);
   return `<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${ns?'📦 shipped, not ticked by the driver':dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':ns?'📦':'·'}</button>`;}
 function dTick(o){const sel=delSel.has(o.wo);return `<span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>`;}
 function dchipRow(o){ /*G: To plan / Later — one aligned row: tick · Customer · Title · Floor · Unit · step · list · status · ⋯*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip drow${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-c">${cu?escA(cu):'<i>(no customer)</i>'}</span><span class="dr-t dchip-t">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}<button class="dv-more" data-dcard="${escA(o.wo)}" title="Full card — WO, dates, week buttons, readiness, list, take off board" aria-label="Full card">⋯</button></div>`;
+  return `<div class="dchip drow${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-c">${cu?escA(cu):'<i>(no customer)</i>'}</span><span class="dr-t dchip-t">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
 }
 function dchipVan(o,noCust){ /*G: a van cell — ONE line, never wraps: tick · Unit · Floor · (Customer —) Title… · step (short) · list · status · ⋯; the title shortens first*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t">${noCust||!cu?'':`<b class="dv-c">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}<button class="dv-more" data-dcard="${escA(o.wo)}" title="Full card — WO, dates, readiness, list, return to pool" aria-label="Full card">⋯</button></div>`;
+  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t">${noCust||!cu?'':`<b class="dv-c">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
 }
 /* the customer shown once at the top of a van-day cell when every job in it is for that customer ('' = show it on each card) */
 function delCellCust(cj){const cs=[...new Set(cj.map(o=>String(o.customer||'').trim()))];return cj.length&&cs.length===1?cs[0]:'';}
