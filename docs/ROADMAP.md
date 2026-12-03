@@ -233,6 +233,17 @@ Garry's words: "this is messy they are all over lapping, you can drop the value 
 - **B1** — Saturday deliveries are allowed and NOT flagged, as built. Sundays and bank holidays are never delivery days.
 - **D1** — a loaded / on-the-road job ticked in a group week move still moves, stays on its van and is flagged "date moved after loading — check", as built (plan Q15).
 - Bank holidays: **Mon 3 Jan 2028** is the day off for New Year's Day (Sat 1 Jan 2028) — confirmed by Garry. The list also holds Sat 26 Dec 2026 and Sat 25 / Sun 26 Dec 2027, so no delivery lands on Christmas Day or St Stephen's Day.
+### Cut complete with lines not ticked (3 Dec 2026, Garry) — branch feature/done-unticked-waiting, plan docs/PLAN-done-unticked-waiting.md
+Garry: "if we tick a list off as being cut and don't tick some of the items in the list. if the operator hits cut complete the
+items that are not cut should go into waiting bin to remind him that the items still need to be cut."
+- **No lines ticked** + Cut complete → "No lines are ticked. Is everything cut?" Yes = every line marked cut (as before);
+  No = back to the list, nothing changed.
+- **Some ticked, some not** → the unticked lines are shown first ("3 lines not cut will go to ⏸ WAITING"), Confirm / Go back.
+  Confirm: ticked lines stay cut, unticked lines go to ⏸ WAITING (reason "not cut at Cut complete"), the list is signed off.
+- **Stores "Fittings picked" works the same way** (unticked fittings → WAITING, "not picked at Fittings picked").
+- All lines ticked → exactly as before. Lines already waiting don't count. Combined view: same rule per list. Photo lists unchanged.
+- Undo of that sign-off puts the list back on TO DO and the lines it parked back to plain unticked ("material not in" lines stay
+  waiting, as before). No Supabase change.
 
 ## Progress log
 ### 2 Nov 2026 (scheduled run)
