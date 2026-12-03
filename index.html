@@ -10518,7 +10518,7 @@ function delAttn(o){const st=dStage(o),a=[];
   if(isOnHold(o))a.push('On hold in Cienapps');
   if(delShipNT(o))a.push('📦 Shipped in Cienapps — the driver has not ticked it');
   if(o.dueMv&&o.dueMv.loaded&&st&&st!=='deliv')a.push('Date moved after loading — check');
-  if(!o.manual&&delivMvOn(o))a.push('Delivery date changed — not the booked day');
+  if(!o.manual&&delivMvOn(o))a.push('Delivery date moved — not the booked day');
   const s=siteState(o);if(s&&s.k!=='ok')a.push(s.k==='again'?'Site confirmed for another date — confirm again':'Site not confirmed');
   if(!o.manual&&st!=='deliv'&&!woListOk(o))a.push('No cutting list yet');
   return a;}

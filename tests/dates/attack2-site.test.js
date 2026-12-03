@@ -32,7 +32,7 @@ const NOW = '2026-11-10T10:00:00Z';
       out.moved = { st: st('S-5'), day: g('S-5').delDay };
       showTab('d'); await new Promise(r => setTimeout(r, 120)); document.querySelector('[data-deltab="1"]').click(); await new Promise(r => setTimeout(r, 100));
       // re-pointed (F, 1 Dec): S-5 is booked = a one-line van card; the site chip is in its ⋯ full-card window, the line's ⚠ hover says it
-      { const c = document.querySelector('.del-grid .dchip[data-dw="S-5"]'); out.warn5 = c ? (c.querySelector('.dv-warn') || {}).title || '' : 'no card';
+      { const c = document.querySelector('.del-grid .dchip[data-dw="S-5"]'); out.warn5 = c ? (c.querySelector('.dv-more.warn') || {}).title || '' : 'no card'; /*G: the ⚠ dot became a red ⋯*/
         if (c) { delCardDlg('S-5'); out.chip5 = (document.querySelector('#dcard-dlg [data-siteok="S-5"]') || {}).textContent || ''; const d = document.getElementById('dcard-dlg'); if (d) d.remove(); } else out.chip5 = ''; }
       // roles
       out.roles = {};
