@@ -123,7 +123,7 @@ const reload = p => p.evaluate(async () => { await lsPoll(); render(); });
   {
     const S = F.makeServer(F.v2Row()); F.seedList(S, 'L1'); F.seedList(S, 'L2', { name: 'House 2', wos: [] });
     const saw = await F.dev(browser, S, 'saw');
-    await saw.page.evaluate(() => { const b = document.querySelector('[data-wldone="L1"]'); b.click(); });
+    await saw.page.evaluate(() => { const b = document.querySelector('[data-wldone="L1"]'); b.click(); const y = document.querySelector('.wd-ovl #wd-ok'); if (y) y.click(); /* (3 Dec) nothing ticked → "Is everything cut?" → Yes = as before */ });
     await F.send(saw.page);
     const l1 = D.find(S.db, 'lists', 'L1');
     rec('CUT COMPLETE: every saw line cut and the list signed off (by the name given), history written by the database', ['L1:1', 'L1:2', 'L1:3'].every(id => L(S, id).status === 'cut') && l1.saw_done_by === 'Tester' && l1.log.some(x => x.what === 'Cut complete'), JSON.stringify([l1.saw_done_by, l1.log]));
