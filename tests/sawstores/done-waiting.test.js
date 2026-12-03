@@ -1,7 +1,12 @@
 // Garry 3 Dec: Cut complete / Fittings picked with lines not ticked → the unticked lines go to ⏸ WAITING as a reminder.
 // Real clicks on the Saw / Stores screens. v2 (lists switch on, fake tables) and v1 (old store). Fake Supabase only.
 // Run: node tests/sawstores/done-waiting.test.js
-const F = require('../stage3/fix3.js');
+const F0 = require('../stage3/fix3.js');
+// Jobs booked on a van on their due date (as tests/sawstores/book-due.js on feature/saw-stores-scheduled): harmless today, and
+// keeps this test working once Saw / Stores show booked work only. Dates unchanged.
+const bookDue = o => { const d = new Date(String(o.dueDate).slice(0, 10) + 'T12:00:00'), i = (d.getDay() + 6) % 7; if (i > 5) return o; const m = new Date(d); m.setDate(d.getDate() - i);
+  return Object.assign(o, { delv: true, delVeh: 'VOLVO', delDay: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i], delWk: m.getFullYear() + '-' + String(m.getMonth() + 1).padStart(2, '0') + '-' + String(m.getDate()).padStart(2, '0') }); };
+const F = Object.assign({}, F0, { v2Row: x => { const r = F0.v2Row(x); r.orders.forEach(bookDue); return r; } });
 const S1 = require('../stage1/srv');
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
@@ -172,7 +177,7 @@ const poll = p => p.evaluate(async () => { await lsPoll(); render(); });
   { // ---- v1 (old store): same flow, hold carries why:'unticked'; Undo clears it
     const NOW = '2026-10-21T09:00:00Z';
     const ROWS = [{ k: 'saw', item: 'Side', qty: 4, L: 2400, W: 600, mat: 'MFC White', note: '' }, { k: 'saw', item: 'Top', qty: 4, L: 2400, W: 600, mat: 'MFC White', note: 'ABS' }, { k: 'saw', item: 'Shelf', qty: 2, L: 800, W: 500, mat: 'Oak', note: '' }, { k: 'fit', item: 'Hinge', qty: 10, mat: 'Blum', note: '' }];
-    const row = { id: 'main', version: 1, nid: 5, orders: [H.order({ wo: 'WO-1', dueDate: '2026-10-22', origDueDate: '2026-10-22' })], settings: { lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'Proj', saw: 3, fit: 1, wos: ['WO-1'], up: NOW }], listWBs: { W1: { project: 'Proj', sheets: { H1: ROWS } } } } };
+    const row = { id: 'main', version: 1, nid: 5, orders: [bookDue(H.order({ wo: 'WO-1', dueDate: '2026-10-22', origDueDate: '2026-10-22' }))], settings: { lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'Proj', saw: 3, fit: 1, wos: ['WO-1'], up: NOW }], listWBs: { W1: { project: 'Proj', sheets: { H1: ROWS } } } } };
     const S = S1.makeServer(row);
     const A = await S1.open(browser, S, { now: NOW, role: 'saw' });
     await A.page.evaluate(() => localStorage.setItem('wpfOpName', 'Op'));
