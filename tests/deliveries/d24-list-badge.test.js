@@ -7,10 +7,12 @@ const { X, H, sleep, rec, closeAll, asks } = L;
 const ord = (wo, unit, x) => H.order(Object.assign({ wo, customer: 'Kildare Homes', floor: '1', unit, title: 'HOUSE ' + unit, dueDate: '2026-10-23', origDueDate: '2026-10-23', step: '5. WORK ORDER PROCESSED', delv: true }, x || {}));
 // re-pointed (F, 1 Dec): a booked job is a one-line card on its van — its list badge is in the ⋯ full-card window (delCardDlg); the
 // line keeps the red / green colour and says "No cutting list yet" in its ⚠ hover text
+// re-pointed (G, 3 Dec): EVERY card is one line now (pool rows too) — the worded badge and its buttons are in the ⋯ window; the line
+// shows the short list mark (📋 list / ＋ List / ⊘ none / ✕ no list), checked against the badge
 const badge = (p, wo) => p.evaluate(wo => { let c = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!c) return null; let dlg = null, line = null;
-  if (c.classList.contains('dchip-v')) { line = { red: /rdy-red/.test(c.className), warn: (c.querySelector('.dv-warn') || {}).title || '' }; delCardDlg(wo); dlg = document.getElementById('dcard-dlg'); c = dlg && dlg.querySelector('.dchip'); if (!c) return null; }
+  if (c.classList.contains('dchip-v') || c.classList.contains('drow')) { line = { red: /rdy-red/.test(c.className), ls: (c.querySelector('.dv-ls') || {}).textContent || '' }; delCardDlg(wo); dlg = document.getElementById('dcard-dlg'); c = dlg && dlg.querySelector('.dchip'); if (!c) return null; }
   const b = c.querySelector('.dl-st'); const out = { txt: b ? b.innerText.replace(/\s+/g, ' ').trim() : '', cls: b ? b.className : '', add: !!c.querySelector('[data-dladd]'), na: !!c.querySelector('[data-dlna]'), undo: !!c.querySelector('[data-dlnaundo]'), red: /rdy-red/.test(c.className), strip: /lst-ok/.test(c.className), w: b ? b.scrollWidth <= c.clientWidth : true };
-  if (line) { out.line = line; if (line.red !== out.red || (/NO LIST YET/.test(out.txt) && !/No cutting list yet/.test(line.warn))) out.red = 'line differs: ' + JSON.stringify(line); }
+  if (line) { out.line = line; if (line.red !== out.red || (/NO LIST YET/.test(out.txt) && !/＋|✕/.test(line.ls)) || (/LIST ADDED/.test(out.txt) && !/📋/.test(line.ls)) || (/NO LIST NEEDED/.test(out.txt) && !/⊘/.test(line.ls))) out.red = 'line differs: ' + JSON.stringify(line); }
   if (dlg) dlg.remove(); return out; }, wo);
 (async () => {
   const browser = await H.chromium.launch(); let S;
@@ -27,7 +29,7 @@ const badge = (p, wo) => p.evaluate(wo => { let c = document.querySelector('.dch
     rec('has a list: green "LIST ADDED ✓", no ＋ List', /LIST ADDED/.test(b2.txt) && / ok/.test(b2.cls) && !b2.add && !b2.na && b2.strip, JSON.stringify(b2));
     rec('marked earlier: grey "NO LIST NEEDED" with undo, card not red / NOT READY', /NO LIST NEEDED/.test(b4.txt) && / na/.test(b4.cls) && b4.undo && !b4.add && !b4.red && b4.strip, JSON.stringify(b4));
     rec('the badge fits inside the card', [b1, b2, b3, b4].every(b => b.w));
-    const inj = await p.evaluate(() => ({ i: document.querySelectorAll('.dchip i').length, b: !!document.querySelector('.dchip[data-dw="WO-<i>5"] .dl-st') }));
+    const inj = await p.evaluate(() => ({ i: document.querySelectorAll('.dchip i').length, b: !!document.querySelector('.dchip[data-dw="WO-<i>5"] .dv-ls') }));
     rec('a WO with < > in it is shown as text', inj.i === 0 && inj.b, JSON.stringify(inj));
     // answer 3A: inside a customer group the pool is in due-date order (earliest first, no date last), WO number breaking ties
     const ordr = await p.evaluate(() => { const keep = DB.orders.slice(); const mk = (wo, d) => Object.assign({}, keep.find(o => o.wo === 'WO-D1'), { wo, dueDate: d, origDueDate: d, customer: 'Zed Homes' });
@@ -38,12 +40,12 @@ const badge = (p, wo) => p.evaluate(wo => { let c = document.querySelector('.dch
     rec('pool: inside a customer the earliest due date comes first, WO number breaking ties', ordr.join() === 'WO-Z2,WO-Z0,WO-Z3,WO-Z1', ordr.join());
     // mark from the card
     await p.evaluate(() => sessionStorage.setItem('wpfWho', 'Mary'));
-    await p.click('.dchip[data-dw="WO-D1"] [data-dlna]'); await sleep(500);
+    await p.click('.dchip[data-dw="WO-D1"] .dv-more'); await sleep(150); await p.click('#dcard-dlg [data-dlna="WO-D1"]'); await sleep(500); await p.evaluate(() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); });
     b1 = await badge(p, 'WO-D1');
     const o1 = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-D1'); return { na: o.listNA, sel: document.querySelectorAll('.dchip.sel').length, log: JSON.stringify(o.edits || o.log || '') }; });
     rec('"No list needed" on the card → grey badge, who + when stored, card not selected', /NO LIST NEEDED/.test(b1.txt) && o1.na && o1.na.k === 'none' && o1.na.by === 'Mary' && !!o1.na.at && o1.sel === 0, JSON.stringify([b1, o1.na]));
     rec('…and the job is no longer red', !b1.red && b1.strip, JSON.stringify(b1));
-    await p.click('.dchip[data-dw="WO-D1"] [data-dlnaundo]'); await sleep(500);
+    await p.click('.dchip[data-dw="WO-D1"] .dv-more'); await sleep(150); await p.click('#dcard-dlg [data-dlnaundo="WO-D1"]'); await sleep(500); await p.evaluate(() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); });
     b1 = await badge(p, 'WO-D1');
     rec('undo → red "NO LIST YET" again, mark gone', /NO LIST YET/.test(b1.txt) && !(await p.evaluate(() => DB.orders.find(x => x.wo === 'WO-D1').listNA)), JSON.stringify(b1));
     // tap the green badge
@@ -69,18 +71,18 @@ const badge = (p, wo) => p.evaluate(wo => { let c = document.querySelector('.dch
     rec('saved in the job itself (orders) — no new column', (S.row.orders || []).some(o => o.wo === 'WO-D3' && o.listNA && o.listNA.k === 'none' && o.listNA.by === 'Mary'), Object.keys(S.row).join(','));
     // a list added on another screen meanwhile: "No list needed" does not mark it
     await p.evaluate(() => { tab = 'd'; render(); }); await sleep(300);
-    const race = await p.evaluate(() => { const b = document.querySelector('.dchip[data-dw="WO-D1"] [data-dlna]'); lsCache().all.push({ id: 'ZZ', name: 'House 11', wos: ['WO-D1'] }); delete lsCache().woSet; b.click(); return !!DB.orders.find(x => x.wo === 'WO-D1').listNA; }); await sleep(400);
+    const race = await p.evaluate(() => { delCardDlg('WO-D1'); const b = document.querySelector('#dcard-dlg [data-dlna="WO-D1"]'); document.getElementById('dcard-dlg').remove(); lsCache().all.push({ id: 'ZZ', name: 'House 11', wos: ['WO-D1'] }); delete lsCache().woSet; b.click(); return !!DB.orders.find(x => x.wo === 'WO-D1').listNA; }); await sleep(400);
     b1 = await badge(p, 'WO-D1');
     rec('a list arrived meanwhile → not marked "no list needed"; card shows LIST ADDED', !race && /LIST ADDED/.test(b1.txt), JSON.stringify([race, b1]));
     // other roles: status only
     for (const role of ['pm', 'driver', 'prod']) {
       const drawn = await p.evaluate(rl => { localStorage.setItem('wpfPin_' + rl, pins()[rl]); ROLE = rl; tab = 'd'; if (rl === 'prod') prodTab = 'deliv'; render(); return roleOk(rl); }, role); await sleep(500);
-      const n = await p.evaluate(() => ({ st: document.querySelectorAll('.dchip .dl-st').length, btn: document.querySelectorAll('.dchip [data-dladd],.dchip [data-dlna],.dchip [data-dlnaundo]').length, cards: document.querySelectorAll('.dchip').length }));
+      const n = await p.evaluate(() => ({ st: document.querySelectorAll('.dchip .dl-st, .dchip .dv-ls').length, btn: document.querySelectorAll('.dchip [data-dladd],.dchip [data-dlna],.dchip [data-dlnaundo]').length, cards: document.querySelectorAll('.dchip').length }));
       rec(role + ': ' + (role === 'prod' ? 'badges and buttons' : 'no list buttons'), drawn && (role === 'prod' ? n.st > 0 && n.btn > 0 : n.btn === 0 && (n.cards === 0 || n.st > 0)), JSON.stringify([drawn, n]));
     }
     // phone 360 px
     await p.evaluate(() => { ROLE = 'office'; tab = 'd'; render(); }); await p.setViewportSize({ width: 360, height: 740 }); await sleep(400);
-    const ph = await p.evaluate(() => [...document.querySelectorAll('.dchip')].every(c => { const b = c.querySelector('.dl-st'); return !b || b.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1; }));
+    const ph = await p.evaluate(() => [...document.querySelectorAll('.dchip')].every(c => { const b = c.querySelector('.dl-st, .dv-ls'); return !b || b.getBoundingClientRect().right <= c.getBoundingClientRect().right + 1; }));
     rec('phone 360 px: every badge stays inside its card', ph);
   } catch (e) { rec('test ran without an error', false, String(e && e.stack || e)); }
   finally { await browser.close(); if (S && S.close) S.close(); }

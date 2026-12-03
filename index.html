@@ -544,12 +544,12 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dcell .dchip.dchip-v{contain:inline-size;margin:0 0 2px;gap:2px}
 .pg-del .del-grid{min-width:1700px}/*G: van cells about 265 px (at 1366 the grid scrolls sideways inside its panel), about 290 px at 1920*/
 @media(pointer:coarse){.pg-del .del-grid{min-width:1900px}}
-.dchip-v>button:not(.dv-ls){min-width:22px!important}.dchip-v>button.dv-more{min-width:16px!important}
+
 .dchip .dvfu{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;display:inline-block;vertical-align:middle}
 .dchip .dvfu.fu-un{background:#14335c;border-color:#14335c;color:#fff;font-size:11px;font-weight:800}
-.dchip-v .dvfu{flex:0 0 auto;max-width:40%}
+.dchip-v .dvfu{flex:0 1 auto;min-width:1.8em;max-width:40%}
 .dchip .dv-ref{flex:0 0 auto;font-family:monospace;font-size:11px;font-weight:700;color:#5b3fb3;overflow:hidden;text-overflow:ellipsis}
-.dchip-v .dv-c{font-weight:700;color:#14335c}
+.dchip-v .dv-c{font-weight:700;color:#14335c;display:inline-block;max-width:60%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .dchip-v .dv-t,.dchip.dchip-v .dv-t.dchip-t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;line-height:1.2;-webkit-line-clamp:unset}
 .dchip-v .stp-mini{flex:0 0 auto;margin:0;font-size:9px;padding:1px 3px}
 .dchip .dv-ls{flex:0 0 auto;background:none;border:none;padding:0 2px;font-size:12px;font-weight:700;cursor:default;white-space:nowrap}
@@ -562,6 +562,9 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 @media(pointer:coarse){.dchip.drow>button,.dchip-v>button,.dchip button.dv-ls{min-width:32px!important;min-height:32px}.dchip.drow,.dcell .dchip.dchip-v{height:34px}}
 .dchip.drow .dchk.on,.dchip-v .dchk.on{color:#0b7e44;font-weight:700}
 .dchip>button.dv-more.warn{color:#fff;background:#b42318;font-weight:800}
+.dchip.drow .dtick,.dchip-v .dtick{margin:0;min-width:0;min-height:0}
+.dchip-v>button.dchk{min-width:22px}.dchip-v>button.dv-more{min-width:16px}
+@media(pointer:coarse){.dchip.drow>button,.dchip-v>button,.dchip.drow>button.dv-more,.dchip-v>button.dv-more,.dchip button.dv-ls{min-width:32px!important;min-height:32px!important}.dchip.drow .dtick,.dchip-v .dtick{display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px}.dchip.drow,.dcell .dchip.dchip-v{height:34px}}
 .dchip.drow.done .dr-t,.dchip-v.done .dv-t{text-decoration:line-through;opacity:.6}
 .ship-undo{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:700;background:#14335c;color:#fff;border-radius:8px;padding:8px 10px 8px 14px;display:flex;gap:12px;align-items:center;font-size:13px;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:94vw}
 .ship-undo button{background:#ffd27a;color:#14335c;border:none;border-radius:6px;font-weight:800;padding:6px 12px;min-height:32px;cursor:pointer}
@@ -10545,7 +10548,7 @@ function dStatusBtn(o){const st=dStage(o),ns=delShipNT(o);
 function dTick(o){const sel=delSel.has(o.wo);return `<span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>`;}
 function dchipRow(o){ /*G: To plan / Later — one aligned row: tick · Customer · Title · Floor · Unit · step · list · status · ⋯*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip drow${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-c">${cu?escA(cu):'<i>(no customer)</i>'}</span><span class="dr-t dchip-t">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
+  return `<div class="dchip drow${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-c">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span><span class="dr-t dchip-t">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
 }
 function dchipVan(o,noCust){ /*G: a van cell — ONE line, never wraps: tick · Unit · Floor · (Customer —) Title… · step (short) · list · status · ⋯; the title shortens first*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();

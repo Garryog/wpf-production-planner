@@ -11,9 +11,10 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-11-19', origDueD
     O('WO-P1'), O('WO-L1', { delLoadedAt: '2026-11-17T08:00:00Z' }), O('WO-B1', { delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-11-16' })] };
   const t = await H.open({ browser, now: '2026-11-17T10:00:00Z', row }); const p = t.page;
   const ovl = () => p.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); return o ? o.innerText.replace(/\s+/g, ' ') : ''; });
-  const dx = wo => p.evaluate(wo => document.querySelector('[data-dx="' + wo + '"]').click(), wo);
+  // re-pointed (G, 3 Dec): × lives in the row's ⋯ window now (one line per work order)
+  const dx = wo => p.evaluate(wo => { document.querySelector('.dchip[data-dw="' + wo + '"] [data-dcard]').click(); const b = document.querySelector('#dcard-dlg [data-dx="' + wo + '"]'); document.getElementById('dcard-dlg').remove(); b.click(); }, wo);
   await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 200)); });
-  const ttl = await p.evaluate(() => document.querySelector('[data-dx="WO-P1"]').title);
+  const ttl = await p.evaluate(() => { document.querySelector('.dchip[data-dw="WO-P1"] [data-dcard]').click(); const t = document.querySelector('#dcard-dlg [data-dx="WO-P1"]').title; document.getElementById('dcard-dlg').remove(); return t; });
   rec('× on a card still to plan is "Take off board"', ttl === 'Take off board', ttl);
   // (a) what will happen — Cancel changes nothing
   await dx('WO-P1'); await p.waitForTimeout(100);
