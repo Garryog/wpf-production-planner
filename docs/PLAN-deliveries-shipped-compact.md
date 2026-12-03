@@ -102,7 +102,11 @@ fall off the board. the page is way too long at the moment."
 **What each card shows (as built):**
 - **To plan / Later (row):** tick · Customer · Title · Floor · Unit · step (Cienapps status badge) · list ("📋 list" opens it /
   "＋ List" when the person can add one / "⊘ none" / "✕ no list") · status button (· L D ✓) · ⋯. Aligned columns, about 32 px high.
-  Customer groups stay. On a phone the row stays one line and the pool scrolls sideways.
+  To plan is grouped by customer, so inside a customer group the heading is the customer and the row leaves the column out (Later
+  and the "rebook" group keep it). On a wide screen the rows flow into two columns (top to bottom). On a phone a row stays one
+  line and the pool scrolls sideways inside its box.
+- **⋯ turns red** when something needs a look (on hold, shipped not ticked, date moved after loading, delivery date moved, site not
+  confirmed) — the reasons are its hover text. Rebook wording ("📅 date moved — rebook" etc.) is in the row's hover text.
 - **Van cell (one line, never wraps):** customer heading once when the cell has one customer · then per job: tick · U (unit) ·
   F (floor) · Title… (with "Customer —" in front when the cell has several customers) · short step ("8 PALL", full text on hover) ·
   list (📋 / ＋ / ⊘ / ✕) · status (· L D ✓, 📦 when shipped and not ticked) · ⋯. The title is shortened first.
@@ -116,6 +120,9 @@ and "📦 Mark shipped (n)" in the blue bar. Same as setting 9 JOB SHIPPED by ha
 leaves Deliveries at once, even off a van this week. Close week files a booked one "shipped from Deliveries by <name>". A 10-second
 "↩ Undo" bar puts back exactly what it had.
 
-**Deviations to confirm with Garry:** on a van line Unit and Floor are "U 12" / "F 1" (full words on hover) — with the words there is
+**Page length (fixture: 61 jobs to plan + 60 booked across 6 vans Mon–Fri):** PC 1366 px 5,199 → 3,019 px; 1920 px 5,199 → 2,973 px;
+phone 390 px 18,130 → 4,544 px.
+
+**Deviations to confirm with Garry:** two columns of rows on a wide screen; on a van line Unit and Floor are "U 12" / "F 1" (full words on hover) — with the words there is
 no room for the title; the van grid is wider (about 265 px a day), so at 1366 px it scrolls sideways inside its panel; the Deliveries
 page uses up to 1900 px on a wide screen. A loaded / on-the-road job cannot be marked shipped here (the driver's tick decides).
