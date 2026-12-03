@@ -88,3 +88,34 @@ run screen; run sheets, poster, export; Mark Loaded / Dispatched / Delivered nam
 ## Tests
 Existing Deliveries tests whose expectations change because of E (shipped jobs used to stay on Deliveries) or F (new card
 markup on a van) are listed in the Coder's report — none are changed silently. Full suite run and compared with `main`.
+
+## Round 1 (Tester, 1 Dec) — rule changed
+A shipped job stays on its van only when the booking's week is not later than the week it shipped (shippedAt; Cienapps 9–11 with
+no shippedAt = this week). A booking in a later week never shows (now or when that week comes); Close week of that week files it
+"shipped — not ticked". Booking a shipped job onto a later van is refused ("use ↩ Back to Deliveries on the Shipped tab first").
+
+## G — one line per work order everywhere, and 📦 Shipped on the board (Garry, 3 Dec 2026)
+Garry: "the cards in the delivery board are way too big. i want to change everything to one line per work order. what i want is the
+Customer, Title, floor, unit, WO status, list added or +list. i need to be able to update the status on this board to shipped and it
+fall off the board. the page is way too long at the moment."
+
+**What each card shows (as built):**
+- **To plan / Later (row):** tick · Customer · Title · Floor · Unit · step (Cienapps status badge) · list ("📋 list" opens it /
+  "＋ List" when the person can add one / "⊘ none" / "✕ no list") · status button (· L D ✓) · ⋯. Aligned columns, about 32 px high.
+  Customer groups stay. On a phone the row stays one line and the pool scrolls sideways.
+- **Van cell (one line, never wraps):** customer heading once when the cell has one customer · then per job: tick · U (unit) ·
+  F (floor) · Title… (with "Customer —" in front when the cell has several customers) · short step ("8 PALL", full text on hover) ·
+  list (📋 / ＋ / ⊘ / ✕) · status (· L D ✓, 📦 when shipped and not ticked) · ⋯. The title is shortened first.
+- **⋯ window (unchanged full card):** WO + step, ⓘ readiness, status, list badge / ＋ List, due date + date options, → Wk / Move to
+  week…, × take off board / return to pool, site-ready chip, history, and "Tick to book / move". The WO number is only here and in
+  the hover text.
+- Readiness / loaded / on the road / delivered colours stay on the row.
+
+**📦 Shipped:** in the status menu for Cienapps and P-number jobs not loaded / on the road / delivered (not hand jobs, not on hold),
+and "📦 Mark shipped (n)" in the blue bar. Same as setting 9 JOB SHIPPED by hand (step, shippedAt, logged, Export Changes); the job
+leaves Deliveries at once, even off a van this week. Close week files a booked one "shipped from Deliveries by <name>". A 10-second
+"↩ Undo" bar puts back exactly what it had.
+
+**Deviations to confirm with Garry:** on a van line Unit and Floor are "U 12" / "F 1" (full words on hover) — with the words there is
+no room for the title; the van grid is wider (about 265 px a day), so at 1366 px it scrolls sideways inside its panel; the Deliveries
+page uses up to 1900 px on a wide screen. A loaded / on-the-road job cannot be marked shipped here (the driver's tick decides).

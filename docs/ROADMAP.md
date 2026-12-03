@@ -515,3 +515,12 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 - **F — a card on a van is one line:** tick · Unit / Floor · Customer · Title · status button · ⋯ (⋯ = the full card in a window).
   When every job in a van-day cell is for one customer, the customer shows once at the top of the cell. WO number off the line
   (in the hover text and the ⋯ window). Pool and Later cards unchanged.
+- **(Tester round 1, 1 Dec)** a shipped job stays on its van only if it was booked in (or before) the week it shipped; a later booking
+  never shows and is filed at Close week; booking a shipped job onto a later van is refused.
+- **(Garry 3 Dec) One line per work order everywhere** — "the cards in the delivery board are way too big … one line per work order …
+  Customer, Title, floor, unit, WO status, list added or +list … update the status on this board to shipped and it fall off the board.
+  the page is way too long". Pool / Later rows: tick · Customer · Title · Floor · Unit · step · list · status · ⋯; van rows: tick · U · F ·
+  Title… · short step · list · status · ⋯ (customer heading once per cell). Everything else in ⋯. 📦 Shipped in the status menu and
+  "📦 Mark shipped (n)" in the blue bar = 9 JOB SHIPPED by hand, off Deliveries at once (even off a van this week), Undo for 10 s,
+  Close week files it "shipped from Deliveries by <name>". To confirm: "U 12 / F 1" short labels on van lines; van grid scrolls sideways
+  at 1366 px; loaded / on-the-road jobs cannot be marked shipped from the board.
