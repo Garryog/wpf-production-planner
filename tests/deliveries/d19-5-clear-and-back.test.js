@@ -44,8 +44,10 @@ const S9 = '9. JOB SHIPPED';
   rec('WO-2690-1: back on Deliveries (delv, not delivered), off Shipped with shipBack (cs = 9), marked brought back', s1.delv === true && s1.done === false && !s1.sh && s1.sb === S9 && s1.rb && s1.rb.back && s1.rb.by === 'Mary', JSON.stringify(s1));
   rec('…the old delivered stamp went into its history with name + reason', s1.log.some(l => /Brought back to Deliveries — was · delivered \(no time\)/.test(l) && /Mary\|Damaged/.test(l)), JSON.stringify(s1.log));
   await p.evaluate(async () => { showTab('d'); delTab = '0'; render(); await new Promise(r => setTimeout(r, 100)); });
-  const pc = await p.evaluate(() => { const c = document.querySelector('.dchip[data-dw="WO-2690-1"]'); return c ? c.innerText.replace(/\s+/g, ' ') : ''; });
-  rec('pool card says "↩ brought back — rebook"', /↩ brought back — rebook/.test(pc), pc);
+  // re-pointed (G, 3 Dec): the pool row is one line — the marker is in its hover text, the ⋯ hover text and the ⋯ full card; the row sits in the rebook group
+  const pc = await p.evaluate(() => { const c = document.querySelector('.dchip[data-dw="WO-2690-1"]'); if (!c) return ''; delCardDlg('WO-2690-1'); const d = document.getElementById('dcard-dlg'); const full = d ? d.innerText : ''; if (d) d.remove();
+    return [c.title, c.querySelector('.dv-more').title, full, (c.closest('.dgrp').querySelector('.dgrp-n') || {}).textContent].join(' | ').replace(/\s+/g, ' '); });
+  rec('pool card says "↩ brought back — rebook"', (pc.match(/↩ brought back — rebook/g) || []).length >= 3 && /rebook/.test(pc.split(' | ').pop()), pc);
   // the next import still saying 9 does not ship it again
   await H.importAoa(p, [['WO #', 'Title', 'Customer', 'Due Date', 'Step', 'Sub-Total'], ['WO-2690-1', 'House WO-2690-1', 'ASPECT', 46345, S9, 1000], ['WO-2691-1', 'House WO-2691-1', 'ASPECT', 46345, '8. PALLETED', 1000], ['WO-2692-1', 'House WO-2692-1', 'ASPECT', 46345, S9, 1000]]);
   const im1 = await p.evaluate(() => ({ newO: (IMPPLAN.newOrders || []).map(x => x.wo || (x.o && x.o.wo) || ''), n: (IMPPLAN.newOrders || []).length }));

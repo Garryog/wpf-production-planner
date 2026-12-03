@@ -37,8 +37,9 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
       all: delAll().map(o => o.wo).sort(), badge: document.getElementById('delcnt').textContent,
       pool: chips('#dpool .dchip').sort(), grid: chips('.del-grid .dchip').sort(),
       // F: on a van the mark is in the one-line card's ⚠ (hover text) and in the full card (⋯ window = dchip)
-      ship3: c3 ? /📦 Shipped/.test((c3.querySelector('.dv-warn') || {}).title || '') && /📦 SHIPPED/.test(dchip(g('WO-3003-1'))) : null,
-      ship5: c5 ? /📦 Shipped/.test((c5.querySelector('.dv-warn') || {}).title || '') || /📦 SHIPPED/.test(dchip(g('WO-3005-1'))) : null,
+      // re-pointed (G, 3 Dec): on the one-line van row the mark is the status button's 📦 and the red ⋯ hover text
+      ship3: c3 ? c3.querySelector('[data-dd]').textContent === '📦' && /📦 Shipped/.test((c3.querySelector('.dv-more.warn') || {}).title || '') && /📦 SHIPPED/.test(dchip(g('WO-3003-1'))) : null,
+      ship5: c5 ? c5.querySelector('[data-dd]').textContent === '📦' || /📦 Shipped/.test((c5.querySelector('.dv-more') || {}).title || '') || /📦 SHIPPED/.test(dchip(g('WO-3005-1'))) : null,
       data: ['WO-3001-1', 'WO-3004-1', 'WO-3007-1', 'P-1001'].map(w => { const o = g(w); return w + ':' + o.delv + ':' + (o.delVeh || '') + ':' + (o.delDay || '') + ':' + (o.delWk || ''); }),
       onPage: ['WO-3001-1', 'WO-3003-1', 'WO-3004-1', 'JOB-M1'].map(w => w + '=' + delOnPage(findDel(w))),
       tab1: (document.querySelector('[data-deltab="1"] .n') || {}).textContent,

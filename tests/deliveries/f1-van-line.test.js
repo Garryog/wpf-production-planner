@@ -24,27 +24,29 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
     const card = w => document.querySelector('.del-grid .dchip[data-dw="' + w + '"]');
     const c1 = card('WO-4001-1'), c3 = card('WO-4003-1'), c4 = card('WO-4004-1'), m1 = card('JOB-M1');
     const out = {
-      v1: c1 && { cls: c1.className, drag: c1.getAttribute('draggable'), txt: c1.innerText.replace(/\s+/g, ' '), title: c1.title, un: (c1.querySelector('.fu-un') || {}).textContent, fl: (c1.querySelector('.fu-fl') || {}).textContent, cust: !!c1.querySelector('.dv-c'), warn: (c1.querySelector('.dv-warn') || {}).title || '', dd: !!c1.querySelector('[data-dd="WO-4001-1"]'), more: !!c1.querySelector('[data-dcard="WO-4001-1"]'), dx: !!c1.querySelector('[data-dx]') },
+      v1: c1 && { cls: c1.className, drag: c1.getAttribute('draggable'), txt: c1.innerText.replace(/\s+/g, ' '), title: c1.title, un: (c1.querySelector('.fu-un') || {}).title, fl: (c1.querySelector('.fu-fl') || {}).title, unT: (c1.querySelector('.fu-un') || {}).textContent, flT: (c1.querySelector('.fu-fl') || {}).textContent, cust: !!c1.querySelector('.dv-c'), warn: (c1.querySelector('.dv-more.warn') || {}).title || '', tip: c1.title, dd: !!c1.querySelector('[data-dd="WO-4001-1"]'), more: !!c1.querySelector('[data-dcard="WO-4001-1"]'), dx: !!c1.querySelector('[data-dx]') },
       head1: (cell('VOLVO|Tue|' + '2026-11-30').querySelector('.dcell-cust') || {}).textContent || '',
       head3: !!cell('ARTIC|Thu|2026-11-30').querySelector('.dcell-cust'),
       c3cust: c3 && c3.querySelector('.dv-c') && c3.querySelector('.dv-c').innerHTML, c3t: c3 && c3.querySelector('.dv-t').innerHTML, x: window.__x || 0,
-      c4warn: c4 && (c4.querySelector('.dv-warn') || {}).title || '', c4cust: c4 && (c4.querySelector('.dv-c') || {}).textContent,
+      c4warn: c4 && (c4.querySelector('.dv-more.warn') || {}).title || '', c4st: c4 && c4.querySelector('[data-dd]').textContent, c4cust: c4 && (c4.querySelector('.dv-c') || {}).textContent,
       m1: m1 && { ref: (m1.querySelector('.dv-ref') || {}).textContent, fu: m1.querySelectorAll('.dvfu').length, t: m1.querySelector('.dv-t').textContent, cls: m1.className },
-      pool: (c => c && { band: !!c.querySelector('.dchip-c'), v: c.classList.contains('dchip-v'), wo: /WO-4005-1/.test(c.innerText) })(document.querySelector('#dpool .dchip[data-dw="WO-4005-1"]')),
+      pool: (c => c && { row: c.classList.contains('drow'), cust: (c.querySelector('.dr-c') || {}).textContent, v: c.classList.contains('dchip-v'), wo: /WO-4005-1/.test(c.innerText.replace('Kitchen WO-4005-1', '')), tip: /^WO-4005-1 · /.test(c.title) })(document.querySelector('#dpool .dchip[data-dw="WO-4005-1"]')),
     };
     return out;
   });
   rec('van card: one-line class, still a draggable .dchip with data-dw', r1.v1 && /\bdchip\b/.test(r1.v1.cls) && /dchip-v/.test(r1.v1.cls) && r1.v1.drag === 'true', JSON.stringify(r1.v1));
-  rec('van card: Unit and Floor as separate labelled badges, title shown', r1.v1.un === 'Unit 12' && r1.v1.fl === 'Floor 1' && /Kitchen WO-4001-1/.test(r1.v1.txt), r1.v1.txt);
+  // re-pointed (G, 3 Dec): van line badges are short "U 12" / "F 1" (full words in their hover text); the ⚠ dot became a red ⋯ (no-list is
+  // on the line's list mark, so it no longer turns ⋯ red); 📦 shows on the status button; pool cards are one-line rows too
+  rec('van card: Unit and Floor as separate labelled badges, title shown', r1.v1.un === 'Unit 12' && r1.v1.fl === 'Floor 1' && r1.v1.unT === 'U 12' && r1.v1.flT === 'F 1' && /Kitchen WO-4001-1/.test(r1.v1.txt), r1.v1.txt);
   rec('van card: WO number not on the line (title text aside), but in the hover text', !/WO-4001-1\b(?! )/.test(r1.v1.txt.replace('Kitchen WO-4001-1', '')) && /^WO-4001-1 · /.test(r1.v1.title), r1.v1.title);
   rec('van card: status button, ⋯, no × on the line', r1.v1.dd && r1.v1.more && !r1.v1.dx);
-  rec('one ⚠ with the reasons in its hover text (no list, site not confirmed)', /No cutting list yet/.test(r1.v1.warn) && /Site not confirmed/.test(r1.v1.warn), r1.v1.warn);
+  rec('red ⋯ with the reason in its hover text (site not confirmed); no list is in the row hover text and the list mark', /Site not confirmed/.test(r1.v1.warn) && /No cutting list yet/.test(r1.v1.tip) && /✕/.test(r1.v1.txt), r1.v1.warn);
   rec('cell with one customer: heading at the top, not on the cards', r1.head1 === 'ASPECT' && r1.v1.cust === false, r1.head1);
   rec('cell with two customers: no heading, customer on each card', r1.head3 === false && r1.c4cust === 'Glenveagh', r1.c4cust);
-  rec('customer and title are escaped', r1.c3cust === 'Cairn &lt;b&gt;Homes&lt;/b&gt;' && /^&lt;img/.test(r1.c3t) && r1.x === 0, r1.c3cust + ' | ' + r1.c3t);
-  rec('shipped job on a van: the ⚠ says 📦 shipped', /📦 Shipped in Cienapps/.test(r1.c4warn), r1.c4warn);
+  rec('customer and title are escaped', r1.c3cust === 'Cairn &lt;b&gt;Homes&lt;/b&gt;' && /&lt;img/.test(r1.c3t) && !/<img/.test(r1.c3t) && r1.x === 0, r1.c3cust + ' | ' + r1.c3t);
+  rec('shipped job on a van: 📦 on its status button, red ⋯ says 📦 shipped', /📦 Shipped in Cienapps/.test(r1.c4warn) && r1.c4st === '📦', r1.c4warn);
   rec('hand job: its reference + title, no floor / unit badges', r1.m1 && r1.m1.ref === 'JOB-M1' && r1.m1.fu === 0 && r1.m1.t === 'Spare doors' && /manual/.test(r1.m1.cls), JSON.stringify(r1.m1));
-  rec('pool card unchanged (customer band, WO shown, not one-line)', r1.pool && r1.pool.band && !r1.pool.v && r1.pool.wo, JSON.stringify(r1.pool));
+  rec('pool card: a one-line row (G) with the customer column, WO only in the hover text', r1.pool && r1.pool.row && r1.pool.cust === 'ASPECT' && !r1.pool.v && !r1.pool.wo && r1.pool.tip, JSON.stringify(r1.pool));
 
   // select by clicking the line; ⤵ Place still offered; drag picks it up
   const r2 = await p.evaluate(async () => {

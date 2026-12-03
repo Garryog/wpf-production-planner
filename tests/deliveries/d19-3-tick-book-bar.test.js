@@ -15,7 +15,8 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-11-19', origDueD
     rec('every card has a visible ☐ tick (in its customer band)' + tag, t0.length === 4 && t0.every(x => x === '☐'), JSON.stringify(t0));
     if (vw.width === 360) { const tp = await p.evaluate(() => { const r = document.querySelector('.dchip .dtick').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }); rec('phone: the tick is a 32 px tap target' + tag, tp[0] >= 32 && tp[1] >= 32, JSON.stringify(tp)); }
     // re-pointed (F, 1 Dec): a card on a van is one line — its tick is the first thing on that line (no customer band there)
-    rec('the tick sits in the customer band on pool cards, and first on the one-line van card (the card is no taller for it)' + tag, await p.evaluate(() => [...document.querySelectorAll('.dchip')].every(c => c.classList.contains('dchip-v') ? !!c.querySelector('.dv-l > .dtick:first-child') && c.getBoundingClientRect().height <= 80 : !!c.querySelector('.dchip-c .dtick'))));
+    // re-pointed (G, 3 Dec): every card is one line — the tick is the first thing on the line (pool rows and van rows)
+    rec('the tick is first on every one-line card (the card is no taller for it)' + tag, await p.evaluate(() => [...document.querySelectorAll('.dchip')].every(c => !!c.querySelector(':scope > .dtick:first-child') && c.getBoundingClientRect().height <= 36)));
     // tap the tick of WO-1 and WO-2 (real clicks)
     await p.click('.dchip[data-dw="WO-1"] .dtick'); await p.click('.dchip[data-dw="WO-2"] .dtick'); await p.waitForTimeout(150);
     const B = await p.evaluate(() => { const b = document.getElementById('del-selbar'); const r = b && b.getBoundingClientRect();
