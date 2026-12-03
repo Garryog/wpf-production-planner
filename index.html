@@ -530,7 +530,8 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dchip.sel{border-left-width:6px}
 .rdy-tag{display:inline-block;margin-top:3px;font-size:10px;font-weight:800;letter-spacing:.3px;padding:1px 6px;border-radius:4px}
 .pg.pg-del{max-width:1900px}/*G: Deliveries uses a wide screen (van cells get room)*/
-.dchip.drow,.dcell .dchip.dchip-v{width:auto;display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;padding:0 2px 0 4px;margin:0;min-height:32px;height:32px;box-sizing:border-box;font-size:12px;line-height:1.2;border-radius:5px;box-shadow:none}
+.dchip.drow,.dcell .dchip.dchip-v{width:auto;display:flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden;padding:0 2px 0 4px;margin:0;min-height:32px;height:32px;box-sizing:border-box;font-size:12px;line-height:1.2;border-radius:5px}
+.dchip.drow:not(.lst-ok),.dcell .dchip.dchip-v:not(.lst-ok){box-shadow:none}/*the green "list sorted" strip (lst-ok) stays on rows*/
 .dchip.drow.rdy-green,.dchip.drow.rdy-amber,.dchip.drow.rdy-red,.dchip-v.rdy-green,.dchip-v.rdy-amber,.dchip-v.rdy-red{border-left-width:4px}
 .dchip.dhold{border-left:4px solid #b42318}
 .drows{columns:600px;column-gap:14px}/*G: on a wide screen the one-line rows flow into two (or three) columns, top to bottom — the pool is half as long*/
