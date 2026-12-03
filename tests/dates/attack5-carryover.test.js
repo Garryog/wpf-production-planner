@@ -5,6 +5,8 @@
 // Real mouse drags (Playwright dragTo / page.mouse), lists switch OFF and ON, Irish time edges (Sunday night, Monday 00:30, summer time,
 // bank-holiday Mondays), two PCs, every role, 360 / 1366 px. Stubbed Supabase only (tests/harness.js + tests/stage1/srv.js).
 // Run: node tests/dates/attack5-carryover.test.js
+// re-pointed (G, 3 Dec — Garry: one line per work order): due-date tags, → Wk / Move to week…, date options, history and site chips
+// are on the full card in the row's ⋯ window — each lookup opens that window for the job, takes the button / date box and closes the window
 const H = require('../harness');
 const { makeServer, open: openS } = require('../stage1/srv');
 const { execSync } = require('child_process');
@@ -179,10 +181,10 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
       document.querySelector('[data-prodtab="deliv"]').click(); await W(150);
       out.del = { strip: strip(), wkbar: !!document.getElementById('del-wkbar'), dqb: document.querySelectorAll('#app [data-dqb]').length, wkn: document.querySelectorAll('#app [data-wknext]').length, nStrip: document.querySelectorAll('#prod-strip').length, stripFirst: document.getElementById('app').firstElementChild.id };
       // → Wk 47 on a card
-      document.querySelector('[data-wknext="WO-R1"]').click(); await W(80); await __why('Production'); __closeAll();
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-R1').querySelector('[data-wknext="WO-R1"]').click(); await W(80); await __why('Production'); __closeAll();
       out.r1 = __g('WO-R1').dueDate; out.r1by = ((__g('WO-R1').dueHist || [])[0] || {}).by;
       // quick date edit
-      const i = document.querySelector('.dq-in[data-dq="WO-R2"][data-f="due"]'); i.value = '2026-11-20'; i.dispatchEvent(new Event('change')); await W(80); await __why('Production'); __closeAll();
+      const i = (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-R2').querySelector('.dq-in[data-dq="WO-R2"][data-f="due"]'); i.value = '2026-11-20'; i.dispatchEvent(new Event('change')); await W(80); await __why('Production'); __closeAll();
       out.r2 = __g('WO-R2').dueDate;
       out.stillDeliv = prodTab + '/' + !!document.getElementById('del-wkbar');
       // a refresh from the cloud (poll) while he is on Deliveries
@@ -527,9 +529,9 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
     rec('F1b the selection bar does not count a ticked job that has left the screen', !/2 selected/.test(f1v.bar), f1v.bar);
     // (2) stale screen
     await A.page.evaluate(async () => { delSel.clear(); clearTimeout(saveT); await saveDB(); await loadDB(); render(); await W(80); });
-    await B.page.evaluate(async () => { await loadDB(); showTab('d'); await W(100); document.querySelector('[data-wknext="WO-S"]').click(); await W(80); await __why('Customer delay'); __closeAll(); clearTimeout(saveT); await saveDB(); });
-    const f2pre = await A.page.evaluate(() => ({ due: __g('WO-S').dueDate, btn: !!document.querySelector('[data-wknext="WO-S"]') }));
-    const f2a = await A.page.evaluate(async () => { const b = document.querySelector('[data-wknext="WO-S"]'); if (!b) return 'no button'; const wk = b.dataset.wk; b.click(); await W(80); const t = await __why('Production'); __closeAll(); clearTimeout(saveT); await saveDB(); await loadDB(); return { wk, t: t.replace(/\s+/g, ' ').slice(0, 160) }; });
+    await B.page.evaluate(async () => { await loadDB(); showTab('d'); await W(100); (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-S').querySelector('[data-wknext="WO-S"]').click(); await W(80); await __why('Customer delay'); __closeAll(); clearTimeout(saveT); await saveDB(); });
+    const f2pre = await A.page.evaluate(() => ({ due: __g('WO-S').dueDate, btn: !!(w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-S').querySelector('[data-wknext="WO-S"]') }));
+    const f2a = await A.page.evaluate(async () => { const b = (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-S').querySelector('[data-wknext="WO-S"]'); if (!b) return 'no button'; const wk = b.dataset.wk; b.click(); await W(80); const t = await __why('Production'); __closeAll(); clearTimeout(saveT); await saveDB(); await loadDB(); return { wk, t: t.replace(/\s+/g, ' ').slice(0, 160) }; });
     await B.page.evaluate(async () => { await loadDB(); });
     const g2 = p => p.evaluate(() => { const o = __g('WO-S'); return { due: o.dueDate, wk: o.plannedWeek, h: (o.dueHist || []).filter(h => h.f !== 'deliv').map(h => h.from + '>' + h.to + ':' + h.why) }; });
     const fa = await g2(A.page), fb = await g2(B.page);

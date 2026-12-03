@@ -538,7 +538,7 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .drow>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .drow .dr-c{font-weight:700;color:#14335c}.drow .dr-t{color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;-webkit-line-clamp:unset}
 .drow .stp-b{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
-@media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:660px}}/*G: phone — a row stays one line, the pool scrolls sideways*/
+@media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:760px}}/*G: phone — a row stays one line, the pool scrolls sideways*/
 .dchip .dtick{color:#14335c;font-size:15px;padding:0 1px}
 .dchip.drow.sel .dtick,.dchip-v.sel .dtick{color:#1a56db}
 .dcell .dchip.dchip-v{contain:inline-size;margin:0 0 2px;gap:2px}
@@ -10549,11 +10549,11 @@ function dStatusBtn(o){const st=dStage(o),ns=delShipNT(o);
 function dTick(o){const sel=delSel.has(o.wo);return `<span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>`;}
 function dchipRow(o){ /*G: To plan / Later — one aligned row: tick · Customer · Title · Floor · Unit · step · list · status · ⋯*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip drow${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-c">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span><span class="dr-t dchip-t">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
+  return `<div class="dchip drow${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-c" title="${escA(cu)}">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span><span class="dr-t dchip-t" title="${escA(o.title||'')}">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
 }
 function dchipVan(o,noCust){ /*G: a van cell — ONE line, never wraps: tick · Unit · Floor · (Customer —) Title… · step (short) · list · status · ⋯; the title shortens first*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t">${noCust||!cu?'':`<b class="dv-c">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
+  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t" title="${escA((noCust||!cu?'':cu+' — ')+(o.title||''))}">${noCust||!cu?'':`<b class="dv-c" title="${escA(cu)}">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
 }
 /* the customer shown once at the top of a van-day cell when every job in it is for that customer ('' = show it on each card) */
 function delCellCust(cj){const cs=[...new Set(cj.map(o=>String(o.customer||'').trim()))];return cj.length&&cs.length===1?cs[0]:'';}

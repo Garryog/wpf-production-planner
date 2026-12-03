@@ -4,6 +4,8 @@
 // card layout at 360 and 1366 px; sticky week bar; roles; lists switch ON; old saved data; the board red/amber rule; injection.
 // Stubbed Supabase only (tests/harness.js + tests/stage1/srv.js) — nothing reaches the live database.
 // Run: node tests/dates/attack4b-usability.test.js
+// re-pointed (G, 3 Dec — Garry: one line per work order): due-date tags, → Wk / Move to week…, date options, history and site chips
+// are on the full card in the row's ⋯ window — each lookup opens that window for the job, takes the button / date box and closes the window
 const H = require('../harness');
 const { makeServer, open: openS } = require('../stage1/srv');
 const res = [];
@@ -127,7 +129,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
     const B = await p.evaluate(async () => {
       showTab('d'); await W(150);
       const out = {}, s0 = __snap();
-      const qi = (wo, f) => document.querySelector('.dq-in[data-dq="' + wo + '"][data-f="' + (f || 'due') + '"]');
+      const qi = (wo, f) => (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))(wo).querySelector('.dq-in[data-dq="' + wo + '"][data-f="' + (f || 'due') + '"]');
       const chg = async (wo, f, v) => { const i = qi(wo, f); i.value = v; i.dispatchEvent(new Event('change')); await W(80); };
       // 1 the name question (nobody signed in on this tab) → Cancel
       sessionStorage.removeItem('wpfWho');
@@ -154,16 +156,16 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       await chg('WO-1', 'due', ''); out.c4 = { same: __snap() === s0, inp: qi('WO-1').value, ov: __ovl() };
       __closeAll();
       // 5 week moves: picker → Cancel; picker → backdrop; booked job preview → Cancel; reason → Cancel
-      document.querySelector('[data-wkpick="WO-1"]').click(); await W(60); document.querySelector('#wkpick-dlg #pod-x').click(); await W(60); out.c5 = __snap() === s0;
-      document.querySelector('[data-wkpick="JOB-M1"]').click(); await W(60); document.getElementById('wkpick-dlg').dispatchEvent(new MouseEvent('click', { bubbles: true })); await W(60); out.c5b = __snap() === s0;
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-1').querySelector('[data-wkpick="WO-1"]').click(); await W(60); document.querySelector('#wkpick-dlg #pod-x').click(); await W(60); out.c5 = __snap() === s0;
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('JOB-M1').querySelector('[data-wkpick="JOB-M1"]').click(); await W(60); document.getElementById('wkpick-dlg').dispatchEvent(new MouseEvent('click', { bubbles: true })); await W(60); out.c5b = __snap() === s0;
       delSel.clear(); delSel.add('WO-3'); delSel.add('WO-1'); render(); await W(60);
       document.getElementById('selwk').click(); await W(60); document.querySelector('#wkpick-dlg [data-wkp="2026-11-23"]').click(); await W(60);
       out.prevShown = !!document.getElementById('wkprev-dlg');
       const px = document.querySelector('#wkprev-dlg #pod-x') || [...document.querySelectorAll('#wkprev-dlg button')].find(b => /Cancel/.test(b.textContent)); if (px) px.click(); await W(60);
       out.c6 = { same: __snap() === s0, ov: __ovl().length, sel: delSel.size };
-      document.querySelector('[data-wknext="WO-1"]').click(); await W(60); document.querySelector('.pod-ovl #pod-x').click(); await W(60);
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-1').querySelector('[data-wknext="WO-1"]').click(); await W(60); document.querySelector('.pod-ovl #pod-x').click(); await W(60);
       out.c7 = __snap() === s0;
-      document.querySelector('[data-wknext="JOB-M1"]').click(); await W(60); document.querySelector('.pod-ovl #pod-x').click(); await W(60);
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('JOB-M1').querySelector('[data-wknext="JOB-M1"]').click(); await W(60); document.querySelector('.pod-ovl #pod-x').click(); await W(60);
       out.c8 = __snap() === s0;
       return out;
     });
@@ -216,7 +218,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
     {
       const t = await H.open({ browser, now: '2026-12-26T10:00:00Z', row: { id: 'main', nid: 9, settings: {}, orders: [O('WO-S1', { dueDate: '2026-12-23', origDueDate: '2026-12-23', plannedWeek: '2026-12-21' })] } });
       const p = await prep(t);
-      const r = await p.evaluate(async () => { showTab('d'); await W(150); const e = wkMoveTo({ dueDate: '2026-12-23' }, '2026-12-21'); const b = (document.querySelector('[data-wknext="WO-S1"]') || {}).textContent; document.querySelector('[data-wknext="WO-S1"]').click(); await W(60); await __why('Production'); return { e, b, due: __g('WO-S1').dueDate, bar: document.getElementById('wkb-lbl').textContent }; });
+      const r = await p.evaluate(async () => { showTab('d'); await W(150); const e = wkMoveTo({ dueDate: '2026-12-23' }, '2026-12-21'); const b = ((w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-S1').querySelector('[data-wknext="WO-S1"]') || {}).textContent; (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-S1').querySelector('[data-wknext="WO-S1"]').click(); await W(60); await __why('Production'); return { e, b, due: __g('WO-S1').dueDate, bar: document.getElementById('wkb-lbl').textContent }; });
       rec('C Sat 26 Dec: moving to This week (Wk 52) is refused "No working days left"; card "→ Wk 53" → Wed 30 Dec', /No working days left in Wk 52/.test(r.e.err) && r.b === '→ Wk 53' && r.due === '2026-12-30', JSON.stringify(r));
       await t.close();
     }
@@ -233,7 +235,7 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
     {
       const t = await H.open({ browser, now: '2026-12-15T10:00:00Z', row: { id: 'main', nid: 9, settings: {}, orders: [O('WO-Y', { dueDate: '2026-12-16', origDueDate: '2026-12-16', plannedWeek: '2026-12-14' })] } });
       const p = await prep(t);
-      const r = await p.evaluate(async () => { showTab('d'); await W(150); document.querySelector('[data-wkpick="WO-Y"]').click(); await W(60); const pk = [...document.querySelectorAll('#wkpick-dlg [data-wkp]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()); __closeAll();
+      const r = await p.evaluate(async () => { showTab('d'); await W(150); (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-Y').querySelector('[data-wkpick="WO-Y"]').click(); await W(60); const pk = [...document.querySelectorAll('#wkpick-dlg [data-wkp]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()); __closeAll();
         const tabs = [...document.querySelectorAll('[data-deltab]')].map(b => b.textContent.replace(/\s+/g, ' ').trim()); return { pk: pk.slice(0, 6), tabs }; });
       rec('C year end: picker lists Wk 51, 52, 53, 1, 2 in order; tab "+2" is Wk 53 · 28 Dec', /Wk 51/.test(r.pk[0]) && /Wk 52/.test(r.pk[1]) && /Wk 53 · Mon 28 Dec/.test(r.pk[2]) && /Wk 1 · Mon 4 Jan/.test(r.pk[3]) && r.tabs.some(x => /Wk 53 · 28 Dec/.test(x)), JSON.stringify(r));
       await t.close();
@@ -260,12 +262,12 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
       showTab('d'); await W(150); const out = {};
       out.cut = ['WO-C6', 'WO-PH', 'WO-LST'].map(w => woCut(__g(w)));
       // each cut job: → Wk 47 from the card
-      for (const w of ['WO-C6', 'WO-PH', 'WO-LST']) { const b = document.querySelector('[data-wknext="' + w + '"]'); if (!b) { out[w] = 'no button'; continue; } b.click(); await W(60); const go = document.getElementById('wkp-go'); if (go) go.click(); await W(60); await __why('Production'); __closeAll(); }
+      for (const w of ['WO-C6', 'WO-PH', 'WO-LST']) { const b = (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))(w).querySelector('[data-wknext="' + w + '"]'); if (!b) { out[w] = 'no button'; continue; } b.click(); await W(60); const go = document.getElementById('wkp-go'); if (go) go.click(); await W(60); await __why('Production'); __closeAll(); }
       out.cutRes = ['WO-C6', 'WO-PH', 'WO-LST'].map(w => { const o = __g(w); return w + ':' + o.dueDate + '/' + o.plannedWeek + '/' + (o.dueMv ? 'mv' : '-'); });
       showTab('b'); await W(150); out.boardChip = ['WO-C6', 'WO-PH', 'WO-LST'].map(w => /due moved — check week/.test((document.querySelector('tr[data-wo="' + w + '"]') || {}).textContent || ''));
       showTab('d'); await W(100);
       // no due date: "→ Wk 47" → Fri 20 Nov
-      document.querySelector('[data-wknext="WO-ND"]').click(); await W(60); await __why('Production'); __closeAll(); out.nd = __g('WO-ND').dueDate;
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-ND').querySelector('[data-wknext="WO-ND"]').click(); await W(60); await __why('Production'); __closeAll(); out.nd = __g('WO-ND').dueDate;
       out.ndHist = (__g('WO-ND').dueHist || []).map(h => h.from + '>' + h.to);
       // group: cut, manual, booked, loaded, loaded+on hold (on its van), booked manual, plain, delivered, on hold hidden (still in the selection)
       const set = ['WO-C6', 'JOB-M2', 'WO-BK', 'WO-LD', 'WO-HL', 'JOB-MB', 'WO-PL', 'WO-DLV', 'WO-HP'];
@@ -484,9 +486,9 @@ const prep = async t => { await t.page.evaluate(HELP); return t.page; };
     const p = await prep(t);
     const I = await p.evaluate(async () => {
       showTab('d'); await W(200); const out = { v2: V2(), pool: __pool() };
-      const i = document.querySelector('.dq-in[data-dq="WO-V2A"][data-f="due"]'); i.value = '2026-11-19'; i.dispatchEvent(new Event('change')); await W(80); await __why('Production'); __closeAll();
+      const i = (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-V2A').querySelector('.dq-in[data-dq="WO-V2A"][data-f="due"]'); i.value = '2026-11-19'; i.dispatchEvent(new Event('change')); await W(80); await __why('Production'); __closeAll();
       out.a = __g('WO-V2A').dueDate;
-      document.querySelector('[data-wknext="WO-V2B"]').click(); await W(60); const go = document.getElementById('wkp-go'); if (go) go.click(); await W(60); await __why('Production'); __closeAll();
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-V2B').querySelector('[data-wknext="WO-V2B"]').click(); await W(60); const go = document.getElementById('wkp-go'); if (go) go.click(); await W(60); await __why('Production'); __closeAll();
       out.b = [__g('WO-V2B').dueDate, __g('WO-V2B').plannedWeek, !!__g('WO-V2B').dueMv];
       out.bad = __layout();
       return out;
