@@ -23,7 +23,7 @@ const row = () => ({ id: 'main', nid: 9, settings: { lists: [{ id: 'L1', name: '
     const m = await p.evaluate(async () => {
       const meas = () => [...document.querySelectorAll('#dpool .dchip, .del-grid .dchip')].map(c => { const r = c.getBoundingClientRect(); const kids = [...c.children].filter(k => k.offsetParent !== null && k.getBoundingClientRect().height > 0);
         const multi = kids.some(k => { const q = k.getBoundingClientRect(); return q.height && (q.top < r.top - 1 || q.bottom > r.bottom + 1); });
-        return { wo: c.dataset.dw, h: Math.round(r.height), multi, wrap: kids.length > 1 && new Set(kids.map(k => Math.round(k.getBoundingClientRect().top / 8))).size > 2 }; });
+        return { wo: c.dataset.dw, h: Math.round(r.height), multi, wrap: kids.some(a => kids.some(b => a !== b && a.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 1)) }; /*two items one above the other = a second line*/ });
       showTab('d'); delTab = '0'; render(); await new Promise(r => setTimeout(r, 150)); const a = meas();
       delTab = 'later'; render(); await new Promise(r => setTimeout(r, 100)); const b = meas(); delTab = '0'; render();
       return a.concat(b);
@@ -33,18 +33,18 @@ const row = () => ({ id: 'main', nid: 9, settings: { lists: [{ id: 'L1', name: '
     if (nm === '1366') {
       const f = await p.evaluate(() => {
         const vr = document.querySelector('.del-grid .dchip[data-dw="WO-G4"]'), mx = document.querySelector('.del-grid .dchip[data-dw="WO-G8"]'), hj = document.querySelector('#dpool .dchip[data-dw="JOB-H1"]');
-        const cls = c => [...c.children].map(k => (k.className.match(/\b(dtick|dr-c|dr-t|dr-f|dr-u|dr-s|dr-l|dchk|dv-more|fu-un|fu-fl|dv-t|stp-mini|dv-ls|dv-ref)\b/) || [k.className])[0]);
+        const cls = c => [...c.children].map(k => (k.className.match(/\b(dtick|dr-w|dv-wo|dr-c|dr-t|dr-f|dr-u|dr-s|dr-l|dchk|dv-more|fu-un|fu-fl|dv-t|stp-mini|dv-ls|dv-ref)\b/) || [k.className])[0]);
         const lt = (delTab = 'later', render(), document.querySelector('#dpool .dchip[data-dw="WO-G3"]')), later = lt ? cls(lt) : null; delTab = '0'; render();
         return { later, grpHead: (document.querySelector('#dpool .dchip[data-dw="WO-G1"]').closest('.dgrp').querySelector('.dgrp-n') || {}).textContent, pool: cls(document.querySelector('#dpool .dchip[data-dw="WO-G1"]')), poolTxt: document.querySelector('#dpool .dchip[data-dw="WO-G1"]').innerText.replace(/\s+/g, ' '), poolTitle: document.querySelector('#dpool .dchip[data-dw="WO-G1"]').title, van: cls(vr), vanTxt: vr.innerText.replace(/\s+/g, ' '), vanTitle: vr.title,
           head: (vr.closest('.dcell').querySelector('.dcell-cust') || {}).textContent, mixed: mx.querySelector('.dv-t').textContent, hand: hj.innerText.replace(/\s+/g, ' '),
           g2: document.querySelector('#dpool .dchip[data-dw="WO-G2"] .dr-t').innerHTML, g1c: (document.querySelector('#dpool .dchip[data-dw="WO-G1"]').closest('.dgrp').querySelector('.dgrp-n') || {}).innerHTML, x: window.__x || 0,
           ls1: (document.querySelector('#dpool .dchip[data-dw="WO-G1"]').querySelector('.dv-ls') || {}).textContent, ls2: (document.querySelector('#dpool .dchip[data-dw="WO-G2"] .dv-ls') || {}).textContent };
       });
-      rec('Later row fields in order: tick · Customer · Title · Floor · Unit · step · list · status · ⋯', JSON.stringify(f.later) === JSON.stringify(['dtick', 'dr-c', 'dr-t', 'dr-f', 'dr-u', 'dr-s', 'dr-l', 'dchk', 'dv-more']), JSON.stringify(f.later));
-      rec('To plan row inside a customer group: the group heading is the customer, the row is tick · Title · Floor · Unit · step · list · status · ⋯', f.grpHead === "O'Grady <b>Homes</b>" && JSON.stringify(f.pool) === JSON.stringify(['dtick', 'dr-t', 'dr-f', 'dr-u', 'dr-s', 'dr-l', 'dchk', 'dv-more']), f.grpHead + ' ' + JSON.stringify(f.pool));
-      rec('pool row text: title, Floor 1, Unit 2, PALLETED, 📋 list — no WO number on the line, WO + customer in the hover text', /O'Grady <b>Homes<\/b>/.test(f.poolTitle) && /Kitchen WO-G1/.test(f.poolTxt) && /Floor 1/.test(f.poolTxt) && /Unit 2/.test(f.poolTxt) && /PALLETED/.test(f.poolTxt) && f.ls1 === '📋 list' && !/WO-G1(?!\S)/.test(f.poolTxt.replace('Kitchen WO-G1', '')) && /^WO-G1 · /.test(f.poolTitle), f.poolTxt + ' | ' + f.poolTitle);
+      rec('Later row fields in order: tick · WO · Customer · Title · Floor · Unit · step · list · status · ⋯ (Garry 4 Dec: WO on every row)', JSON.stringify(f.later) === JSON.stringify(['dtick', 'dr-w', 'dr-c', 'dr-t', 'dr-f', 'dr-u', 'dr-s', 'dr-l', 'dchk', 'dv-more']), JSON.stringify(f.later));
+      rec('To plan row inside a customer group: the group heading is the customer, the row is tick · WO · Title · Floor · Unit · step · list · status · ⋯', f.grpHead === "O'Grady <b>Homes</b>" && JSON.stringify(f.pool) === JSON.stringify(['dtick', 'dr-w', 'dr-t', 'dr-f', 'dr-u', 'dr-s', 'dr-l', 'dchk', 'dv-more']), f.grpHead + ' ' + JSON.stringify(f.pool));
+      rec('pool row text: WO-G1 first, title, Floor 1, Unit 2, PALLETED, 📋 list; WO + customer in the hover text', /^☐ WO-G1 Kitchen WO-G1/.test(f.poolTxt) && /O'Grady <b>Homes<\/b>/.test(f.poolTitle) && /Kitchen WO-G1/.test(f.poolTxt) && /Floor 1/.test(f.poolTxt) && /Unit 2/.test(f.poolTxt) && /PALLETED/.test(f.poolTxt) && f.ls1 === '📋 list' && /^WO-G1 · /.test(f.poolTitle), f.poolTxt + ' | ' + f.poolTitle);
       rec('a job with no list says so on its row', /no list|＋ List/.test(f.ls2), f.ls2);
-      rec('van row fields in order: tick · Unit · Floor · Title · short step · list · status · ⋯', JSON.stringify(f.van) === JSON.stringify(['dtick', 'fu-un', 'fu-fl', 'dv-t', 'stp-mini', 'dv-ls', 'dchk', 'dv-more']) && /8 PALL/.test(f.vanTxt) && /^WO-G4 · /.test(f.vanTitle), JSON.stringify(f.van) + ' ' + f.vanTxt);
+      rec('van row fields in order: tick · WO · Unit · Floor · Title · short step · list · status · ⋯', JSON.stringify(f.van) === JSON.stringify(['dtick', 'dv-wo', 'fu-un', 'fu-fl', 'dv-t', 'stp-mini', 'dv-ls', 'dchk', 'dv-more']) && /8 PALL/.test(f.vanTxt) && /^WO-G4 · /.test(f.vanTitle), JSON.stringify(f.van) + ' ' + f.vanTxt);
       rec('van cell with one customer: heading once; mixed cell: customer before the title on the line', f.head === 'ASPECT' && /^Glenveagh — Kitchen WO-G8/.test(f.mixed), f.head + ' | ' + f.mixed);
       rec('hand job row: its reference in the step column, no list', /JOB-H1/.test(f.hand) && /Spare doors/.test(f.hand), f.hand);
       rec('customer / title escaped on rows', /^&lt;img/.test(f.g2) && /&lt;b&gt;/.test(f.g1c) && f.x === 0, f.g2 + ' | ' + f.g1c);
@@ -77,6 +77,9 @@ const row = () => ({ id: 'main', nid: 9, settings: { lists: [{ id: 'L1', name: '
     const o = DB.orders.find(x => x.wo === 'WO-G1'); return { sel, place, drag, booked: o.delVeh + '|' + o.delDay };
   });
   rec('tap a pool row → ticked; ⤵ Place shown; drag picks it up; ⤵ Place books it', d2.sel && d2.place > 0 && d2.drag === '["WO-G1"]' && d2.booked === 'CRAFTER|Fri', JSON.stringify(d2));
+  const fl = await p.evaluate(async () => { const i = document.getElementById('dsrch'); i.value = 'WO-G2'; i.oninput.call(i); await new Promise(r => setTimeout(r, 40));
+    const vis = [...document.querySelectorAll('#dpool .dchip')].filter(c => c.style.display !== 'none').map(c => c.dataset.dw); i.value = ''; i.oninput.call(i); return vis; });
+  rec('the filter box finds a row by its WO number (Garry 4 Dec)', JSON.stringify(fl) === '["WO-G2"]', JSON.stringify(fl));
   // ---------- 3. 📦 Shipped from the menu — pool row
   const s1 = await p.evaluate(async () => {
     origStep['WO-G2'] = '8. PALLETED'; origStep['WO-G4'] = '8. PALLETED';
