@@ -5,7 +5,9 @@
 //  R4 a typed new list whose reply is lost; person closes the editor and types it again: one list or two?
 //  R5 two editors for new lists open at once: two different lists, each on its own WO
 // Browser, fake Supabase only. Run: node tests/stage3/flow-attack4-newlist.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 let pass = 0, fail = 0; const rec = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || !d ? '' : '  -> ' + String(d).slice(0, 800))); };
 const CH = 'CAIRN HOMES - CHERRYWOOD PHASE 2';

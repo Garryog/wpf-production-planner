@@ -202,6 +202,7 @@ button.due-tag{cursor:pointer;min-height:26px}button.due-tag:hover{outline:2px s
 .lst-tbl th{background:#f4f6f9;text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--t3);border-bottom:1px solid var(--border)}
 .lst-tbl td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
 .lst-chip{display:inline-block;background:#eef2f8;border:1px solid var(--b2);border-radius:5px;padding:1px 7px;font-size:11px;font-family:monospace;margin:1px 3px 1px 0;white-space:nowrap}
+.lst-chip.lh-bench{white-space:normal;font-family:inherit;max-width:16em;line-height:1.25}
 .lst-chip button{border:none;background:none;cursor:pointer;color:var(--t3);font-size:11px;padding:0 0 0 3px}
 .lst-chip.p-wo,.wl-h .lst-chip.p-wo{background:#f3e8ff;color:#5b21b6;border-color:#c4b5fd} /* a planner P-number: not from Cienapps */
 .lst-done{color:#0d6e46;font-weight:700;font-size:11px;white-space:nowrap}
@@ -214,6 +215,7 @@ button.due-tag{cursor:pointer;min-height:26px}button.due-tag:hover{outline:2px s
 .wl-h .wn{font-size:19px;font-weight:800}
 .wl-h .wd{font-size:13px;opacity:.9}
 .wl-due{background:#e8b931;color:#14335c;font-weight:800;font-size:13px;border-radius:6px;padding:3px 10px;white-space:nowrap}
+.wl-bk{background:#fff;color:#14335c;font-weight:800;font-size:13px;border-radius:6px;padding:3px 10px;overflow-wrap:anywhere}.wl-bk.wl-sent{background:#e0ecff;font-weight:700}
 .wl-h .lst-chip{background:rgba(255,255,255,.95);color:#14335c;border-color:transparent;font-weight:700}
 .wl-tbl{width:100%;border-collapse:collapse;font-size:15px}
 .wl-tbl th{background:#f4f6f9;text-align:left;padding:6px 10px;font-size:11px;text-transform:uppercase;color:var(--t3);border-bottom:1px solid var(--border)}
@@ -696,7 +698,7 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .wl-card{margin-bottom:8px;border-radius:7px}
 .wl-h{padding:5px 10px;gap:8px}
 .wl-h .wn{font-size:16px}.wl-h .wd{font-size:12px}
-.wl-due{font-size:11px;padding:2px 8px}
+.wl-due{font-size:11px;padding:2px 8px}.wl-bk{font-size:11px;padding:2px 8px}
 .wl-h .lst-chip{font-size:10px;padding:1px 5px}
 .wl-chk{width:30px;height:30px;font-size:15px;border-radius:6px}
 .wl-tbl{font-size:13px}
@@ -3426,7 +3428,7 @@ function listSetDone(l,mode,on,by,why){ // sign-off; off = "Undo" on the bench, 
   if(on){markListDone([l.id],mode,by);return;}
   const was=listDone(l.id)[mode];
   if(DB.listDone&&DB.listDone[l.id])delete DB.listDone[l.id][mode];
-  if(why!=null){l.log=(l.log||[]);l.log.push({at:nowISO(),by,what:(mode==='saw'?'Sent back for re-cutting':'Sent back for re-picking')+(was?' (was done '+new Date(was.at).toLocaleDateString('en-IE')+(was.by?' by '+was.by:'')+')':''),why});}
+  if(why!=null||was){l.log=(l.log||[]);l.log.push({at:nowISO(),by,what:(mode==='saw'?'Sent back for re-cutting':'Sent back for re-picking')+(was?' (was done '+new Date(was.at).toLocaleDateString('en-IE')+(was.by?' by '+was.by:'')+')':''),why:why==null?'Undo on the bench':why});}
 }
 function listSetFlag(l,f,on,by){ // f: 'noCut' | 'noFit'
   if(V2()){lqList({t:'done',list:l.id,mode:f==='noCut'?'no_cut':'no_fit',on:!!on,by});return;}
@@ -6105,6 +6107,19 @@ function lpfBarHTML(){
 }
 // An archived list that another list replaced ("Make new list from this"): shown "Superseded (view only)" — no Edit
 function lsSupersededBy(l){if(!V2()||!l||!l.archived||l.tpl)return null;return lsCache().all.find(x=>x.id!==l.id&&!x.tpl&&lsReplOf(x.id)===l.id)||null;}
+// Cutting Lists page (Garry, 2 Dec): where a list stands for the Saw / Stores, so the office can see why it is (not) there
+function lsBenchChip(l){
+  if(!V2()||!l||l.tpl||l.archived)return'';
+  const w=listBenchWhy(l),wc=lsWaitCheck(l)?' (the saw sees it once it is checked)':'',ch=(t,bg,fg)=>`<div><span class="lst-chip lh-bench" style="background:${bg};color:${fg}">${escA(t+(fg==='#0d6e46'?wc:''))}</span></div>`;
+  if(w==='fin')return'';
+  if(listParked(l))return ch('Not on saw/stores — job on hold','#f1f3f6','#5b6b82');
+  if(w==='booked'){const o=listBookWo(l);return ch('On saw/stores: 🚚 booked '+o.delDay+' '+dShort(slotDate(o)),'#e3f6ec','#0d6e46');}
+  if(w==='sent')return ch('On saw/stores: sent','#e3f6ec','#0d6e46');
+  if(w==='snag')return ch('On saw/stores: snag list, deliver by '+fmt(l.deliverBy),'#e3f6ec','#0d6e46');
+  if(w==='started'){const s=['saw','fit'].filter(m=>listStarted(l,m));return ch('On '+(s.length>1?'saw and stores':s[0]==='saw'?'saw':'stores')+': work started','#e3f6ec','#0d6e46');}
+  if(w==='rebook')return ch('On saw/stores: taken off the van — to be rebooked','#fdecea','#a31515');
+  return ch('Not on saw/stores yet — not booked','#fff4d6','#7a5200');
+}
 function lsState(l){if(l.archived)return'archived';if(listFinished(l))return'done';return lsLocked(l)?'live':'draft';}
 const LS_STATE={draft:['Draft','#5b6b82'],live:['Live','#1a56db'],done:['Done','#0d6e46'],archived:['Archived','#8e99ab']};
 function lsHomeLists(allProj){
@@ -6130,8 +6145,8 @@ function lsHomeHTML(){
   const prog=(l,m)=>{const n=m==='saw'?l.saw:l.fit;if(!n)return(m==='saw'?l.noCut:l.noFit)?'n/a':'—';if(listDone(l.id)[m])return'✓';const t=Object.values(rowTicks(l.id)).filter(x=>x.m===m).length;return t+'/'+n;};
   const row=l=>{const sup=lsSupersededBy(l);const[st,col]=sup?['Superseded (view only)','#8e99ab']:LS_STATE[lsState(l)];return `<tr data-lhrow="${escA(l.id)}"${!l.archived&&!l.tpl&&(l.wos||[]).length&&(l.wos||[]).every(woListOk)?' class="lst-ok"':''}><td><b>${escA(l.name)}</b><div class="lh-pj">${lpfTag(l.pid?lsProjName(l.pid)||l.project:'')}</div>${sup?`<div class="lh-sup" style="font-size:11px;color:#5b6b82">replaced by "${escA(sup.name)}"</div>`:''}${l.tpl?' <span class="lst-chip" style="background:#efe7ff;color:#5b21b6">TEMPLATE'+(l.typeName?' · '+escA(l.typeName):'')+'</span>':''}</td>
     <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||'<span style="color:var(--t3)">—</span>'}</td>${lsFuTds(l)}
-    <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
-    <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&lsState(l)==='draft'?` <button class="btn btn-s" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px">➜ Send to saw</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
+    <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}${lsBenchChip(l)}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
+    <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&!l.sentAt&&!listFinished(l)?` <button class="btn btn-s lh-send" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px;font-weight:700;color:#1a56db;border-color:#1a56db" title="Put this list on the Saw and Stores now, even if the job is not booked on a van">➜ Send to saw &amp; stores</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
   return `<div class="exp-panel" id="lh">${pFlagsHTML()}
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
       <div style="font-size:15px;font-weight:700;color:#14335c">📋 Lists — ${ls0.length}</div>
@@ -6187,7 +6202,9 @@ function lsHomeBind(){
   document.querySelectorAll('[data-lhhist]').forEach(b=>b.onclick=()=>lsTplHistory(b.dataset.lhhist));
   document.querySelectorAll('[data-lhview]').forEach(b=>b.onclick=()=>lsViewDlg(b.dataset.lhview));
   document.querySelectorAll('[data-lhchk]').forEach(b=>b.onclick=()=>lsViewDlg(b.dataset.lhchk,{check:true})); // h19: ✓ Check opens the whole list first; only Confirm checks it
-  document.querySelectorAll('[data-lhsend]').forEach(b=>b.onclick=()=>{const l=lsList(b.dataset.lhsend);if(!l)return;lqList({t:'done',list:l.id,mode:'send',on:true,by:whoNow()});render();toast('"'+l.name+'" sent to the saw — later changes make a new revision');});
+  document.querySelectorAll('[data-lhsend]').forEach(b=>b.onclick=()=>{const l=lsList(b.dataset.lhsend);if(!l)return;
+    if(!confirm('Send "'+l.name+'" to the saw and stores?\n\nIt shows on Saw and Stores now, even if the job is not booked on a van. The list locks — later changes make a new revision.'))return;
+    lqList({t:'done',list:l.id,mode:'send',on:true,by:whoNow()});render();toast('"'+l.name+'" sent — it shows on Saw and Stores now. Later changes make a new revision');});
   document.querySelectorAll('[data-lharc]').forEach(b=>b.onclick=()=>{const l=lsList(b.dataset.lharc);if(!l)return;
     if(l.tpl&&!lsTplPinOk())return; // templates: Drawing office or Admin only (Garry Q3)
     if(!confirm('Archive the list "'+l.name+'" ('+(l.project||'')+')? The saw and stores will no longer see it. Nothing is deleted.'))return;
@@ -6304,7 +6321,8 @@ let sawWaitOpen=false;
 function waitListHTML(){
   if(!V2())return'';
   const today=todayLocal();
-  const rows=listsNeeded(true).map(o=>lsNeedInfo(o,today)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')); // earliest "list due by" first
+  // Saw (Garry, 2 Dec): only jobs booked on a van + day
+  const rows=listsNeeded(true).filter(woBooked).map(o=>lsNeedInfo(o,today)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')); // earliest "list due by" first
   if(!rows.length)return'';
   const red=rows.filter(r=>r.onDel),amb=rows.filter(r=>!r.onDel),late=amb.filter(r=>r.late).length;
   const line=({o,cut,due,late,onDel})=>`<div class="wl-drow wait-row" data-waitwo="${escA(o.wo)}" style="${late?'background:#c0392b;color:#fff;':''}border-radius:5px;padding:5px 8px;flex-wrap:wrap"><b>${escA(o.wo)}</b>${stepBadge(o)}<span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-t">${fuHTML(o)}</span><span class="dsh-x">${onDel?'<b>🚚 '+escA(slotLblO(o))+'</b> · ':''}${late?'⚠ OVERDUE · ':''}cut by ${cut?fmt(cut):'—'} · list due by ${due?fmt(due):'—'} · owner ${escA(lsOwnerFor(o))}</span></div>`;
@@ -8536,7 +8554,7 @@ function renderPMV2(app){
 function lsLocked(l){
   if(!l||l.tpl)return false;
   if(l.locked||l.sentAt)return true;
-  const d=listDeadline(l);return !!d&&lsSawDay(d)<=nextWorkDay(todayLocal()); // the saw cuts it today or the next working day
+  const d=listDeadline(l,true);return !!d&&lsSawDay(d)<=nextWorkDay(todayLocal()); // the saw cuts it today or the next working day — the bench's own date (the van day), as the queue (tS1 4i)
 }
 function lsRevInfo(id,mode){
   const r=LST.l.get(id),rev=+((r||{}).rev)||1,ls0=lsLinesOf(id).filter(x=>x.kind!=='hdr'&&(!mode||x.kind===mode));
@@ -8861,8 +8879,14 @@ function lists(){if(V2())return lsCache().all.filter(l=>!l.archived&&!l.tpl);ret
 function listRows(l){if(V2())return lsView(l.id,true).rows;const wb=(DB.listWBs||{})[l.wb];return wb&&wb.sheets&&wb.sheets[l.sheet]?wb.sheets[l.sheet]:[];}
 function listDone(id){if(V2()){const a=lsList(id);return a?a.done:{};}return (DB.listDone||{})[id]||{};}
 function listLead(){return DB.listLead>0?DB.listLead:5;}
-function listDueKey(l){ // earliest due date among tagged WOs — the ONLY thing that orders the queues
+function listDueKey(l,bench){ // earliest due date among tagged WOs — the ONLY thing that orders the queues
   let best='';
+  if(bench&&!l.deliverBy){ // Saw / Stores (Garry 2 Dec): a booked list goes by its van day; a shipped house's old due date is ignored while a live one is left
+    const bk=listBookDay(l);if(bk)return bk;
+    const os=(l.wos||[]).map(w=>DB.orders.find(x=>x.wo===w)).filter(Boolean),live=os.filter(o=>!woFinished(o));
+    (live.length?live:os).forEach(o=>{if(o.dueDate&&(!best||o.dueDate<best))best=o.dueDate;});
+    return best;
+  }
   (l.wos||[]).forEach(w=>{const o=DB.orders.find(x=>x.wo===w);if(o&&o.dueDate&&(!best||o.dueDate<best))best=o.dueDate;});
   if(l.deliverBy&&(!best||l.deliverBy<best))best=l.deliverBy; // V2: a snag list has no WO — its deliver-by date puts it on the saw
   return best;
@@ -8871,14 +8895,14 @@ function listDueKey2(arr){let b='';arr.forEach(l=>{const k=listDueKey(l);if(k&&(
 function listCust(l){for(const w of (l.wos||[])){const o=DB.orders.find(x=>x.wo===w);if(o&&o.customer)return o.customer;}return'';}
 // The factory rule: cutting and fittings must be finished THE DAY BEFORE delivery.
 function todayLocal(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function listDeadline(l){ // calendar day before delivery — local-date arithmetic (UTC ms slipped a day when the clocks change)
-  const d=listDueKey(l);if(!d)return'';
+function listDeadline(l,bench){ // calendar day before delivery — local-date arithmetic (UTC ms slipped a day when the clocks change)
+  const d=listDueKey(l,bench);if(!d)return'';
   const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
   const t=m?new Date(+m[1],+m[2]-1,+m[3],12):new Date(d);if(isNaN(t))return'';
   t.setDate(t.getDate()-1);
   return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
 }
-function listOverdue(l){const dl=listDeadline(l);return !!dl&&dl<todayLocal();}
+function listOverdue(l,bench){const dl=listDeadline(l,bench);return !!dl&&dl<todayLocal();}
 /* Nothing left for the factory: on the Shipped tab, Cienapps step 9/10/11 (stepIsShipped — the one rule), or delivered.
    A job brought back to the board from Shipped is live again (its lists show, it can need a list) until it is
    delivered again or Cienapps moves it on (which ships it again). */
@@ -8903,7 +8927,45 @@ function listParked(l){
   const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));
   return ws.some(o=>o&&isOnHold(o))&&ws.every(o=>!o||isOnHold(o)||woFinished(o));
 }
-function workLists(){return lists().filter(l=>!listParked(l));}
+function workLists(mode){return lists().filter(l=>!listParked(l)&&(!mode||listOnBench(l,mode)));} // mode 'saw' | 'fit': only what is on that bench
+/* Saw and Stores show scheduled work only (Garry, 2 Dec: "Jobs only appear on saw and store page when they are scheduled for
+   delivery. Only other time is when a job is sent directly to saw.") — a display rule, nothing is changed or deleted.
+   Booked = on a van AND a day on Deliveries (the same test as the Deliveries page: ticked, not hidden on hold, van + day);
+   a job ticked but still in "To plan" is not booked. */
+function woBooked(o){return !!(o&&o.delv&&o.delVeh&&o.delDay&&!delHoldOff(o));} // on hold = not booked; shipped is judged by woFinished in the bench rule (Deliveries' shipped hiding, delShipOff, is not used here)
+function listWoObjs(l){return (l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));}
+function listAllFin(l){const ws=listWoObjs(l);return ws.length>0&&ws.every(o=>!o||woFinished(o));} // every tagged house shipped / delivered
+function listBookWos(l){return listWoObjs(l).filter(o=>o&&!woFinished(o)&&woBooked(o));}
+function listBookDay(l){let b='';listBookWos(l).forEach(o=>{const d=slotDate(o);if(d&&(!b||d<b))b=d;});return b;} // earliest van day of its live booked jobs
+function listBookWo(l){const d=listBookDay(l);return d?listBookWos(l).find(o=>slotDate(o)===d):null;}
+// work already started on this side of the bench: signed off, a line ticked, or a line waiting on / released from material
+function listStarted(l,mode){
+  if(listDone(l.id)[mode]||listSideTouched(l,mode))return true;
+  const tk=rowTicks(l.id);if(Object.keys(tk).some(k=>tk[k]&&tk[k].m===mode))return true;
+  return listHoldRows(l,mode).length>0;
+}
+// a side signed off before (or sent back / Undone) — from the list's own history (V2: written by the database; this tablet's
+// unsent sign-off / Undo counts at once). An Undo clears the ticks, so without this the list would vanish (Tester tS1 2c).
+function listSideTouched(l,mode){
+  const re=mode==='saw'?/^(Cut complete|Sent back for re-cutting)/:/^(Fittings picked|Sent back for re-picking)/;
+  if((l.log||[]).some(x=>x&&re.test(String(x.what||''))))return true;
+  return V2()&&LQ.q.some(e=>e&&e.t==='done'&&e.list===l.id&&e.mode===mode);
+}
+// a job a Cienapps date change took off the van (or not delivered) and still waiting to be rebooked: still the bench's work (tS1 3b)
+function woRebook(o){return !!(o&&o.delv&&o.delRebook&&!o.delRebook.back&&!o.delDay&&!delHoldOff(o));}
+// why a list is (or is not) on the Saw / Stores: 'snag' | 'fin' | 'booked' | 'sent' | 'started' | '' (not on)
+function listBenchWhy(l,mode){
+  if(l.deliverBy)return'snag';                 // (c) snag list with a deliver-by date — exactly as before
+  const ws=listWoObjs(l),miss=l.sentAt&&ws.some(o=>!o); // a SENT list whose WO is not in the planner (hand job, typo): missing is not shipped
+  if(miss?ws.every(o=>o&&woFinished(o)):listAllFin(l))return'fin'; // every house shipped: never on the bench, sent or not
+  if(listBookWos(l).length)return'booked';     // (a) a live job booked on a van + day
+  if(ws.some(o=>o&&!woFinished(o)&&woRebook(o)))return'rebook'; // taken off the van by a date change, waiting to be rebooked
+  if(!miss&&listFinished(l))return'fin';       // no job, both sides signed off
+  if(l.sentAt)return'sent';                    // (b) sent directly from Cutting Lists — both sides
+  if(mode?listStarted(l,mode):(listStarted(l,'saw')||listStarted(l,'fit')))return'started'; // (d) nothing started ever silently vanishes
+  return'';
+}
+function listOnBench(l,mode){const w=listBenchWhy(l,mode);return !!w&&w!=='fin';}
 let lstShowFin=false; // library: completed lists hidden unless asked for
 function listsNeeded(soon){ // WOs with NO cutting list tagged. soon = true: only those the floor is waiting on (on the delivery board, due inside the lead time, or at steps 5-8) — the saw / stores line and the Today / Management tiles; default: every live job (s26)
   const tagged=new Set();lists().forEach(l=>(l.wos||[]).forEach(w=>tagged.add(w)));
@@ -9040,22 +9102,24 @@ function phDlg(wo){
 // Saw / Stores: one "Photo list" card per job — tap the photo to open it, ONE tick for the whole job (no per-line ticks)
 // phL(o): a photo job seen as a one-WO list, so it follows exactly the typed lists' date rule (listDeadline / dueToday)
 function phL(o){return{wos:[o.wo]};}
+// Saw / Stores (Garry, 2 Dec): a photo job is on the bench when it is booked on a van + day; once done on a side it stays in that side's DONE
+function phBench(mode){return phJobs().filter(o=>woBooked(o)||!!phDone(o,mode));}
 // the photo jobs still to cut / pick, split like the typed lists: due now (today + overdue) and later / undated
-function phOpen(mode,t){const js=phJobs().filter(o=>!phDone(o,mode)).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999')||woCmp(a,b));
-  return{now:js.filter(o=>dueToday(phL(o),t)),later:js.filter(o=>!dueToday(phL(o),t))};}
+function phOpen(mode,t){const js=phBench(mode).filter(o=>!phDone(o,mode)).sort((a,b)=>(listDueKey(phL(a),true)||'9999').localeCompare(listDueKey(phL(b),true)||'9999')||woCmp(a,b));
+  return{now:js.filter(o=>dueToday(phL(o),t,true)),later:js.filter(o=>!dueToday(phL(o),t,true))};}
 function phCardsHTML(mode,js){
   const saw=mode==='saw';
   if(!js||!js.length)return'';
   return js.map(o=>`<div class="wl-card ph-card" data-phcard="${escA(o.wo)}">
     <div class="wl-h"><div><span class="wn">📷 Photo list</span> <span class="wd">${escA(o.wo)}</span>${stepBadge(o)}${fuHTML(o,'lst-chip')}<div class="wl-wt">${escA(o.title||'')}${o.customer?' · '+escA(o.customer):''}</div></div>
-      ${(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${o.delv&&o.delDay?'DELIVERS '+escA(slotLblO(o)):o.dueDate?'DUE '+fmt(o.dueDate):''}</span>`)(listOverdue(phL(o)))}</div>
+      ${(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${o.delv&&o.delDay?'DELIVERS '+escA(slotLblO(o)):o.dueDate?'DUE '+fmt(o.dueDate):''}</span>`)(listOverdue(phL(o),true))}</div>
     ${movedBanner(o)}${lists().some(l=>(l.wos||[]).includes(o.wo))?'<div class="hold-note">⚠ This job also has a typed list — check with the office before cutting or picking it twice.</div>':''}
     <div class="ph-strip">${phThumbs(o)}</div>
     <div class="wl-act"><span style="font-size:13px;color:var(--t2)">Tap the photo to open it full screen — pinch to zoom. ${saw?'Cut everything on it':'Pick everything on it'}, then tick once.</span>
       <button class="wl-btn" data-phdone="${escA(o.wo)}">${saw?'✓ CUT COMPLETE':'✓ FITTINGS PICKED'}</button></div></div>`).join('');
 }
 function phDoneRows(mode){
-  return phJobs().filter(o=>phDone(o,mode)).sort((a,b)=>String(phDone(b,mode).at).localeCompare(String(phDone(a,mode).at))).map(o=>{const d=phDone(o,mode);
+  return phBench(mode).filter(o=>phDone(o,mode)).sort((a,b)=>String(phDone(b,mode).at).localeCompare(String(phDone(a,mode).at))).map(o=>{const d=phDone(o,mode);
     return `<div class="wl-drow"><b>📷 ${escA(o.wo)}</b>${stepBadge(o)}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="wl-donelbl" style="font-size:13px">✓ ${fmt(d.at)} ${hhmm(d.at)}${d.by?' · '+escA(d.by):''}</span><button class="wl-undo" data-phundo="${escA(o.wo)}">Undo</button></div>`;}).join('');
 }
 function phBindWork(mode){
@@ -9297,7 +9361,7 @@ function renderLists(app){
     e.stopPropagation();
     const[id,wo]=b.dataset.attdo.split('|');const l=lists().find(x=>x.id===id);if(!l)return;
     listTag(l,wo,true);
-    lstAttachOpen=null;lsSched();render();toast(wo+' attached to "'+l.name+'" — it\'s now on the saw and stores queues');
+    lstAttachOpen=null;lsSched();render();toast(wo+' attached to "'+l.name+'"'+((lu=>lu&&(listOnBench(lu,'saw')||listOnBench(lu,'fit')))(lists().find(x=>x.id===id))?' — it is on the saw and stores queues now':' — it shows on the saw and stores when the job is booked on a van, or send it from Cutting Lists'));
   });
   document.querySelectorAll('[data-attsel]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
@@ -9383,7 +9447,7 @@ function nextWorkDay(iso){let d=addDayISO(iso,1);while(!isWorkDay(d))d=addDayISO
 // Last cut-by date that is today's work: a cut-by on a weekend / bank holiday is done the working day before it.
 // ONE rule for the Saw/Stores queue, "Print today" and the sheets panel.
 function cutTodayEnd(t){t=t||todayLocal();return addDayISO(nextWorkDay(t),-1);}
-function dueToday(l,t){const d=listDeadline(l);return !!d&&d<=cutTodayEnd(t);}
+function dueToday(l,t,bench){const d=listDeadline(l,bench);return !!d&&d<=cutTodayEnd(t);}
 // ls: lists to look at; a list counts when its cut-by date is within [fromISO,toISO] ('' = open-ended).
 // opt.cutSince (YYYY-MM-DD): lines/lists finished before that day are left out; lines cut on or after it still count.
 // Lines waiting on material are left out. Dims are mm. Returns {mats:[{mat,m2,sheets,lines,check}],noSize,noQty,lines,sheets}.
@@ -9397,7 +9461,7 @@ function sheetNeed(ls,fromISO,toISO,opt){
   const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:NaN;};
   const by={};let noSize=0,noQty=0,badQty=0,lines=0;
   (ls||[]).forEach(l=>{
-    const d=listDeadline(l);if(!d||(fromISO&&d<fromISO)||(toISO&&d>toISO))return;
+    const d=listDeadline(l,opt.bench);if(!d||(fromISO&&d<fromISO)||(toISO&&d>toISO))return;
     const dn=listDone(l.id).saw,hb=holdsOf(l.id),tk=rowTicks(l.id);
     const oldDone=!!(dn&&since&&day(dn.at)<since); // signed off on an earlier day: only rows released since count
     listRows(l).filter(r=>r.k==='saw').forEach(r=>{
@@ -9428,8 +9492,8 @@ function sheetNeedBox(title,sub,r){
 function sheetNeedHTML(){
   // A cut-by date on a weekend / bank holiday has to be cut on the working day before it: so "today" runs up to the
   // day before the next working day, and "next working day" up to the day before the one after.
-  const t=todayLocal(),nx=nextWorkDay(t),nx2=nextWorkDay(nx),ls2=workLists().filter(l=>!lsWaitCheck(l)),tEnd=cutTodayEnd(t);
-  const a=sheetNeed(ls2,'',tEnd,{cutSince:t}),b=sheetNeed(ls2,nx,addDayISO(nx2,-1),{cutSince:t});
+  const t=todayLocal(),nx=nextWorkDay(t),nx2=nextWorkDay(nx),ls2=workLists('saw').filter(l=>!lsWaitCheck(l)),tEnd=cutTodayEnd(t);
+  const a=sheetNeed(ls2,'',tEnd,{cutSince:t,bench:true}),b=sheetNeed(ls2,nx,addDayISO(nx2,-1),{cutSince:t,bench:true});
   const short=iso=>new Date(iso+'T12:00:00').toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
   return `<div class="sn-wrap">${sheetNeedBox('today','incl. overdue'+(tEnd>t?' + cut-by to '+short(tEnd)+' (not a working day)':''),a)}${sheetNeedBox('next working day',new Date(nx+'T12:00:00').toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'}),b)}</div>
     <div class="sn-ft" style="margin:-8px 0 12px">Full ${SHEET_M2} m² boards + ${Math.round(SHEET_WASTE*100)}% for offcuts, rounded up. Lines already cut today still count; lines waiting on material don't.</div>`;
@@ -9626,18 +9690,18 @@ function printLabels(lsArr,mode){
 function renderWorkList(app,mode){
   const cfg=mode==='saw'?{icon:'🪚',title:'SAW — Cutting Queue',done:'✓ CUT COMPLETE',cnt:l=>l.saw||0}
                         :{icon:'🧰',title:'STORES — Fittings Queue',done:'✓ FITTINGS PICKED',cnt:l=>l.fit||0};
-  const rel=workLists().filter(l=>cfg.cnt(l)>0&&!(mode==='saw'&&lsWaitCheck(l))); // the saw never sees a list waiting for its check (Garry, 4 Nov)
+  const rel=workLists(mode).filter(l=>cfg.cnt(l)>0&&!(mode==='saw'&&lsWaitCheck(l))); // the saw never sees a list waiting for its check (Garry, 4 Nov); only booked / sent / started lists (Garry, 2 Dec)
   const todayISO=todayLocal();
-  const srtDue=(a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999');
+  const srtDue=(a,b)=>(listDueKey(a,true)||'9999').localeCompare(listDueKey(b,true)||'9999');
   const relRows=l=>listHoldRows(l,mode,'rel').length;
   const open=rel.filter(l=>!listDone(l.id)[mode]||relOpen(l,mode)).sort(srtDue);
   const closed=rel.filter(l=>listDone(l.id)[mode]&&!relOpen(l,mode)).sort((a,b)=>String(listDone(b.id)[mode].at).localeCompare(String(listDone(a.id)[mode].at)));
   // The bench sees TODAY's work plus anything not cleared from past days — nothing else.
-  const dueNow=open.filter(l=>dueToday(l,todayISO));                              // cut/pick by today, incl. overdue + cut-by on the non-working days ahead
-  const upcoming=open.filter(l=>listDeadline(l)&&!dueToday(l,todayISO));           // later days — hidden unless peeked
-  const undated=open.filter(l=>!listDeadline(l));                                  // no delivery date yet (office to tag)
+  const dueNow=open.filter(l=>dueToday(l,todayISO,true));                         // cut/pick by today, incl. overdue + cut-by on the non-working days ahead
+  const upcoming=open.filter(l=>listDeadline(l,true)&&!dueToday(l,todayISO,true)); // later days — hidden unless peeked
+  const undated=open.filter(l=>!listDeadline(l,true));                             // no delivery date yet (office to tag)
   const holdModes=mode==='saw'?['saw']:['fit','saw']; // stores books material in, so it can release saw holds too
-  const nHold=allHolds(holdModes,'hold').length;
+  const nHold=allHolds(holdModes,'hold',true).length;
   const visAll=(wlShowDone||wlShowHold)?[]:(wlShowUpcoming?[...dueNow,...upcoming,...undated]:dueNow);
   // photo-list jobs follow the same rule: due now on the TO DO, later days behind "Work ahead", the Customer filter applies
   const phO=phOpen(mode,todayISO),phAll=(wlShowDone||wlShowHold)?[]:(wlShowUpcoming?[...phO.now,...phO.later]:phO.now);
@@ -9646,13 +9710,13 @@ function renderWorkList(app,mode){
   if(wlCust&&!custs.includes(wlCust))wlCust='';
   const visible=wlCust?visAll.filter(l=>(listCust(l)||'(no customer)')===wlCust):visAll;
   const phVis=wlCust?phAll.filter(o=>phCu(o)===wlCust):phAll,phCards=phCardsHTML(mode,phVis);
-  const nNow=dueNow.length+phO.now.length,nOd=dueNow.filter(listOverdue).length+phO.now.filter(o=>listOverdue(phL(o))).length,nLater=upcoming.length+undated.length+phO.later.length;
+  const nNow=dueNow.length+phO.now.length,nOd=dueNow.filter(l=>listOverdue(l,true)).length+phO.now.filter(o=>listOverdue(phL(o),true)).length,nLater=upcoming.length+undated.length+phO.later.length;
   [...wlSel].forEach(id=>{if(!visible.some(l=>l.id===id))wlSel.delete(id);}); // selections only valid while visible in the queue
   const selLists=visible.filter(l=>wlSel.has(l.id));
-  const woChips=l=>(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wl-wo">${woChip(w)}${o&&fuLbl(o)?fuHTML(o,'lst-chip'):''}${o&&o.title?`<div class="wl-wt">${escA(o.title)}</div>`:''}</div>`;}).join('');
-  const card=(l,isDone)=>{const dn=listDone(l.id)[mode];const due=listDueKey(l);const relOnly=!isDone&&!!dn&&relOpen(l,mode);const nh=listHoldRows(l,mode,'hold').length;return `<div class="wl-card${isDone?' cdone':''}">
+  const woChips=l=>(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wl-wo">${woChip(w)}${o&&woFinished(o)?'<span class="lst-chip wl-shp" style="background:#e5e7eb;color:#4b5563" title="This house has shipped — nothing to do for it">SHIPPED</span>':''}${o&&fuLbl(o)?fuHTML(o,'lst-chip'):''}${o&&o.title?`<div class="wl-wt">${escA(o.title)}</div>`:''}</div>`;}).join('');
+  const card=(l,isDone)=>{const dn=listDone(l.id)[mode];const due=listDueKey(l,true),bk=listBookWo(l);const relOnly=!isDone&&!!dn&&relOpen(l,mode);const nh=listHoldRows(l,mode,'hold').length;return `<div class="wl-card${isDone?' cdone':''}">
     <div class="wl-h"><div style="display:flex;gap:10px;align-items:flex-start">${!isDone?`<button class="wl-chk${wlSel.has(l.id)?' on':''}" data-wlsel="${escA(l.id)}" title="Select for batch cutting across houses">${wlSel.has(l.id)?'✓':''}</button>`:''}<div><span class="wn">${escA(l.name)}</span> <span class="wd">${escA(l.project||'')}${(c=>c&&c!==l.project?' · '+escA(c):'')(listCust(l))}</span><div>${woChips(l)}</div></div></div>
-    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l)):'<span class="wd">no delivery date yet</span>'}</div>
+    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l,true))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l,true)):'<span class="wd">no delivery date yet</span>'}${bk?`<span class="wl-bk">🚚 ${escA(slotLblO(bk))}</span>`:listWoObjs(l).some(o=>o&&!woFinished(o)&&woRebook(o))?'<span class="wl-bk wl-rebook" style="background:#c0392b;color:#fff">🚚 taken off the van — to be rebooked</span>':l.sentAt&&!l.deliverBy?'<span class="wl-bk wl-sent">➜ sent to the saw — not booked on a van yet</span>':''}</div>
     ${pTwinWarn(l.wos)}${movedBanners(l.wos)}${relOnly?`<div class="rel-note">▶ MATERIAL HAS ARRIVED — ${relRows(l)} row${relRows(l)!==1?'s':''} released from the waiting list. The rest of this house was done ${new Date(dn.at).toLocaleDateString('en-IE')}${dn.by?' by '+escA(dn.by):''}.</div>`:''}
     ${lsRevBannerBoth(l)}${lsRevBanner(l,mode)}${V2()?((t,sc)=>t.length||sc||lsIssuedHTML(l)?`<div class="chk-bar">${lsIssuedHTML(l)}${sc}${lsTbcChip(t,true)}</div>`:'')(lsTbc(lsView(l.id).rows),specChip(l.pid,true)):''}
     ${nh?`<div class="hold-note">⏸ ${nh} row${nh!==1?'s':''} waiting on ${mode==='saw'?'material':'stock'} — ${mode==='saw'?'cut':'pick'} the rest and tap ${cfg.done}; the waiting rows come back when released.</div>`:''}
@@ -9683,7 +9747,7 @@ function renderWorkList(app,mode){
       <button id="wl-tab-done" class="${wlShowDone?'on':''}">✓ DONE — ${closed.length}</button>
       <span class="wl-print"><button id="wl-pr1" title="Paper fallback — today's work and anything overdue, with tick boxes and initials">🖨 Print today</button><button id="wl-pr3" title="Paper fallback for a longer outage — the next 3 days">🖨 Next 3 days</button></span>
     </div>
-    ${wlShowHold?`<div class="wl-hint">Rows parked because ${mode==='saw'?'the material':'stock'} isn't in. When it arrives, tap <b>ARRIVED — RELEASE</b> and the rows go straight back on the ${mode==='saw'?'saw':'stores'} queue as due work.</div>`+holdBookHTML(holdModes):wlShowDone?doneScreen():`
+    ${wlShowHold?`<div class="wl-hint">Rows parked because ${mode==='saw'?'the material':'stock'} isn't in. When it arrives, tap <b>ARRIVED — RELEASE</b> and the rows go straight back on the ${mode==='saw'?'saw':'stores'} queue as due work.</div>`+holdBookHTML(holdModes,true):wlShowDone?doneScreen():`
     ${mode==='saw'?sawNewListHTML(open)+waitListHTML()+sheetNeedHTML():''}
     ${custs.length>1?`<div class="wl-cust"><span>Customer:</span><button class="${!wlCust?'on':''}" data-wlc="">All · ${visAll.length+phAll.length}</button>${custs.map(c=>`<button class="${wlCust===c?'on':''}" data-wlc="${escA(c)}">${escA(c)} · ${nCu(c)}</button>`).join('')}</div>`:''}
     ${visible.length>1?`<div style="font-size:12px;color:var(--t3);margin:-4px 0 10px">Cutting several houses together? Tick the box on each list for a combined table with per-house quantities and location labels.</div>`:''}
@@ -9692,7 +9756,7 @@ function renderWorkList(app,mode){
       <button class="btn3" id="wl-lblsel">🏷 Labels for selected</button>
       <button class="btn3" id="wl-clrsel">✕ Clear</button></div>`:''}
     ${phCards}
-    ${visible.length?visible.map(l=>card(l,false)).join(''):phCards?'':`<div class="flr-none">Nothing to ${mode==='saw'?'cut':'pick'} for today — all clear ✓${upcoming.length+phO.later.length?`<div style="font-size:13px;margin-top:6px;color:var(--t3)">${upcoming.length+phO.later.length} list${upcoming.length+phO.later.length!==1?'s':''} due on later days</div>`:''}</div>`}
+    ${visible.length?visible.map(l=>card(l,false)).join(''):phCards?'':!(nNow+nLater)&&!wlCust?`<div class="flr-none wl-empty">Nothing scheduled — lists appear here when the job is booked on a van on 🚚 Deliveries, or when a list is sent to the saw.</div>`:`<div class="flr-none">Nothing to ${mode==='saw'?'cut':'pick'} for today — all clear ✓${upcoming.length+phO.later.length?`<div style="font-size:13px;margin-top:6px;color:var(--t3)">${upcoming.length+phO.later.length} list${upcoming.length+phO.later.length!==1?'s':''} due on later days</div>`:''}</div>`}
     ${nLater?`<div style="text-align:center;margin:12px 0"><button class="btn btn-s" id="wl-upc">${wlShowUpcoming?'▴ Hide later days':'▾ Work ahead — show '+nLater+' list'+(nLater!==1?'s':'')+' due on later days'}</button></div>`:''}`}
     <div class="flr-ft">Last update ${hhmm(new Date().toISOString())}</div></div>`;
   const wtg=document.getElementById('wait-tog');if(wtg)wtg.onclick=()=>{sawWaitOpen=!sawWaitOpen;render();};
@@ -9706,7 +9770,7 @@ function renderWorkList(app,mode){
   const pr3=document.getElementById('wl-pr3');if(pr3)pr3.onclick=()=>printWorkList(mode,3);
   if(mode==='fit')dkBarBind();
   phBindWork(mode);
-  if(wlShowHold)bindHoldBook(holdModes,(what,cb)=>pickName(mode,what,cb));
+  if(wlShowHold)bindHoldBook(holdModes,(what,cb)=>pickName(mode,what,cb),true);
   document.querySelectorAll('[data-wlhold]').forEach(b=>b.onclick=()=>{const l=lists().find(x=>x.id===b.dataset.wlhold);if(l)openHold(l,mode);});
   document.querySelectorAll('[data-wlc]').forEach(b=>b.onclick=()=>{wlCust=b.dataset.wlc;render();});
   // Per-row tick: the device's remembered name goes on the row (asked once); the last row ticked signs the house off
@@ -10045,7 +10109,9 @@ async function dkSendDlg(){
   const v2=V2();
   const ov=lsDlg('<div id="dk-body"><div style="font-weight:800;color:#14335c;font-size:17px">🚚 Send to site</div><div style="padding:10px 0;color:var(--t3)">Loading…</div></div>',980);
   ov.id='dk-send-dlg';
-  const S={pr:null,rows:[],sent:{},sel:new Map(),free:[],site:'',instr:'',msg:'',bad:{},busy:false,cid:'',pend:'',loading:false};
+  const S={pr:null,rows:[],sent:{},sel:new Map(),free:[],site:'',instr:'',msg:'',bad:{},busy:false,cid:'',pend:'',loading:false,shp:false};
+  // (Garry, 2 Dec) lines of lists whose jobs have all shipped are hidden unless "Include shipped jobs" is ticked
+  const vis=()=>S.shp?S.rows:S.rows.filter(o=>!listAllFin(o.l)),nShp=()=>S.rows.filter(o=>listAllFin(o.l)).length;
   // pend: the tap id of a Make docket whose reply was lost. Edits don't clear it; the next tap first asks the database
   // whether that docket landed (A5b: an edit after a lost reply used to make a second docket).
   if(v2&&!LST.loaded){try{await lsLoad();}catch(e){}}
@@ -10064,7 +10130,7 @@ async function dkSendDlg(){
     const rows=dkProjLines(S.pr.id);S.sent=await dkSentFor(rows.map(o=>o.x.id));S.rows=rows.filter(o=>left(o)!==0);};
   const draw=()=>{
     const ch=dkProjChoices(),E=escA,pr=S.pr;
-    const tick=S.rows.filter(o=>S.sel.has(o.x.id)).length,nf=S.free.filter(f=>f.item.trim()).length;
+    const tick=vis().filter(o=>S.sel.has(o.x.id)).length,nf=S.free.filter(f=>f.item.trim()).length;
     const row=o=>{const x=o.x,s=S.sent[x.id],tot=dkNum(x.qty),lf=left(o),wait=o.st==='waiting',on=S.sel.has(x.id),spec=[x.material,lsEdgeTxt(x),x.note].map(v=>String(v||'').trim()).filter(Boolean).join(' · ');
       return `<tr class="${wait?'dk-wait':on?'dk-on':''}" data-dkrow="${E(x.id)}"><td class="dk-c">${wait?'':`<input type="checkbox" class="dk-chk" data-dksel="${E(x.id)}"${on?' checked':''} aria-label="Send">`}</td>
         <td data-l="WO" class="dk-nw">${E(woPTxt(o.info.wo))||'—'}</td><td data-l="Floor">${E(o.info.floor)}</td><td data-l="Unit">${E(o.info.unit)}</td><td data-l="Title" class="dk-ti" title="${E(o.info.title)}">${E(o.info.title)}</td>
@@ -10079,10 +10145,11 @@ async function dkSendDlg(){
       <label class="dk-f" for="dk-proj">Project</label><select id="dk-proj" class="dk-in"><option value="">— pick the project —</option>${ch.map(p=>`<option value="${E(v2?p.id:p.name)}"${pr&&(v2?p.id===pr.id:p.name===pr.name)?' selected':''}>${E(p.name)}${p.customer&&p.customer!==p.name?' — '+E(p.customer):''}</option>`).join('')}</select>
       ${!pr?'':`<div class="dk-two"><div><label class="dk-f" for="dk-site">Deliver to (site address)</label><textarea id="dk-site" class="dk-in" rows="2" placeholder="Site address">${E(S.site)}</textarea></div>
         <div><label class="dk-f" for="dk-instr">Delivery instructions</label><textarea id="dk-instr" class="dk-in" rows="2" placeholder="e.g. Block C, ground floor — ask for the site foreman">${E(S.instr)}</textarea></div></div>
-      ${v2?`<div class="dk-h">Fittings not yet got out${S.loading?' — loading…':' · '+S.rows.length}</div>
-        ${S.rows.length?`<div style="margin:2px 0 4px"><button class="btn btn-s" id="dk-all" style="font-size:12px">Tick all ready</button> <button class="btn btn-s" id="dk-none" style="font-size:12px">Untick all</button></div>
-        <table class="lst-tbl dk-tbl"><thead><tr><th></th><th>WO</th><th>Floor</th><th>Unit</th><th>Title</th><th>Item</th><th>Spec</th><th>Send</th><th>Sent</th></tr></thead><tbody>${S.rows.map(row).join('')}</tbody></table>`
-        :S.loading?'':'<div style="font-size:13px;color:var(--t3);padding:6px 0">No fittings left to send on this project\'s lists.</div>'}`:''}
+      ${v2?`<div class="dk-h">Fittings not yet got out${S.loading?' — loading…':' · '+vis().length}</div>
+        ${!S.loading&&nShp()?`<label class="dk-shp" style="display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="dk-shp"${S.shp?' checked':''}> Include shipped jobs (${nShp()} line${nShp()!==1?'s':''})</label>`:''}
+        ${vis().length?`<div style="margin:2px 0 4px"><button class="btn btn-s" id="dk-all" style="font-size:12px">Tick all ready</button> <button class="btn btn-s" id="dk-none" style="font-size:12px">Untick all</button></div>
+        <table class="lst-tbl dk-tbl"><thead><tr><th></th><th>WO</th><th>Floor</th><th>Unit</th><th>Title</th><th>Item</th><th>Spec</th><th>Send</th><th>Sent</th></tr></thead><tbody>${vis().map(row).join('')}</tbody></table>`
+        :S.loading?'':`<div style="font-size:13px;color:var(--t3);padding:6px 0">No fittings left to send on this project's lists${nShp()&&!S.shp?' (except on shipped jobs)':''}.</div>`}`:''}
       <div class="dk-h">${v2?'Items not on a list (typed)':'Items'}</div>
       <table class="lst-tbl dk-tbl dk-ftbl"><thead><tr><th></th><th>WO</th><th>Floor</th><th>Unit</th><th>Title</th><th>Item</th><th>Spec</th><th>Qty</th><th></th></tr></thead><tbody>${S.free.map(fr).join('')}</tbody></table>
       <datalist id="dk-wos">${dkWosFor(pr).map(w=>`<option value="${E(w)}">`).join('')}</datalist>
@@ -10100,14 +10167,15 @@ async function dkSendDlg(){
     b.querySelectorAll('[data-dkf]').forEach(inp=>inp.oninput=()=>{const[i,k]=inp.dataset.dkf.split('|');S.free[+i][k]=inp.value;S.cid='';
       if(k==='wo'){const o=DB.orders.find(x=>x.wo===inp.value.trim()),f=S.free[+i];if(o){const tr=inp.closest('tr');[['floor',fuF(o)],['unit',fuU(o)],['title',o.title||'']].forEach(([kk,v])=>{if(!f[kk]){f[kk]=String(v||'');const e=tr.querySelector('[data-dkf="'+i+'|'+kk+'"]');if(e)e.value=f[kk];}});}}
       upd();});
-    const all=b.querySelector('#dk-all');if(all)all.onclick=()=>{keep();S.rows.forEach(o=>{if(o.st!=='waiting'&&!S.sel.has(o.x.id)){const q=b.querySelector('[data-dkq="'+o.x.id+'"]');S.sel.set(o.x.id,q?q.value:'');}});S.cid='';draw();};
+    const shp=b.querySelector('#dk-shp');if(shp)shp.onchange=()=>{keep();S.shp=shp.checked;if(!S.shp)S.rows.forEach(o=>{if(listAllFin(o.l))S.sel.delete(o.x.id);});S.cid='';draw();};
+    const all=b.querySelector('#dk-all');if(all)all.onclick=()=>{keep();vis().forEach(o=>{if(o.st!=='waiting'&&!S.sel.has(o.x.id)){const q=b.querySelector('[data-dkq="'+o.x.id+'"]');S.sel.set(o.x.id,q?q.value:'');}});S.cid='';draw();};
     const none=b.querySelector('#dk-none');if(none)none.onclick=()=>{keep();S.sel.clear();S.cid='';draw();};
     const af=b.querySelector('#dk-addf');if(af)af.onclick=()=>{keep();S.free.push(freeBlank());draw();};
     const mk=b.querySelector('#dk-make');if(mk)mk.onclick=()=>{keep();make();};
   };
   const make=()=>{
     if(S.busy||!S.pr)return;
-    const items=[...S.rows.filter(o=>S.sel.has(o.x.id)).map(o=>({line_id:o.x.id,qty:String(S.sel.get(o.x.id)||'').trim()||(dkNum(o.x.qty)==null?'1':''),wo:o.info.wo,floor:o.info.floor,unit:o.info.unit,title:o.info.title})),
+    const items=[...vis().filter(o=>S.sel.has(o.x.id)).map(o=>({line_id:o.x.id,qty:String(S.sel.get(o.x.id)||'').trim()||(dkNum(o.x.qty)==null?'1':''),wo:o.info.wo,floor:o.info.floor,unit:o.info.unit,title:o.info.title})),
       ...S.free.filter(f=>f.item.trim()).map(f=>({item:f.item.trim(),qty:f.qty.trim(),wo:f.wo.trim(),floor:f.floor.trim(),unit:f.unit.trim(),title:f.title.trim(),spec:f.spec.trim()}))];
     if(!items.length){S.msg='Tick or type at least one item.';draw();return;}
     const noQ=items.find(i=>!i.line_id&&!i.qty);if(noQ){S.msg='Type how many for "'+noQ.item+'".';draw();return;}
@@ -10158,19 +10226,20 @@ function renderDash(app){
   const loadedNotGone=all.filter(o=>st(o)==='load');
   const missed=gone.filter(o=>st(o)!=='deliv');
   const val=a=>a.reduce((s,o)=>s+(+o.value||0),0);
-  const sawOpen=workLists().filter(l=>(l.saw||0)>0&&!listDone(l.id).saw);
-  const sawDone=workLists().filter(l=>(l.saw||0)>0&&listDone(l.id).saw);
-  const fitOpen=workLists().filter(l=>(l.fit||0)>0&&!listDone(l.id).fit);
-  const fitDone=workLists().filter(l=>(l.fit||0)>0&&listDone(l.id).fit);
+  const wlS=workLists('saw'),wlF=workLists('fit'); // only what is on the Saw / Stores (booked, sent or started — Garry, 2 Dec)
+  const sawOpen=wlS.filter(l=>(l.saw||0)>0&&!listDone(l.id).saw);
+  const sawDone=wlS.filter(l=>(l.saw||0)>0&&listDone(l.id).saw);
+  const fitOpen=wlF.filter(l=>(l.fit||0)>0&&!listDone(l.id).fit);
+  const fitDone=wlF.filter(l=>(l.fit||0)>0&&listDone(l.id).fit);
   const needed=listsNeeded(true);
-  const srt=(a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999');
+  const srt=(a,b)=>(listDueKey(a,true)||'9999').localeCompare(listDueKey(b,true)||'9999');
   const tile=(n,lbl,sub,color)=>`<div class="dsh-tile" style="border-top:4px solid ${color}"><div class="dsh-n" style="color:${color}">${n}</div><div class="dsh-l">${lbl}</div>${sub?`<div class="dsh-s">${sub}</div>`:''}</div>`;
   const jrow=o=>`<div class="dsh-row"><b>${escA(o.wo)}</b>${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${escA(slotLblO(o))}</span></div>`;
   const panel=(title,color,rows,empty)=>`<div class="dsh-p"><div class="dsh-ph" style="background:${color}">${title}</div>${rows.length?rows.join(''):`<div class="dsh-row" style="color:var(--t3);font-style:italic">${empty}</div>`}</div>`;
   const perf=weekPerf(liveWeekJobs(),todayIx);
   const movedJ=all.filter(o=>(o.delMoves||[]).length);
   const neverJ=gone.filter(o=>!o.delLoadedAt&&!o.delDispAt&&!o.delDelivAt&&!o.delDone);
-  const held=allHolds(['saw','fit'],'hold');
+  const held=allHolds(['saw','fit'],'hold',true);
   app.innerHTML=`<div class="dsh">
     <div class="dsh-tiles">
       ${tile(perf.pct===null?'—':perf.pct+'%','ON TIME THIS WEEK',perf.due?perf.onTime+' of '+perf.due+' due so far':'nothing due yet',perf.pct!==null&&perf.pct<90?'#c0392b':'#0d6e46')}
@@ -10183,8 +10252,8 @@ function renderDash(app){
       ${tile(loadedNotGone.length,'LOADED IN YARD','on a van, not yet dispatched','#8a6d00')}
       ${tile(delivered.length,'DELIVERED','this week · €'+Math.round(val(delivered)).toLocaleString(),'#0d6e46')}
       ${tile(planned.length,'ON DELIVERY BOARD','planned this week · €'+Math.round(val(planned)).toLocaleString(),'#14335c')}
-      ${tile(sawOpen.length,'CUTTING LISTS OPEN',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(sawOpen.filter(listOverdue).length)+sawDone.length+' cut complete','#7c5cd6')}
-      ${tile(fitOpen.length,'FITTINGS TO PICK',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(fitOpen.filter(listOverdue).length)+fitDone.length+' picked','#0e7490')}
+      ${tile(sawOpen.length,'CUTTING LISTS OPEN',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(sawOpen.filter(l=>listOverdue(l,true)).length)+sawDone.length+' cut complete','#7c5cd6')}
+      ${tile(fitOpen.length,'FITTINGS TO PICK',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(fitOpen.filter(l=>listOverdue(l,true)).length)+fitDone.length+' picked','#0e7490')}
       ${V2()?(n=>tile(n,'LISTS LATE','past the list due date',n?'#c0392b':'#5b6b82'))(needed.filter(o=>lsNeedInfo(o).late).length)+(n=>tile(n,'LISTS TO ISSUE','processed or due soon, no cutting list',n?'#d4880f':'#5b6b82'))(needed.filter(o=>!lsNeedInfo(o).late).length)
         :tile(needed.length,'LISTS MISSING','jobs scheduled with no cutting list',needed.length?'#c0392b':'#5b6b82')}
     </div>
@@ -10192,8 +10261,8 @@ function renderDash(app){
       ${panel('⚠ MISSED — planned for a day already gone, not delivered','#c0392b',missed.sort((a,b)=>slotDate(a).localeCompare(slotDate(b))).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#c0392b;font-weight:800">${escA(o.delDay+' '+dShort(slotDate(o)))} · ${st(o)?dStageLbl[st(o)]:'NEVER LOADED'}</span></div>`),'None — every planned delivery is on time ✓')}
       ${panel('🚚 ON TRUCKS NOW','#1450a8',onTruck.map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${escA(vehLbl(o.delVeh)||'')} · out since ${dStageTime(o)}</span></div>`),'Nothing out for delivery right now')}
       ${panel('✓ DELIVERED THIS WEEK','#0d6e46',delivered.sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||''))).slice(0,20).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}</span></div>`),'No confirmed deliveries yet this week')}
-      ${panel('🪚 CUTTING — next up (cut by the day before delivery)','#7c5cd6',sawOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l)?(listOverdue(l)?`<span style="color:#c0392b;font-weight:800">cut by ${fmt(listDeadline(l))} — OVERDUE</span>`:'cut by '+fmt(listDeadline(l))):'no date'}</span></div>`),'Cutting queue is clear ✓')}
-      ${panel('🧰 STORES — next up (pick by the day before delivery)','#0e7490',fitOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l)?(listOverdue(l)?`<span style="color:#c0392b;font-weight:800">pick by ${fmt(listDeadline(l))} — OVERDUE</span>`:'pick by '+fmt(listDeadline(l))):'no date'}</span></div>`),'Stores queue is clear ✓')}
+      ${panel('🪚 CUTTING — next up (cut by the day before delivery)','#7c5cd6',sawOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l,true)?(listOverdue(l,true)?`<span style="color:#c0392b;font-weight:800">cut by ${fmt(listDeadline(l,true))} — OVERDUE</span>`:'cut by '+fmt(listDeadline(l,true))):'no date'}</span></div>`),'Cutting queue is clear ✓')}
+      ${panel('🧰 STORES — next up (pick by the day before delivery)','#0e7490',fitOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l,true)?(listOverdue(l,true)?`<span style="color:#c0392b;font-weight:800">pick by ${fmt(listDeadline(l,true))} — OVERDUE</span>`:'pick by '+fmt(listDeadline(l,true))):'no date'}</span></div>`),'Stores queue is clear ✓')}
       ${panel('📋 LISTS MISSING — scheduled, no cutting list','#c0392b',needed.slice(0,8).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${fmt(o.dueDate)}</span></div>`),'Every scheduled job has its list ✓')}
       ${panel('🔁 MOVED THIS WEEK — why, and who','#5b6b82',movedJ.map(o=>{const m=o.delMoves[o.delMoves.length-1];const lb=k=>{const[v,d,w]=String(k||'').split('|');return d?slotLbl(v,d,w):'pool';};return `<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(lb(m.from))} → ${escA(lb(m.to))}</span><span class="dsh-x"><b>${escA(m.why||'—')}</b> · ${escA(m.by||'')}${o.delMoves.length>1?' · '+o.delMoves.length+' moves':''}</span></div>`;}),'No deliveries moved this week')}
       ${panel('◐ PARTIAL RUNS — some drops not delivered','#c0392b',perf.partial.map(r=>`<div class="dsh-row"><b>${escA(slotLbl(r.v,r.d))}</b><span class="dsh-t">${r.made.length} delivered · <b style="color:#b42318">${r.missed.length} not</b>: ${r.missed.map(j=>escA(j.wo)).join(', ')}</span><span class="dsh-x">${r.missed.map(j=>j.mw&&j.mw.why?escA(j.mw.why):'').filter(Boolean).join(' · ')||'<span style="color:#b42318">reason needed</span>'}</span></div>`),'No partial runs this week ✓')}
@@ -13515,9 +13584,9 @@ function woReady(wo){
 const RDY_LBL={green:'READY',amber:'PART READY',red:'NOT READY'};
 
 /* ---------- Waiting on material: per-row holds, released by Saw, Stores, Office or Production ---------- */
-function allHolds(modes,st){
+function allHolds(modes,st,bench){ // bench: the Saw / Stores WAITING (and the Management tile) — rows of lists on the bench only (Garry, 2 Dec: never a shipped job)
   const out=[];
-  lists().forEach(l=>Object.entries(holdsOf(l.id)).forEach(([k,v])=>{if(modes.includes(v.m)&&(!st||v.st===st)&&!(v.st==='hold'&&rowTicked(l.id,k)))out.push({l,k,v});}));
+  lists().forEach(l=>Object.entries(holdsOf(l.id)).forEach(([k,v])=>{if(modes.includes(v.m)&&(!st||v.st===st)&&!(v.st==='hold'&&rowTicked(l.id,k))&&(!bench||listOnBench(l,v.m)))out.push({l,k,v});}));
   return out;
 }
 function holdRows(l,keys,mode,by){
@@ -13579,19 +13648,19 @@ function openHold(l,mode){
   };
 }
 /* The waiting book, grouped by material so one delivery of board releases every job it unblocks */
-function holdBookHTML(modes){
-  const hs0=allHolds(modes,'hold'),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
+function holdBookHTML(modes,bench){
+  const hs0=allHolds(modes,'hold',bench),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
   const hid=gk=>hs0.length-hs.length?hs0.filter(x=>matKey(holdGrp(x))===gk).length-grp[gk].a.length:0; // same material, other projects (filter on)
   if(!hs.length)return `<div class="flr-none">Nothing waiting on material ✓</div>`;
   const grp={};hs.forEach(x=>{const n=holdGrp(x),gk=matKey(n);(grp[gk]=grp[gk]||{n,a:[]}).a.push(x);}); // same board, any case/spacing = one group (first spelling shown)
   return Object.keys(grp).sort().map(gk=>{const g=grp[gk].n,a=grp[gk].a;return `<div class="hold-grp">
     <div class="hold-gh"><span>${escA(g)} — ${a.length} row${a.length!==1?'s':''} waiting${hid(gk)?` <span class="hold-hid" style="font-size:12px;color:#b42318;font-weight:700">(${hid(gk)} more hidden in other projects — they stay parked)</span>`:''}</span><button class="wl-btn" data-relg="${escA(g)}" style="padding:10px 18px;font-size:15px">▶ ARRIVED — RELEASE ALL</button></div>
-    ${a.map(x=>`<div class="wl-drow"><b>${escA(x.l.name)}</b><span class="dsh-t">${escA(x.v.item||'')} ×${escA(x.v.qty)}${x.v.L||x.v.W?' · '+escA(x.v.L)+' × '+escA(x.v.W):''}</span>${pj?lpfTag(x.l.pid?lsProjName(x.l.pid)||x.l.project:''):''}<span class="dsh-c">${escA(listCust(x.l))}</span><span class="dsh-x">since ${new Date(x.v.at).toLocaleDateString('en-IE',{day:'numeric',month:'short'})}${x.v.by?' · '+escA(x.v.by):''}${listDueKey(x.l)?' · delivers '+fmt(listDueKey(x.l)):''}</span><button class="wl-undo" data-rel1="${escA(x.l.id)}|${escA(x.k)}">Release</button></div>`).join('')}
+    ${a.map(x=>`<div class="wl-drow"><b>${escA(x.l.name)}</b><span class="dsh-t">${escA(x.v.item||'')} ×${escA(x.v.qty)}${x.v.L||x.v.W?' · '+escA(x.v.L)+' × '+escA(x.v.W):''}</span>${pj?lpfTag(x.l.pid?lsProjName(x.l.pid)||x.l.project:''):''}<span class="dsh-c">${escA(listCust(x.l))}</span><span class="dsh-x">since ${new Date(x.v.at).toLocaleDateString('en-IE',{day:'numeric',month:'short'})}${x.v.by?' · '+escA(x.v.by):''}${listDueKey(x.l,bench)?' · delivers '+fmt(listDueKey(x.l,bench)):''}</span><button class="wl-undo" data-rel1="${escA(x.l.id)}|${escA(x.k)}">Release</button></div>`).join('')}
   </div>`;}).join('');
 }
 function holdGrp(x){return x.v.m==='saw'?(String(x.v.mat||'').trim()||'(material not named)'):('🧰 '+(String(x.v.item||x.v.mat||'').trim()||'fitting'));}
-function bindHoldBook(modes,whoFn){
-  const hs0=allHolds(modes,'hold'),hs=lpfHolds(hs0);
+function bindHoldBook(modes,whoFn,bench){
+  const hs0=allHolds(modes,'hold',bench),hs=lpfHolds(hs0);
   const gname=x=>matKey(holdGrp(x));
   const go=(items,label,hid)=>whoFn('Released — '+label,by=>{releaseHolds(items,by);lsSched();render();toast(items.length+' row'+(items.length!==1?'s':'')+' released — back in the queue as due work'+(hid?' · '+hid+' row'+(hid!==1?'s':'')+' for other projects still waiting — ✕ All projects to see them':''));});
   document.querySelectorAll('[data-relg]').forEach(b=>b.onclick=()=>{const k=matKey(b.dataset.relg),items=hs.filter(x=>gname(x)===k);if(items.length)go(items,b.dataset.relg,hs0.filter(x=>gname(x)===k).length-items.length);});
@@ -14043,15 +14112,15 @@ function wlPrintEnd(days){
 }
 function workListFor(mode,days){
   const end=wlPrintEnd(days);
-  return workLists().filter(l=>(mode==='saw'?l.saw:l.fit)>0&&!(mode==='saw'&&lsWaitCheck(l))) // never an unchecked list on the saw's paper either
+  return workLists(mode).filter(l=>(mode==='saw'?l.saw:l.fit)>0&&!(mode==='saw'&&lsWaitCheck(l))) // never an unchecked list on the saw's paper either
     .filter(l=>!listDone(l.id)[mode]||relOpen(l,mode))
-    .filter(l=>{const d=listDeadline(l);return d&&d<=end;})
-    .sort((a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999'));
+    .filter(l=>{const d=listDeadline(l,true);return d&&d<=end;})
+    .sort((a,b)=>(listDueKey(a,true)||'9999').localeCompare(listDueKey(b,true)||'9999'));
 }
 // photo-list jobs on the same paper sheet, by the same cut-by rule as the typed lists
 function phPrintFor(mode,days){const end=wlPrintEnd(days);
-  return phJobs().filter(o=>!phDone(o,mode)).filter(o=>{const d=listDeadline(phL(o));return d&&d<=end;})
-    .sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999')||woCmp(a,b));}
+  return phBench(mode).filter(o=>!phDone(o,mode)).filter(o=>{const d=listDeadline(phL(o),true);return d&&d<=end;})
+    .sort((a,b)=>(listDueKey(phL(a),true)||'9999').localeCompare(listDueKey(phL(b),true)||'9999')||woCmp(a,b));}
 function printWorkList(mode,days){
   const ls2=workListFor(mode,days),phs=phPrintFor(mode,days),saw=mode==='saw',E=escA;
   if(!ls2.length&&!phs.length){toast('Nothing to print — no '+(saw?'cutting':'fittings')+' due in that range');return;}
@@ -14062,7 +14131,7 @@ function printWorkList(mode,days){
     const want=r=>r.k===mode&&(!relOnly||(h[rowKey(r)]&&h[rowKey(r)].st==='rel'));
     const rows=V2()?lsHdrKeep(listRows(l),want):listRows(l).filter(want); // the headings print too (Garry, 4 Nov)
     return `<div class="blk"><div class="bh"><span class="hs">${E(l.name)}${V2()?' · Rev '+(+l.rev||1):''}</span><span>${E(l.project||'')}${listCust(l)&&listCust(l)!==l.project?' · '+E(listCust(l)):''}</span>
-      <span class="dl">${listOverdue(l)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l)))} · DELIVERS ${E(fmt(listDueKey(l)))}</span></div>
+      <span class="dl">${listOverdue(l,true)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l,true)))} · DELIVERS ${E(fmt(listDueKey(l,true)))}${(b=>b?' · 🚚 '+E(slotLblO(b)):'')(listBookWo(l))}</span></div>
       <div class="wos">${(l.wos||[]).map(w=>E(woPTxt(w))).join(' · ')}${fuSpans(lsFuOf(l),E)}${relOnly?' · <b>MATERIAL ARRIVED — these rows only</b>':''}</div>
       ${(o=>o.length?`<div class="spec-ban">⚠ SPEC NOT SIGNED OFF: ${E(o.join(', '))} — see Project details at the end</div>`:'')(V2()?specOpen(l.pid):[])}
       <table><thead><tr><th class="tk">✓</th><th>Item</th><th class="n">Qty</th>${saw?'<th class="n">Length</th><th class="n">Width</th><th>Material</th><th>Edging / note</th>':'<th>Spec</th><th>Note</th>'}<th class="in">Initials</th></tr></thead><tbody>
@@ -14074,7 +14143,7 @@ function printWorkList(mode,days){
   // printed inside the sheet: its link is printed instead, to open on a PC or phone)
   const phBlock=o=>{const f=fuF(o),u=fuU(o),l=phL(o);
     return `<div class="blk phb"><div class="bh"><span class="hs">📷 PHOTO LIST · ${E(o.wo)}</span><span>${f?'Floor <b>'+E(f)+'</b> · ':''}${u?'Unit <b>'+E(u)+'</b> · ':''}${E(o.title||'')}${o.customer?' · '+E(o.customer):''}</span>
-      <span class="dl">${listOverdue(l)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l)))} · DELIVERS ${E(fmt(listDueKey(l)))}</span></div>
+      <span class="dl">${listOverdue(l,true)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l,true)))} · DELIVERS ${E(fmt(listDueKey(l,true)))}${(b=>b?' · 🚚 '+E(slotLblO(b)):'')(listBookWo(l))}</span></div>
       <div class="wos">${saw?'Cut':'Pick'} everything on the photo${phList(o).length>1?'s':''} below, then sign once for the whole job.</div>
       ${phList(o).map((p,i)=>p.pdf?`<div class="phpdf">📄 PDF list ${i+1} — open it in the planner (Saw / Stores → Photo list) or at: ${E(p.url)}</div>`
         :`<div class="phi"><img src="${E(p.url)}" alt="Photo ${i+1} of the list for ${E(o.wo)}"></div>`).join('')}
@@ -14099,7 +14168,7 @@ function printWorkList(mode,days){
   @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
   </style></head><body><h1><span>${saw?'🪚 SAW — cutting sheet':'🧰 STORES — fittings sheet'}</span><span>${E(today)}</span></h1>
   <div class="note">Paper fallback — tick each row as you go and sign each house. Hand the sheet to the office so it can be entered in the planner. ${days>1?'Covers the next '+days+' days and anything overdue.':'Today\'s work and anything overdue.'}</div>
-  ${ls2.map(l=>({k:listDueKey(l)||'9999',h:()=>block(l)})).concat(phs.map(o=>({k:listDueKey(phL(o))||'9999',h:()=>phBlock(o)}))).sort((x,y)=>x.k.localeCompare(y.k)).map(x=>x.h()).join('')}${specVis()?[...new Set(ls2.map(l=>l.pid).filter(Boolean))].map(pid=>specPrintBlock(pid,E)).join(''):''}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
+  ${ls2.map(l=>({k:listDueKey(l,true)||'9999',h:()=>block(l)})).concat(phs.map(o=>({k:listDueKey(phL(o),true)||'9999',h:()=>phBlock(o)}))).sort((x,y)=>x.k.localeCompare(y.k)).map(x=>x.h()).join('')}${specVis()?[...new Set(ls2.map(l=>l.pid).filter(Boolean))].map(pid=>specPrintBlock(pid,E)).join(''):''}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
 }
 
