@@ -2,6 +2,8 @@
 // Quick due-date edit on the cards, week moves (→ Wk N / Move to week… / Move ticked / drag onto a tab), the week bar,
 // the one due-date tag (dueTag) on cards / board / In store, cards that never overlap, group totals. Stubbed Supabase only.
 // Run: node tests/dates/c10-deliv-usability.test.js
+// re-pointed (G, 3 Dec — Garry: one line per work order): due-date tags, → Wk / Move to week…, date options, history and site chips
+// are on the full card in the row's ⋯ window — each lookup opens that window for the job, takes the button / date box and closes the window
 const H = require('../harness');
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + String(d).replace(/\s+/g, ' ') : '')); };
 (async () => {
@@ -90,7 +92,7 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
       out.tabs = [...document.querySelectorAll('[data-deltab]')].map(b => b.dataset.deltab + '=' + b.textContent.replace(/\s+/g, ' ').trim() + (b.classList.contains('cur') ? ' [cur]' : '') + (b.classList.contains('on') ? ' [on]' : ''));
       out.close0 = !!document.getElementById('btn-delreset');
       // 11: colours on the cards
-      const tagOf = (wo, f) => { const b = document.querySelector('.dchip[data-dw="' + wo + '"] .due-tag' + (f ? '[data-f="' + f + '"]' : '')); return b ? b.className.replace('due-tag', '').trim() + ':' + b.textContent : ''; };
+      const tagOf = (wo, f) => { if (!document.querySelector('.dchip[data-dw="' + wo + '"]')) return ''; delCardDlg(wo); const dd = document.getElementById('dcard-dlg'); const b = dd && dd.querySelector('.due-tag' + (f ? '[data-f="' + f + '"]' : '')); if (dd) dd.remove(); /*G: the due tag is on the ⋯ full card*/ return b ? b.className.replace('due-tag', '').trim() + ':' + b.textContent : ''; };
       out.c9 = tagOf('WO-9'); out.c10 = tagOf('WO-10'); out.cM = tagOf('JOB-M1');
       // 10: no € on cards, group footer total, nothing spills out of a card, no two cards overlap
       out.euroCards = [...document.querySelectorAll('.dchip')].filter(c => /€/.test(c.textContent)).map(c => c.dataset.dw);
@@ -101,8 +103,8 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
       out.spill0 = window.__spill();
       out.longCard = (document.querySelector('.dchip[data-dw="WO-261799-1234-EXTRA"]') || {}).textContent || '';
       // 1: quick edit on WO-1 — cancel first, then Fri 20 Nov + reason
-      const qi = (wo, f) => document.querySelector('.dq-in[data-dq="' + wo + '"][data-f="' + (f || 'due') + '"]');
-      out.btn1 = !!document.querySelector('.dchip[data-dw="WO-1"] button.due-tag[data-dqb="WO-1"]');
+      const qi = (wo, f) => (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))(wo).querySelector('.dq-in[data-dq="' + wo + '"][data-f="' + (f || 'due') + '"]');
+      out.btn1 = !!(w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-1').querySelector('button.due-tag[data-dqb="WO-1"]');
       let i = qi('WO-1'); i.value = '2026-11-20'; i.dispatchEvent(new Event('change')); await w(80);
       out.cancelAsk = !!document.querySelector('.pod-ovl [data-why]'); document.querySelector('.pod-ovl #pod-x').click(); await w(80);
       out.afterCancel = { due: g('WO-1').dueDate, h: (g('WO-1').dueHist || []).length, inp: qi('WO-1').value };
@@ -111,26 +113,26 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
       out.toast1 = toastTxt();
       out.m1 = { due: g('WO-1').dueDate, h: g('WO-1').dueHist, keep: g('WO-1').dueKeep, wk: g('WO-1').plannedWeek, pool: delPoolWk(g('WO-1')) };
       out.pool0a = pool();
-      await go('1'); out.pool1a = pool(); out.mv1 = (document.querySelector('.dchip[data-dw="WO-1"] [data-duehist]') || {}).textContent || '';
+      await go('1'); out.pool1a = pool(); out.mv1 = ((w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-1').querySelector('[data-duehist]') || {}).textContent || '';
       // 2: → Next week on the overdue job (shown on This week)
       await go('0');
-      const nb = document.querySelector('[data-wknext="WO-2"]'); out.nb2 = nb ? nb.textContent : ''; nb.click(); await w(80);
+      const nb = (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-2').querySelector('[data-wknext="WO-2"]'); out.nb2 = nb ? nb.textContent : ''; nb.click(); await w(80);
       out.prev2 = !!document.getElementById('wkprev-dlg'); out.sub2 = await why('Production'); out.m2 = g('WO-2').dueDate;
       // 2: delivery-date job on Next week → Wk 48: both move
-      await go('1'); out.nb3 = (document.querySelector('[data-wknext="WO-3"]') || {}).textContent; document.querySelector('[data-wknext="WO-3"]').click(); await w(80); await why('Site not ready');
+      await go('1'); out.nb3 = ((w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-3').querySelector('[data-wknext="WO-3"]') || {}).textContent; (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-3').querySelector('[data-wknext="WO-3"]').click(); await w(80); await why('Site not ready');
       out.m3 = { due: g('WO-3').dueDate, dv: g('WO-3').delivDate };
       // 4: no-date Cienapps job → Move to week… → Wk 48 = Fri 27 Nov; manual job → Wk 49 (planWk), reason logged
       await go('0');
-      document.querySelector('[data-wkpick="WO-4"]').click(); await w(80);
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-4').querySelector('[data-wkpick="WO-4"]').click(); await w(80);
       out.pick = [...document.querySelectorAll('#wkpick-dlg [data-wkp]')].map(b => b.textContent.replace(/\s+/g, ' ').trim());
       document.querySelector('#wkpick-dlg [data-wkp="2026-11-23"]').click(); await w(80); await why('Materials');
       out.m4 = g('WO-4').dueDate;
-      document.querySelector('[data-wkpick="JOB-M1"]').click(); await w(80); document.querySelector('#wkpick-dlg [data-wkp="2026-11-30"]').click(); await w(80);
+      (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('JOB-M1').querySelector('[data-wkpick="JOB-M1"]').click(); await w(80); document.querySelector('#wkpick-dlg [data-wkp="2026-11-30"]').click(); await w(80);
       out.manAsk = await why('Customer delay');
       out.mM = { pw: gx('JOB-M1').planWk, log: (gx('JOB-M1').log || []).slice(-1)[0], due: gx('JOB-M1').dueDate };
       await go('3'); out.pool3 = pool(); out.tagM = tagOf('JOB-M1');
       // 5: cut job → preview first (week kept), then reason
-      await go('0'); document.querySelector('[data-wknext="WO-5"]').click(); await w(80);
+      await go('0'); (w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-5').querySelector('[data-wknext="WO-5"]').click(); await w(80);
       out.prev5 = (document.getElementById('wkprev-dlg') || {}).textContent || ''; const c5 = document.getElementById('wkp-go'); if (c5) c5.click(); await w(80); await why('Production');
       out.m5 = { due: g('WO-5').dueDate, wk: g('WO-5').plannedWeek, mv: g('WO-5').dueMv };
       closeAll();
@@ -228,11 +230,11 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
     const B = await t.page.evaluate(async () => {
       showTab('d'); await new Promise(r => setTimeout(r, 150));
       const out = { spill: [] };
-      document.querySelectorAll('.dchip').forEach(c => { const r = c.getBoundingClientRect(); if (c.closest('#dpool') && r.right > 361) out.spill.push(c.dataset.dw + ' card ' + Math.round(r.right)); c.querySelectorAll('*').forEach(e => { if (e.classList.contains('dq-in') || e.offsetParent === null) return; const q = e.getBoundingClientRect(); if (q.width && q.right > r.right + 1) out.spill.push(c.dataset.dw + ':' + (e.className || e.tagName)); }); });
+      document.querySelectorAll('.dchip').forEach(c => { const r = c.getBoundingClientRect(); if (c.closest('#dpool') && c.closest('.del-pool').getBoundingClientRect().right > 361) out.spill.push(c.dataset.dw + ' card ' + Math.round(r.right)); /*G: a one-line row may be wider than the phone — it scrolls sideways inside the pool box, which stays on screen*/ c.querySelectorAll('*').forEach(e => { if (e.classList.contains('dq-in') || e.offsetParent === null) return; const q = e.getBoundingClientRect(); if (q.width && q.right > r.right + 1) out.spill.push(c.dataset.dw + ':' + (e.className || e.tagName)); }); });
       out.docW = document.documentElement.scrollWidth;
       const bar = document.getElementById('del-wkbar').getBoundingClientRect(); out.bar = { r: Math.round(bar.right), h: Math.round(bar.height) };
       out.btns = [...document.querySelectorAll('#del-wkbar .wkb-btn')].map(b => Math.round(b.getBoundingClientRect().height));
-      out.wkBtnH = Math.round(document.querySelector('.dwk-btn').getBoundingClientRect().height);
+      { const w0 = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw).find(w => wkBtnsOk(findDel(w))); delCardDlg(w0); out.wkBtnH = Math.round(document.querySelector('#dcard-dlg .dwk-btn').getBoundingClientRect().height); document.getElementById('dcard-dlg').remove(); } /*G: week buttons are in the ⋯ window*/
       out.euro = [...document.querySelectorAll('.dchip')].some(c => /€/.test(c.textContent));
       return out;
     });
@@ -260,7 +262,7 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
       out.prevP = document.getElementById('wkb-prev').disabled;
       // → Wk 53 on a Tue 22 Dec job lands on Tue 29 Dec
       document.getElementById('wkb-today').click(); await w(60);
-      out.nb = (document.querySelector('[data-wknext="WO-Y1"]') || {}).textContent;
+      out.nb = ((w => ({ querySelector: s => { delCardDlg(w); const d = document.getElementById('dcard-dlg'); const e = d ? d.querySelector(s) : null; if (d) d.remove(); return e; } }))('WO-Y1').querySelector('[data-wknext="WO-Y1"]') || {}).textContent;
       return out;
     });
     rec('3: Prev / Next walk Wk 52 → Wk 53 → Wk 1 (4 Jan 2027)', /Wk 52 · Mon 21 Dec/.test(C.l0) && /Wk 53 · Mon 28 Dec/.test(C.l1) && /Wk 1 · Mon 4 Jan/.test(C.l2), [C.l0, C.l1, C.l2].join(' | '));
@@ -277,7 +279,7 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
     ] } });
     const D = await t.page.evaluate(async () => {
       showTab('d'); await new Promise(r => setTimeout(r, 150));
-      return { pool: [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw).sort(), j3: (document.querySelector('.dchip[data-dw="J3"] .due-tag') || {}).textContent, d1: (document.querySelector('.dchip[data-dw="WO-D1"] .due-tag') || {}).textContent };
+      return { pool: [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw).sort(), j3: (t => t && t.textContent)((delCardDlg('J3'), document.querySelector('#dcard-dlg .due-tag'))), d1: (t => t && t.textContent)((document.getElementById('dcard-dlg').remove(), delCardDlg('WO-D1'), document.querySelector('#dcard-dlg .due-tag'))) }; /*G: due tags on the ⋯ full card*/
     });
     rec('old data loads: manual jobs without / with a bad / with a past planWk sit in This week; a bad due date shows "no due date"', ['J1', 'J2', 'J3', 'WO-D1', 'WO-D2', 'WO-D3'].every(x => D.pool.includes(x)) && D.j3 === 'manual — no date' && D.d1 === 'no due date', JSON.stringify(D));
     rec('no page errors (D)', !(t.server.errors || []).length, (t.server.errors || []).join(' | '));

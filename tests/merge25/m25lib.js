@@ -4,7 +4,8 @@ const L = require('../list-window/lw.js');
 const { X, H, sleep } = L;
 const ROLES = ['office', 'prod', 'pm', 'driver', 'floor', 'design', 'pre', 'saw', 'stores', 'dash'];
 // every date box the page draws for this job: [{f:'due'|'deliv', v:'YYYY-MM-DD', txt}]
-const dq = (p, wo, root) => p.evaluate(({ wo, root }) => [...(document.querySelector(root || '#app') || document).querySelectorAll('[data-dq]')].filter(i => i.dataset.dq === wo).map(i => ({ f: i.dataset.f, v: i.value, txt: (i.closest('.dq-w') || i).innerText.replace(/\s+/g, ' ').trim() })), { wo, root });
+const dq = (p, wo, root) => p.evaluate(({ wo, root }) => { const rd = b => [...b.querySelectorAll('[data-dq]')].filter(i => i.dataset.dq === wo).map(i => ({ f: i.dataset.f, v: i.value, txt: (i.closest('.dq-w') || i).innerText.replace(/\s+/g, ' ').trim() }));
+  let r = rd(document.querySelector(root || '#app') || document); if (!r.length && !root && typeof delCardDlg === 'function' && document.querySelector('#app .dchip[data-dw="' + wo + '"]')) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); if (d) { r = rd(d); d.remove(); } } return r; }, { wo, /*G (3 Dec): a Deliveries row is one line — its date boxes are on the full card in the ⋯ window*/ root });
 // the text of the smallest row / card that names this job
 const rowTxt = (p, wo, root) => p.evaluate(({ wo, root }) => { const out = []; const base = document.querySelector(root || '#app'); if (!base) return out; const w = document.createTreeWalker(base, NodeFilter.SHOW_TEXT); let n;
   while ((n = w.nextNode())) { if (n.textContent.trim() !== wo) continue; let e = n.parentElement; for (let i = 0; i < 8 && e && e !== base && e.innerText.replace(/\s+/g, ' ').trim().length < 40; i++) e = e.parentElement; out.push((e || n.parentElement).innerText.replace(/\s+/g, ' ').trim()); } return out; }, { wo, root });
