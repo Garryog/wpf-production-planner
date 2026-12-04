@@ -10219,7 +10219,7 @@ function renderPM(app){
     const delivWk=mine.filter(o=>dStage(o)==='deliv').sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||'')));
     const past=Object.values(DB.delArchive||{}).flatMap(a=>a.jobs.filter(j=>(j.c||'')===c&&j.vAt).map(j=>({...j,_at:j.vAt})))
       .sort((a,b)=>String(b._at).localeCompare(String(a._at))).slice(0,15);
-    const coming=DB.orders.filter(o=>(o.customer||'')===c&&!o.delDay&&!o.delDone&&!isShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate>=todayISO)
+    const coming=DB.orders.filter(o=>(o.customer||'')===c&&!o.delDay&&!o.delDone&&!delIsShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate>=todayISO)
       .sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,12);
     if(!sched.length&&!delivWk.length&&!past.length&&!coming.length)return'';
         return `<div class="dsh-p" style="margin-bottom:14px">
@@ -11155,7 +11155,7 @@ function closeWeekJobs(wk){
   // the week's bookings + delivered cards left in the pool (delivered in or before that week)
   // loaded / on the road but not confirmed delivered: physically on a van — they stay on it until the driver confirms (Tester round 1)
   return delAll().filter(o=>o.delDay?slotWk(o)===wk&&!(dStage(o)==='load'||dStage(o)==='disp'):(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk)))
-    .concat(DB.orders.filter(o=>o.delv&&!delHoldOff(o)&&delShipOff(o)&&(o.delDay?slotWk(o)===wk:(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))))); // Garry 4 Dec: shipped jobs are hidden but still filed for their week — booked (any stage: delivered → "delivered", else "shipped — not ticked") and delivered in the pool
+    .concat(DB.orders.filter(o=>o.delv&&delShipOff(o)&&( /*shipped wins over on hold: filed too*/o.delDay?slotWk(o)===wk:(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))))); // Garry 4 Dec: shipped jobs are hidden but still filed for their week — booked (any stage: delivered → "delivered", else "shipped — not ticked") and delivered in the pool
 }
 function closeWeekOnVan(wk){return delAll().filter(o=>o.delDay&&slotWk(o)===wk&&(dStage(o)==='load'||dStage(o)==='disp'));}
 function closeWeek(wk){
@@ -14154,7 +14154,7 @@ function renderProd(app){
   const later=live.filter(o=>!soon(o)&&slotIn(o,thisWk())&&slotDate(o)>todayLocal()&&rdy(o).lvl!=='green');
   const perf=weekPerf(liveWeekJobs(),ix);
   const lim=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
-  const unplaced=DB.orders.filter(o=>!o.delDay&&!o.delDone&&!o.delDelivAt&&!isShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate<=lim&&!/assembly complete|pallet/i.test(o.step||'')).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  const unplaced=DB.orders.filter(o=>!o.delDay&&!o.delDone&&!o.delDelivAt&&!delIsShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate<=lim&&!/assembly complete|pallet/i.test(o.step||'')).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
   const holds=allHolds(['saw','fit'],'hold');
   const missNo=missedJobs().filter(o=>!o.missWhy);
   const moved=all.filter(o=>(o.delMoves||[]).length);
