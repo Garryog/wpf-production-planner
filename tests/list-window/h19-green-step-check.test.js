@@ -25,7 +25,7 @@ const GREEN = 'rgb(45, 158, 84)';
     set('WO-4', { step: '5. WORK ORDER PROCESSED' }); // only an ARCHIVED list
     set('WO-6', { step: '7. ASSEMBLY COMPLETE', delv: true, dueDate: '2026-10-23', origDueDate: '2026-10-23', listPhotos: [{ url: 'https://example.invalid/p.jpg', at: '2026-10-20T09:00:00Z', by: 'Ann' }] });
     set('WO-5', { step: '9. JOB SHIPPED' });
-    const S = X.makeServer(bookRow(r));
+    const S = X.makeServer(r);
     X.F3.seedList(S, 'LA', { name: 'Old WO-4 list', wos: ['WO-4'], list: { archived: true } });
     X.F3.seedList(S, 'LC', { name: 'Needs check', wos: ['WO-6'], list: { check_req: true } });
     const t = await X.dev(browser, S, 'office', { viewport: { width: 1400, height: 900 } }), p = t.page; await asks(p);
@@ -157,6 +157,7 @@ const GREEN = 'rgb(45, 158, 84)';
     } else rec('3 set-up: LD waiting for check on Cutting lists to issue', false);
 
     // ---------- 2. step badge on the other pages ----------
+    bookRow(S.row); // (2 Dec / 4 Dec) booked on a van only now, after the Deliveries-card checks above: the saw shows booked work only
     const saw = await X.dev(browser, S, 'saw'); await saw.page.evaluate(() => { render(); }); await sleep(400);
     const sb = await saw.page.evaluate(() => [...document.querySelectorAll('.wl-wo')].map(w => w.innerText));
     rec('2 Saw: the step badge beside the WO on the list card', sb.some(x => /WO-1/.test(x) && /ASSEMBLY COMPLETE|WORK ORDER PROCESSED/.test(x)), J(sb));
