@@ -62,7 +62,7 @@ const LONG = '5. ' + 'WORK ORDER PROCESSED AND WAITING FOR THE FACTORY MANAGER T
     // phone 360 px Deliveries: readiness colour + strip + badge; nothing overflows, WO readable
     const ph = await X.dev(browser, S, 'office', { viewport: { width: 360, height: 760 } }), q = ph.page; await asks(q);
     await q.evaluate(async L => { lsReset(); await lsLoad(); DB.orders.find(o => o.wo === 'WO-1').step = L; DB.orders.find(o => o.wo === 'WO-2').step = '<img src=x onerror="window.__x=1">'; showTab('d'); render(); }, LONG); await sleep(600);
-    const cards = await q.evaluate(() => [...document.querySelectorAll('.dchip[data-dw]')].map(c => { const r = c.getBoundingClientRect(), b = c.querySelector('.dchip-top b'), br = b.getBoundingClientRect(), s = c.querySelector('.stp-b'), sr = s ? s.getBoundingClientRect() : null, btn = c.querySelector('.dchip-btns'), bt = btn ? btn.getBoundingClientRect() : null;
+    const cards = await q.evaluate(() => [...document.querySelectorAll('.dchip[data-dw]')].map(c => { const r = c.getBoundingClientRect(), b = c.querySelector('.dchip-top b') || c.querySelector('.dtick'), br = b.getBoundingClientRect(), s = c.querySelector('.stp-b'), sr = s ? s.getBoundingClientRect() : null, btn = c.querySelector('.dchip-btns') || c.querySelector('[data-dd]'), /*G: a one-line row has no WO line — its first item is the tick, its buttons start at the status button*/ bt = btn ? btn.getBoundingClientRect() : null;
       return { wo: c.dataset.dw, w: Math.round(r.width), sw: c.scrollWidth, cw: c.clientWidth, right: Math.round(r.right), bRight: Math.round(br.right), sRight: sr ? Math.round(sr.right) : null, btnRight: bt ? Math.round(bt.right) : null, btnLeft: bt ? Math.round(bt.left) : null, rdy: [...c.classList].find(x => /^rdy-/.test(x)) || '', ok: c.classList.contains('lst-ok'), sh: getComputedStyle(c).boxShadow, bl: getComputedStyle(c).borderLeft }; }));
     const doc = await q.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
     const qi = await q.evaluate(() => ({ img: !!document.querySelector('.dchip .stp-b img'), x: !!window.__x }));
@@ -78,7 +78,7 @@ const LONG = '5. ' + 'WORK ORDER PROCESSED AND WAITING FOR THE FACTORY MANAGER T
     const ov = [];
     for (const st of await q.evaluate(() => MANUAL_STEPS)) {
       const m = await q.evaluate(st => { DB.orders.find(o => o.wo === 'WO-1').step = st; DB.orders.find(o => o.wo === 'WO-2').step = st; render();
-        return [...document.querySelectorAll('.dchip[data-dw]')].map(c => { const s = c.querySelector('.stp-b'), bt = c.querySelector('.dchip-btns'); if (!s || !bt) return null;
+        return [...document.querySelectorAll('.dchip[data-dw]')].map(c => { const s = c.querySelector('.stp-b'), bt = c.querySelector('.dchip-btns') || c.querySelector('[data-dd]'); if (!s || !bt) return null; /*G: one-line row*/
           const sr = s.getBoundingClientRect(), br = bt.getBoundingClientRect(), cr = c.getBoundingClientRect(); return { wo: c.dataset.dw, st: s.textContent, sRight: Math.round(sr.right), btnLeft: Math.round(br.left), sTop: Math.round(sr.top), btnTop: Math.round(br.top), btnBottom: Math.round(br.bottom), cRight: Math.round(cr.right) }; }).filter(Boolean); }, st);
       m.forEach(x => { if ((x.sRight > x.btnLeft + 1 && x.sTop < x.btnBottom && x.sTop >= x.btnTop - 2) || x.sRight > x.cRight + 1) ov.push(x); });
     }

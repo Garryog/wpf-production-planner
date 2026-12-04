@@ -35,12 +35,18 @@ const OLD = 'origin/main';
         const sa = await state(A.page), sb = await state(B.page);
         const exWk = combo[0] === 'new' ? W1 : '';
         rec(`${lbl}: J1 is BOTH shipped (hand) and on IVECO Thu — neither PC's work lost`, sa.J1.sh && sa.J1.step === '9. JOB SHIPPED' && sa.J1.veh === 'IVECO' && sa.J1.day === 'Thu' && sa.J1.wk === exWk, JSON.stringify({ sa: sa.J1, r: (r || []).map(x => typeof x === 'string' ? x : 'ok') }));
-        rec(`${lbl}: both screens agree after a reload`, JSON.stringify(sa) === JSON.stringify(sb), JSON.stringify({ sa, sb }));
+        // re-pointed (E, 1 Dec): the data must agree; "on Deliveries" is display — the old screen (main) still shows a shipped job booked
+        // next week, the new screen hides it (onDel 0)
+        const noDel = x => JSON.stringify({ J1: Object.assign({}, x.J1, { onDel: undefined }), J2: x.J2 });
+        rec(`${lbl}: both screens agree after a reload (data)`, noDel(sa) === noDel(sb) && (combo.includes('old') || JSON.stringify(sa) === JSON.stringify(sb)), JSON.stringify({ sa, sb }));
+        // booked on the old screen = no booking week (legacy) → counted as this week → it stays on its van, marked 📦 SHIPPED
+        const nw = combo[0] === 'new' ? sa : sb, expDel = combo[0] === 'old' ? 1 : 0;
+        rec(`${lbl}: the new screen ${expDel ? 'keeps J1 on its van (legacy booking = this week)' : 'hides J1 (shipped, booked next week)'}`, nw.J1.onDel === expDel, JSON.stringify({ a: sa.J1.onDel, b: sb.J1.onDel }));
         rec(`${lbl}: J2 shipped, booking Tue Wk 47 kept`, sa.J2.sh && sa.J2.day === 'Tue' && sa.J2.wk === W1, JSON.stringify(sa.J2));
         if (combo[0] === 'new' && combo[1] === 'new' && order === 'book-first') {
           // on the new screen that shipped: J1 still on Deliveries once, in the Wk 47 grid
           const g = await B.page.evaluate(async J1 => { showTab('d'); await new Promise(r => setTimeout(r, 80)); const b = document.querySelector('[data-deltab="1"]'); b && b.click(); await new Promise(r => setTimeout(r, 80)); return [...document.querySelectorAll('.del-grid [data-cell] .dchip')].filter(c => c.dataset.dw === J1).map(c => c.closest('[data-cell]').dataset.cell); }, J1);
-          rec(`${lbl}: shipping screen's Deliveries shows J1 once on IVECO Thu Wk 47`, g.length === 1 && g[0] === 'IVECO|Thu|' + W1, JSON.stringify(g));
+          rec(`${lbl}: shipping screen's Deliveries no longer shows J1 on IVECO Thu Wk 47 (E: shipped, booked next week — hidden, booking kept)`, g.length === 0 && sb.J1.veh === 'IVECO' && sb.J1.day === 'Thu' && sb.J1.wk === W1, JSON.stringify(g));
         }
         rec(`${lbl}: no page errors`, !(S.errors || []).length, (S.errors || []).join(' | ').slice(0, 300));
         await A.close(); await B.close();

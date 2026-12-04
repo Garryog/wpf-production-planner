@@ -15,7 +15,8 @@ const MW = `JOB-"O'G"|1`;
   const bad = () => p.evaluate(() => ({ x: window.__x || 0, el: document.querySelectorAll('img[src="x"], svg[onload]').length }));
   try {
     await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 150)); });
-    const band = await p.evaluate(() => [...document.querySelectorAll('.dchip-cn')].map(e => e.textContent));
+    // re-pointed (F, 1 Dec): on a van the customer is the cell heading (.dcell-cust) or on the one-line card (.dv-c), not a band
+    const band = await p.evaluate(() => [...document.querySelectorAll('.dchip-cn, .dcell-cust, .dchip-v .dv-c, .drow .dr-c, #dpool .dgrp-n')] /*G: in a customer group the heading is the customer*/.map(e => e.textContent)); /*G: the pool row's customer column*/
     rec('customer band: odd names show as text, nothing runs', band.includes('<img src=x onerror="window.__x=1">') && band.includes('<svg onload="window.__x=2">') && !(await bad()).x && !(await bad()).el, JSON.stringify(band));
     // slot warning: book the Cienapps job on IVECO Wed (the hand job is there)
     await p.evaluate(() => { window.__asked = []; window.confirm = m => { window.__asked.push(m); return false; }; placeJobs([findDel('WO-2670-1')], 'IVECO', 'Wed', '2026-11-16'); });
@@ -24,7 +25,7 @@ const MW = `JOB-"O'G"|1`;
     // back to pool then take off the hand job (it is booked: × goes to the pool first)
     await p.evaluate(() => { window.confirm = () => true; placeJobs([findDel(`JOB-"O'G"|1`)], '', '', ''); }); await p.waitForTimeout(100);
     if (await p.$('.pod-ovl [data-why]')) { await p.click('.pod-ovl [data-why]'); await p.waitForTimeout(150); }
-    await p.evaluate(() => { const b = [...document.querySelectorAll('[data-dx]')].find(x => x.dataset.dx === `JOB-"O'G"|1`); b.click(); }); await p.waitForTimeout(80);
+    await p.evaluate(() => (wo => { if (typeof delCardDlg === 'function' && findDel(wo) && delOnPage(findDel(wo))) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dx]'); if (d) d.remove(); if (b) { b.click(); return true; } } return false; })(`JOB-"O'G"|1`)); await p.waitForTimeout(80); /* re-pointed (G, 3 Dec): × (take off board / return to pool) is in the row's ⋯ window now — one line per work order */
     const s1 = await p.evaluate(() => [...document.querySelectorAll('.pod-ovl')].pop().innerText);
     rec('take off (a): the odd WO / title / customer as text', s1.includes(MW) && s1.includes('<svg onload') && !(await bad()).el, s1.slice(0, 200));
     await p.click('#tob-next'); await p.fill('#tob-t', 'DELETE'); await p.click('#tob-go'); await p.waitForTimeout(80); await name("Seán O'Grady");

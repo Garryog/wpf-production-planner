@@ -42,23 +42,29 @@ const REF = process.env.MERGE_REF || ''; // '' = this working tree (the merge)
     // ---------- 1. ship by hand vs ship by import
     const ans = {};
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) ans[wo] = await pick(p, wo, '9. JOB SHIPPED');
-    rec('ship question mentions "stays on 🚚 Deliveries until the driver confirms" for each booked / pooled job', Object.values(ans).every(a => a.asked && /stays on 🚚 Deliveries/.test(a.asked[0] || '')), JSON.stringify(Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, (v.asked || [v])[0] && String((v.asked || [v])[0]).slice(0, 60)]))));
+    // re-pointed (E, 1 Dec): a shipped job not loaded leaves 🚚 Deliveries unless it is on a van this week (or an earlier unclosed one) (Coder, round 1 item 5: the confirm now says which applies)
+    rec('ship question says which applies (leaves 🚚 Deliveries now / stays on its van until the week is closed), for each booked / pooled job', Object.values(ans).every(a => a.asked && /leaves 🚚 Deliveries now|stays on .* on 🚚 Deliveries until the (week is closed|driver confirms)/.test(a.asked[0] || '')), JSON.stringify(Object.fromEntries(Object.entries(ans).map(([k, v]) => [k, (v.asked || [v])[0] && String((v.asked || [v])[0]).slice(0, 60)]))));
     const twins = await p.evaluate(() => ['WO-4602-1', 'WO-4604-1', 'WO-4606-1', 'WO-4608-1', 'WO-4610-1'].map(wo => { const o = DB.orders.find(x => x.wo === wo); return [wo, o.title, o.customer, o.dueDate, o.value]; }));
     await importRows(p, twins.map(([wo, ti, cu, dd, v]) => [wo, ti, cu, XD(dd), '9. JOB SHIPPED', v]));
     const J = {}; for (const wo of ['WO-4601-1', 'WO-4602-1', 'WO-4603-1', 'WO-4604-1', 'WO-4605-1', 'WO-4606-1', 'WO-4607-1', 'WO-4608-1', 'WO-4609-1', 'WO-4610-1']) J[wo] = await job(p, wo);
     for (const [a, b] of [['WO-4601-1', 'WO-4602-1'], ['WO-4603-1', 'WO-4604-1'], ['WO-4605-1', 'WO-4606-1'], ['WO-4607-1', 'WO-4608-1'], ['WO-4609-1', 'WO-4610-1']]) {
       const pickK = x => ({ sh: x.sh, onBoard: x.onBoard, inPlan: x.inPlan, onDel: x.onDel, veh: x.veh, day: x.day, wk: x.wk, slotWk: x.slotWk, missed: x.missed, inStore: x.inStore, delv: x.delv });
       rec(`${a} (hand) sits exactly like ${b} (Cienapps import): shipped, off the board / week totals, same van / day / week, same missed`, JSON.stringify(pickK(J[a])) === JSON.stringify(pickK(J[b])) && J[a].sh && !J[a].onBoard && !J[a].inPlan, JSON.stringify({ [a]: pickK(J[a]), [b]: pickK(J[b]) }));
-      rec(`${a}: kept its van booking (no ghost, no lost booking) — on Deliveries once`, J[a].onDel === 1 && J[a].veh === (a === 'WO-4609-1' ? '' : J[a].veh) && (a === 'WO-4609-1' ? !J[a].day : !!J[a].day), JSON.stringify(J[a]));
+      // re-pointed (E): on a van this week / an unclosed past week → still on Deliveries once; a future week or the pool → hidden, booking kept
+      const stays = ['WO-4603-1', 'WO-4605-1', 'WO-4607-1'].includes(a);
+      rec(`${a}: kept its van booking (no ghost, no lost booking) — ${stays ? 'on Deliveries once' : 'hidden from Deliveries (display only)'}`, J[a].onDel === (stays ? 1 : 0) && J[a].delv && J[a].veh === (a === 'WO-4609-1' ? '' : J[a].veh) && (a === 'WO-4609-1' ? !J[a].day : !!J[a].day), JSON.stringify(J[a]));
     }
     const sw1 = await delSweep(p);
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) {
       const c0 = countIn(sw0, wo), c1 = countIn(sw1, wo);
-      rec(`${wo}: Deliveries DOM shows it exactly where it was before shipping, once (${c0.where.join(',')})`, JSON.stringify(c0) === JSON.stringify(c1) && c1.g + c1.pl === 1, JSON.stringify({ before: c0.where, after: c1.where }));
+      const stays = ['WO-4603-1', 'WO-4605-1', 'WO-4607-1'].includes(wo); // re-pointed (E)
+      rec(`${wo}: Deliveries DOM ${stays ? 'shows it exactly where it was before shipping, once' : 'no longer shows it (shipped, not on a van this week)'} (${c0.where.join(',')})`, stays ? JSON.stringify(c0) === JSON.stringify(c1) && c1.g + c1.pl === 1 : c1.g + c1.pl === 0 && c0.g + c0.pl === 1, JSON.stringify({ before: c0.where, after: c1.where }));
     }
-    rec('Deliveries tab counts unchanged by shipping (a shipped job still on its van counts as before)', JSON.stringify(sw0.tabs) === JSON.stringify(sw1.tabs), JSON.stringify({ before: sw0.tabs, after: sw1.tabs }));
+    // re-pointed (E): this week / past tabs unchanged; Wk +1 loses the two pooled shipped jobs, Wk +2 the two booked there
+    const tabsExp = Object.assign({}, sw0.tabs, { 1: '(' + (+String(sw0.tabs['1']).replace(/\D/g, '') - 2) + ')', 2: '(' + (+String(sw0.tabs['2']).replace(/\D/g, '') - 2) + ')' });
+    rec('Deliveries tab counts after shipping: unchanged for this week / the past week (shipped jobs still on their vans count), −2 on Wk +1 and Wk +2 (hidden)', JSON.stringify(tabsExp) === JSON.stringify(sw1.tabs), JSON.stringify({ before: sw0.tabs, after: sw1.tabs }));
     const day1 = await p.evaluate(({ W0, W1, W2, WP }) => ({ W2Tue: dayVal('Tue', W2), W0Fri: dayVal('Fri', W0), W0Mon: dayVal('Mon', W0), WPWed: dayVal('Wed', WP), W1Sat: dayVal('Sat', W1) }), { W0, W1, W2, WP });
-    rec('van/day loads (€) unchanged by shipping', JSON.stringify(day0) === JSON.stringify(day1), JSON.stringify({ day0, day1 }));
+    rec('van/day loads (€) unchanged by shipping this week / past week; Wk +2 Tue empty (both shipped jobs hidden)', JSON.stringify(Object.assign({}, day0, { W2Tue: 0 })) === JSON.stringify(day1), JSON.stringify({ day0, day1 }));
     const hrs1 = await p.evaluate(({ W0, W1, W2, WP }) => ({ W0: wkHrs(W0), W1: wkHrs(W1), W2: wkHrs(W2), WP: wkHrs(WP) }), { W0, W1, W2, WP });
     rec('board week hours: W0 −(3+3+2+2)=−10, W1 −(7+7+6+6)=−26, WP −8 (hand + import alike)', hrs0.W0 - hrs1.W0 === 10 && hrs0.W1 - hrs1.W1 === 26 && hrs0.WP - hrs1.WP === 8, JSON.stringify({ hrs0, hrs1 }));
     const miss1 = await p.evaluate(() => missedJobs().map(o => o.wo).sort());
@@ -76,15 +82,16 @@ const REF = process.env.MERGE_REF || ''; // '' = this working tree (the merge)
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) { const c0 = countIn(sw0, wo), c2 = countIn(sw2, wo); rec(`${wo}: after bring-back, Deliveries shows it once, same place`, JSON.stringify(c0) === JSON.stringify(c2), JSON.stringify(c2.where)); }
     const hrs2 = await p.evaluate(({ W0, W1, W2, WP }) => ({ W0: wkHrs(W0), W1: wkHrs(W1), W2: wkHrs(W2), WP: wkHrs(WP) }), { W0, W1, W2, WP });
     rec('board hours after bring-back = before minus only the import-shipped twins (no double count)', hrs0.W0 - hrs2.W0 === 5 && hrs0.W1 - hrs2.W1 === 13 && hrs0.WP - hrs2.WP === 4, JSON.stringify({ hrs0, hrs2 }));
-    rec('Deliveries badge unchanged through ship + bring back', sw0.badge === sw2.badge, sw0.badge + ' → ' + sw2.badge);
+    rec('Deliveries badge after ship + bring back = before − the 2 import-shipped jobs now hidden (WO-4602-1 Wk +2, WO-4610-1 pool)', +sw0.badge - 2 === +sw2.badge, sw0.badge + ' → ' + sw2.badge);
     const boardRows = await p.evaluate(() => { showTab('b'); return [...document.querySelectorAll('[data-stepsel]')].map(s => s.dataset.stepsel); });
     rec('board lists each brought-back job once', ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1'].every(wo => boardRows.filter(x => x === wo).length === 1), JSON.stringify(boardRows));
 
     // ---------- INSTALLED / COMPLETED by hand on a booked job
     const ai = await pick(p, 'WO-4611-1', '10. INSTALLED TO BE INVOICE'), ac = await pick(p, 'WO-4612-1', '11. COMPLETED AND INVOICED');
     const jI = await job(p, 'WO-4611-1'), jC = await job(p, 'WO-4612-1');
-    rec('INSTALLED by hand on a van job: shipped + installed, still on its van (Sat Wk 47) once', jI.sh && jI.inst && jI.day === 'Sat' && jI.wk === W1 && jI.onDel === 1 && !jI.onBoard, JSON.stringify(jI));
-    rec('COMPLETED by hand on a van job: shipped + installed, still on its van once', jC.sh && jC.inst && jC.day === 'Sat' && jC.onDel === 1, JSON.stringify(jC));
+    // re-pointed (E): booked NEXT week (Sat Wk 47) → hidden from Deliveries, booking kept
+    rec('INSTALLED by hand on a van job next week: shipped + installed, booking (Sat Wk 47) kept, hidden from Deliveries', jI.sh && jI.inst && jI.day === 'Sat' && jI.wk === W1 && jI.delv && jI.onDel === 0 && !jI.onBoard, JSON.stringify(jI));
+    rec('COMPLETED by hand on a van job next week: shipped + installed, booking kept, hidden from Deliveries', jC.sh && jC.inst && jC.day === 'Sat' && jC.delv && jC.onDel === 0, JSON.stringify(jC));
     await bringBack(p, 'WO-4611-1'); await bringBack(p, 'WO-4612-1');
     const I1b = await job(p, 'WO-4611-1'), C1b = await job(p, 'WO-4612-1');
     rec('INSTALLED/COMPLETED brought back: step 8, installed mark removed, van kept', I1b.step === '8. PALLETED' && !I1b.inst && !I1b.sh && I1b.day === 'Sat' && C1b.step === '8. PALLETED' && !C1b.inst && C1b.day === 'Sat', JSON.stringify({ I1b, C1b }));
@@ -114,7 +121,7 @@ const REF = process.env.MERGE_REF || ''; // '' = this working tree (the merge)
     rec('then 8: store time NOT re-stamped (set once)', s8.storeAt === s7.storeAt && s8.delv, s7.storeAt + ' / ' + s8.storeAt);
     await pick(p, 'WO-4614-1', '9. JOB SHIPPED');
     const s9 = await job(p, 'WO-4614-1');
-    rec('then 9 by hand: shipped, storeAt kept, still in the To-plan pool (ticked), not "in store"', s9.sh && s9.storeAt === s7.storeAt && s9.delv && s9.onDel === 1 && s9.inStore === false, JSON.stringify(s9));
+    rec('then 9 by hand: shipped, storeAt kept, still ticked (delv) but hidden from the To-plan pool (E), not "in store"', s9.sh && s9.storeAt === s7.storeAt && s9.delv && s9.onDel === 0 && s9.inStore === false, JSON.stringify(s9));
     await bringBack(p, 'WO-4614-1');
     const sb = await job(p, 'WO-4614-1');
     rec('bring back: step 8, storeAt kept, delv kept, no delvOverride, in store again', sb.step === '8. PALLETED' && sb.storeAt === s7.storeAt && sb.delv && !sb.ovr && sb.inStore === true && !sb.sh, JSON.stringify(sb));

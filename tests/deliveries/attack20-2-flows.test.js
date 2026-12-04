@@ -13,7 +13,7 @@ const imp = async (p, rows) => { await H.importAoa(p, [HDR, ...rows]); return p.
 const toast = p => p.evaluate(() => (document.getElementById('toast') || {}).textContent || '');
 async function takeOff(p, wo, typed) {
   await p.evaluate(async () => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); showTab('d'); await new Promise(r => setTimeout(r, 120)); });
-  const ok = await p.evaluate(wo => { const b = [...document.querySelectorAll('[data-dx]')].find(x => x.dataset.dx === wo); if (!b) return false; b.click(); return true; }, wo);
+  const ok = await p.evaluate(wo => (wo => { if (typeof delCardDlg === 'function' && findDel(wo) && delOnPage(findDel(wo))) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dx]'); if (d) d.remove(); if (b) { b.click(); return true; } } return false; })(wo), wo); /* re-pointed (G, 3 Dec): × (take off board / return to pool) is in the row's ⋯ window now — one line per work order */
   if (!ok) return 'no × button';
   await p.waitForTimeout(80); await p.click('#tob-next'); await p.fill('#tob-t', typed); await p.click('#tob-go'); await p.waitForTimeout(100); await NAME(p, 'Ann'); return 'ok';
 }

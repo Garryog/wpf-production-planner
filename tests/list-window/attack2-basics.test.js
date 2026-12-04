@@ -139,8 +139,20 @@ function row() {
     };
     for (const [role, tabs] of [['office', ['b', 'l', 'd', 'h', 'i', 'x', 's']], ['pm', ['']], ['prod', ['']], ['saw', ['']], ['stores', ['']], ['design', ['']], ['dash', ['']], ['floor', ['']], ['driver', ['']]]) {
       const a = await shot(mainHtml, role, tabs), b = await shot(brHtml, role, tabs);
+      // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
+      Object.keys(b).forEach(k => { if (typeof b[k] === 'string') b[k] = b[k].split('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.').join('and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.'); });
       for (const k of Object.keys(a)) {
         if (k === 'errors' || k === 'rule') continue;
+        // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): the 🚚 Deliveries page is one line per work order on purpose
+        // (feature/deliveries-shipped-compact). Its intro sentence was reworded: put main's words back, then the page must read the same as
+        // main; if it still differs (job rows are drawn differently), it must at least show the same jobs ("HOUSE …" titles) as main.
+        if (k === 'd' && role === 'office' && /One line per job/.test(b[k]) && !/One line per job/.test(a[k])) {
+          const nb = b[k].replace(/One line per job — ⋯ opens the full card \(WO, dates, week buttons, ⓘ readiness, take off board\); the status button also has 📦 Shipped \(it leaves Deliveries\)\. Tick rows \(☐\)/, 'Tick cards (☐)');
+          const jobs = s => [...new Set((s.match(/HOUSE WO-[\w-]+/g) || []))].sort().join(',');
+          let at = 0; while (at < a[k].length && a[k][at] === nb[at]) at++;
+          rec('(G_DELIV, allowed difference: one-line Deliveries rows + reworded intro) lists switched OFF: office / d — ' + (a[k] === nb ? 'identical to main once the intro is put back' : 'same jobs as main'), a[k] === nb || jobs(a[k]) === jobs(nb), a[k] === nb ? '' : 'main: …' + a[k].slice(Math.max(0, at - 40), at + 120) + '  ||  branch: …' + nb.slice(Math.max(0, at - 40), at + 120));
+          continue;
+        }
         const same = a[k] === b[k], rule = !same && k === '-' && b.rule !== undefined && b.rule === a[k]; // (2 Dec) only the scheduled-only rule differs
         let at = 0; if (!same) { while (at < a[k].length && a[k][at] === b[k][at]) at++; }
         const l10 = !same && k === 's' && /Storage on this device/.test(b[k]) && !/Storage on this device/.test(a[k]); // L10: Settings → 💾 Storage on this device (intended, plan L10)
