@@ -536,24 +536,28 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dchip.dhold{border-left:4px solid #b42318}
 .drows{columns:600px;column-gap:14px}/*G: on a wide screen the one-line rows flow into two (or three) columns, top to bottom — the pool is half as long*/
 .drows>.dchip.drow{break-inside:avoid;margin:0 0 2px}
-.dchip.drow{display:grid;grid-template-columns:22px minmax(80px,1fr) minmax(100px,2fr) 68px 76px 100px 64px 32px 26px;column-gap:4px}
-.dchip.drow.drow-nc{grid-template-columns:22px minmax(150px,1fr) 68px 76px 110px 64px 32px 26px}
+.dchip.drow{display:grid;grid-template-columns:22px 88px minmax(80px,1fr) minmax(100px,2fr) 62px 70px 96px 64px 32px 26px;column-gap:4px}
+.dchip.drow.drow-nc{grid-template-columns:22px 88px minmax(110px,1fr) 62px 70px 96px 64px 32px 26px}
+.dchip .dr-w,.dchip .dv-wo{font-family:monospace;font-size:11px;font-weight:700;color:#14335c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/*Garry 4 Dec: the WO number on every row*/
+.dchip-v .dv-wo{flex:0 1 auto;min-width:2.5em;max-width:40%}/*the title (basis 0) only gets the room left, so it shortens first; WO / U / F shorten only when even that is not enough*/
+.dchip .dr-w.dv-ref,.dchip .dv-wo.dv-ref{color:#5b3fb3}
+.drows.drows-c{columns:auto}/*rows with a customer column (Later, rebook) are too wide for two columns*/
 .drow>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .drow .dr-c{font-weight:700;color:#14335c}.drow .dr-t{color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;-webkit-line-clamp:unset}
 .drow .stp-b{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:middle}
-@media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:760px}}
-@media(max-width:480px){.dchip.drow>*{order:3}.dchip.drow>.dtick{order:0}.dchip.drow>.dchk{order:1}.dchip.drow>.dv-more{order:2}
-  .dchip.drow{grid-template-columns:32px 32px 32px minmax(80px,1fr) minmax(100px,2fr) 68px 76px 100px 64px}
-  .dchip.drow.drow-nc{grid-template-columns:32px 32px 32px minmax(150px,1fr) 68px 76px 110px 64px}}/*round 2: on a phone the status and ⋯ come straight after the tick, so they are on screen without scrolling the row*//*G: phone — a row stays one line, the pool scrolls sideways*/
+@media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:850px}}
+@media(max-width:480px){.dchip.drow>*{order:4}.dchip.drow>.dtick{order:0}.dchip.drow>.dchk{order:1}.dchip.drow>.dv-more{order:2}.dchip.drow>.dr-w{order:3}
+  .dchip.drow{grid-template-columns:32px 32px 32px 88px minmax(80px,1fr) minmax(100px,2fr) 62px 70px 96px 64px}
+  .dchip.drow.drow-nc{grid-template-columns:32px 32px 32px 88px minmax(110px,1fr) 62px 70px 96px 64px}}/*round 2: on a phone the status and ⋯ come straight after the tick, so they are on screen without scrolling the row*//*G: phone — a row stays one line, the pool scrolls sideways*/
 .dchip .dtick{color:#14335c;font-size:15px;padding:0 1px}
 .dchip.drow.sel .dtick,.dchip-v.sel .dtick{color:#1a56db}
 .dcell .dchip.dchip-v{contain:inline-size;margin:0 0 2px;gap:2px}
-.pg-del .del-grid{min-width:1700px}/*G: van cells about 265 px (at 1366 the grid scrolls sideways inside its panel), about 290 px at 1920*/
-@media(pointer:coarse){.pg-del .del-grid{min-width:1900px}}
+.pg-del .del-grid{min-width:2050px}/*G + WO on every line (Garry 4 Dec): van day cells about 320 px — the grid scrolls sideways inside its panel at 1366 and 1920*/
+@media(pointer:coarse){.pg-del .del-grid{min-width:2250px}}
 
 .dchip .dvfu{flex:0 0 auto;font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;border:1px solid #b7c7dd;background:#e4ecf7;color:#14335c;max-width:100%;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;display:inline-block;vertical-align:middle}
 .dchip .dvfu.fu-un{background:#14335c;border-color:#14335c;color:#fff;font-size:11px;font-weight:800}
-.dchip-v .dvfu{flex:0 1 auto;min-width:1.8em;max-width:40%}
+.dchip-v .dvfu{flex:0 1 auto;min-width:2em;max-width:30%}
 .dchip .dv-ref{flex:0 0 auto;font-family:monospace;font-size:11px;font-weight:700;color:#5b3fb3;overflow:hidden;text-overflow:ellipsis}
 .dchip-v .dv-c{font-weight:700;color:#14335c;display:inline-block;max-width:60%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .dchip-v .dv-t,.dchip.dchip-v .dv-t.dchip-t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;line-height:1.2;-webkit-line-clamp:unset}
@@ -10554,13 +10558,13 @@ function dMoreBtn(o,t){const a=delAttn(o).filter(x=>!/^No cutting list/.test(x))
 function dStatusBtn(o){const st=dStage(o),ns=delShipNT(o);
   return `<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${ns?'📦 shipped, not ticked by the driver':dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':ns?'📦':'·'}</button>`;}
 function dTick(o){const sel=delSel.has(o.wo);return `<span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>`;}
-function dchipRow(o,noCust){ /*G: To plan / Later — one aligned row: tick · Customer · Title · Floor · Unit · step · list · status · ⋯ (noCust: inside a customer group the heading is the customer — the column is left out)*/
+function dchipRow(o,noCust){ /*G: To plan / Later — one aligned row: tick · WO (Garry 4 Dec) · Customer · Title · Floor · Unit · step · list · status · ⋯ (noCust: inside a customer group the heading is the customer — the column is left out)*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip drow${noCust?' drow-nc':''}${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}${noCust?'':`<span class="dr-c" title="${escA(cu)}">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span>`}<span class="dr-t dchip-t" title="${escA(o.title||'')}">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
+  return `<div class="dchip drow${noCust?' drow-nc':''}${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-w${o.manual?' dv-ref':''}" title="${escA(o.wo)}">${escA(o.wo)}</span>${noCust?'':`<span class="dr-c" title="${escA(cu)}">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span>`}<span class="dr-t dchip-t" title="${escA(o.title||'')}">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?'':stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
 }
-function dchipVan(o,noCust){ /*G: a van cell — ONE line, never wraps: tick · Unit · Floor · (Customer —) Title… · step (short) · list · status · ⋯; the title shortens first*/
+function dchipVan(o,noCust){ /*G: a van cell — ONE line, never wraps: tick · WO (Garry 4 Dec) · Unit · Floor · (Customer —) Title… · step (short) · list · status · ⋯; the title shortens first*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}${o.manual?`<span class="dv-ref">${escA(o.wo)}</span>`:''}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t" title="${escA((noCust||!cu?'':cu+' — ')+(o.title||''))}">${noCust||!cu?'':`<b class="dv-c" title="${escA(cu)}">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
+  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dv-wo${o.manual?' dv-ref':''}" title="${escA(o.wo)}">${escA(o.wo)}</span>${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t" title="${escA((noCust||!cu?'':cu+' — ')+(o.title||''))}">${noCust||!cu?'':`<b class="dv-c" title="${escA(cu)}">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
 }
 /* the customer shown once at the top of a van-day cell when every job in it is for that customer ('' = show it on each card) */
 function delCellCust(cj){const cs=[...new Set(cj.map(o=>String(o.customer||'').trim()))];return cj.length&&cs.length===1?cs[0]:'';}
@@ -10742,7 +10746,7 @@ function renderDeliveries(app){
   const gName=k=>later?'Wk '+wkNum(k)+' — due from '+dShort(k):k;
   const gHTML=(k,lbl,list,sty)=>`<div class="dgrp">
         <div class="dgrp-h" data-grp="${escA(k)}"${sty?` style="${sty}"`:''}><span class="dgrp-n">${escA(lbl)}</span><span class="gcnt">${list.length} job${list.length!==1?'s':''} · click to select all</span></div>
-        <div class="drows">${list.map(o=>dchipRow(o,!later&&k!=='__rebook')).join('')}</div>
+        <div class="drows${later||k==='__rebook'?' drows-c':''}">${list.map(o=>dchipRow(o,!later&&k!=='__rebook')).join('')}</div>
         <div class="dgrp-f">${list.length} job${list.length!==1?'s':''} · €${Math.round(list.reduce((a,o)=>a+(+o.value||0),0)).toLocaleString()}</div>
       </div>`;
   const nOrd=delSelLive().filter(w=>DB.orders.some(o=>o.wo===w)).length;

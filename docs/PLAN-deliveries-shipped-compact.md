@@ -135,3 +135,11 @@ page uses up to 1900 px on a wide screen. A loaded / on-the-road job cannot be m
   waiting — they come off the Saw and Stores lists when it ships"). A warning, not a block.
 - Each ship has its own ↩ Undo line for 10 s (a second ship does not lose the first).
 - Shipping a brought-back job from the board clears its "brought back" mark, like every other ship path.
+
+## Garry, 4 Dec 2026
+- "work order number needs to be with all jobs on delivery page" — built: the WO number is the first thing after the tick on every
+  row. To plan / Later / rebook rows: tick · WO · (Customer) · Title · Floor · Unit · step · list · status · ⋯ (a hand job shows its
+  reference there). Van rows: tick · WO · U · F · Title… · short step · list · status · ⋯ — the title shortens first. To make it fit,
+  the van day columns are wider (about 320 px), so the van grid scrolls sideways inside its panel at 1366 and 1920 px. Phone rows:
+  tick · status · ⋯ · WO · rest. Later / rebook rows (with the customer column) stay in one column.
+- **Confirmed:** office and the Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.

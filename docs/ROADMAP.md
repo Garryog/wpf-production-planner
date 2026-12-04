@@ -524,3 +524,6 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   "📦 Mark shipped (n)" in the blue bar = 9 JOB SHIPPED by hand, off Deliveries at once (even off a van this week), Undo for 10 s,
   Close week files it "shipped from Deliveries by <name>". To confirm: "U 12 / F 1" short labels on van lines; van grid scrolls sideways
   at 1366 px; loaded / on-the-road jobs cannot be marked shipped from the board.
+- **(Garry 4 Dec)** "work order number needs to be with all jobs on delivery page" → the WO number is first after the tick on every
+  Deliveries row (van rows too; van day columns about 320 px, grid scrolls sideways inside its panel). Confirmed: office and the
+  Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.
