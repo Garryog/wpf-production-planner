@@ -126,6 +126,7 @@ const job = (p, wo) => p.evaluate(wo => { const o = DB.orders.find(x => x.wo ===
       await a.page.evaluate(() => { pmTab = 'seq'; SEQV.pid = 'P1'; render(); }); await sleep(300);
       const sq = await a.page.evaluate(() => ({ rows: document.querySelectorAll('[data-seqtick]').length, chip: !!document.querySelector('#app') }));
       rec('T3d PM sequence page still opens with its rows next to the spec carry-over', sq.rows === 1, JSON.stringify(sq));
+      S.row.settings.seqAsk = true; // (30 Nov) the ✋ Requests tab shows only with PM requests switched on (Settings tick, default OFF)
       const pr = await X.dev(browser, S, 'prod');
       const rq = await pr.page.evaluate(async () => { prodTab = 'req'; render(); await new Promise(r => setTimeout(r, 300)); return { req: !!document.querySelector('[data-prodtab="req"]'), txt: (document.getElementById('app').innerText || '').slice(0, 120) }; });
       rec('T3e Production Manager ✋ Requests tab still opens', rq.req && /Requests|request/i.test(rq.txt), JSON.stringify(rq));
