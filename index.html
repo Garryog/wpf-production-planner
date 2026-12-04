@@ -2728,7 +2728,7 @@ function renderShipped(app){
       ${shFiltHTML(all.concat(heldAll))}
       <label class="sh-chk"><input type="checkbox" id="sh-done"${shDone?' checked':''}> Show completed (${nDone})</label>
     </div>
-    <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board, out of the week totals and off 🚚 Deliveries (a booked one is filed in 📚 Past weeks when its week is closed).</div>
+    <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).</div>
     ${shown.length?shown.map(card).join(''):`<div class="empty">${all.length?'No shipped jobs match.':'No shipped jobs yet — they arrive here when a Cienapps import says shipped or invoiced.'}</div>`}
     ${os.length>shown.length?`<div style="font-size:12px;color:var(--t3);padding:6px 0">…and ${os.length-shown.length} more — search to narrow down</div>`:''}
     <div id="sh-hold" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
