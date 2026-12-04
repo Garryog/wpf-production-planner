@@ -9,6 +9,15 @@
 // Fake Supabase only. Run: node tests/seq/ship4-progress.test.js
 const L = require('./shiplib.js');
 const { H, rec, sleep } = L;
+// (Tester 4 Dec, after main #25 "Deliveries: one line per work order") the van row shows a SHORT step ("6 CUT") with the full
+// Cienapps text in its title; the full card (⋯) keeps the full badge, the LOADED / DISPATCHED line and "⏸ ON HOLD in Cienapps".
+// delInfo reads both: the row's step (from its title, shortened the app's way) and the ⋯ card.
+const DELINFO = `window.__delInfo = wo => { tab = 'd'; delTab = '0'; render(); const row = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!row) return null;
+  const mini = row.querySelector('.stp-b'), full = mini ? String(mini.title || '').replace(/^Step in Cienapps:\\s*/, '') : '';
+  const out = { rowStep: full ? stepShort(full) : '', rowMini: mini ? mini.textContent.trim() : '', rowTitle: row.title || '' };
+  const b = row.querySelector('[data-dcard]'); if (b) b.click(); const ov = [...document.querySelectorAll('.pod-ovl')].pop(); const c = ov && ov.querySelector('.dchip');
+  out.card = c ? ((c.querySelector('.stp-b') || {}).textContent || '').trim() : '(no ⋯ card)'; out.dstg = c ? ((c.querySelector('.dstg') || {}).textContent || '').trim() : ''; out.hold = !!c && /ON HOLD in Cienapps/.test(c.innerText);
+  if (ov) ov.remove(); return out; };`;
 const OLD = /processed|cut [✓—]|assembled|on a van|delivered [✓—]|list [✓—]/;
 const seqCell = (p, id) => p.evaluate(id => { document.querySelectorAll('.seq-ovl').forEach(x => x.remove()); seqOpen('P1'); const c = document.querySelector('.seq-ovl tr[data-seqr="' + id + '"] .seq-prog');
   return c ? { t: c.innerText.replace(/\s+/g, ' ').trim(), h: c.innerHTML, badge: (c.querySelector('.stp-b') || {}).textContent || '', dstg: (c.querySelector('.dstg') || {}).textContent || '', no: c.querySelector('.ls-nochip') ? (c.querySelector('.ls-nochip').classList.contains('late') ? 'late' : 'nolist') : '', ph: !!c.querySelector('.ph-chip'), hold: (c.querySelector('.seq-hold') || {}).textContent || '' } : null; }, id);
@@ -17,6 +26,7 @@ const seqCell = (p, id) => p.evaluate(id => { document.querySelectorAll('.seq-ov
   const P = n => console.log('\n--- ' + n);
   const S = L.setup(r => { const o = r.orders.find(x => x.wo === 'WO-3'); Object.assign(o, { delv: true, delVeh: 'VOLVO', delDay: 'Fri', delWk: '2026-10-19' }); });
   const t = await L.offDev(browser, S); const p = t.page;
+  await p.evaluate(DELINFO);
   await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-3'); o.plannedWeek = '2026-10-19'; });
 
   P('7 step badge = board drop-down = Deliveries card, steps 1–8');
@@ -24,17 +34,17 @@ const seqCell = (p, id) => p.evaluate(id => { document.querySelectorAll('.seq-ov
     const r = await p.evaluate(i => {
       const step = MANUAL_STEPS[i], o = DB.orders.find(x => x.wo === 'WO-3'); o.step = step;
       showTab('b'); const sel = document.querySelector('[data-stepsel="WO-3"]'); const board = sel ? sel.options[sel.selectedIndex].textContent.trim() : '(not on board)';
-      tab = 'd'; delTab = '0'; render(); const card = document.querySelector('.dchip[data-dw="WO-3"] .stp-b'); return { step, board, card: card ? card.textContent.trim() : '(no card)' };
+      return { step, board, del: window.__delInfo('WO-3') };
     }, i);
-    const c = await seqCell(p, 'QA');
-    rec('7 ' + r.step + ': sequence "' + c.badge + '" = board "' + r.board + '" = Deliveries "' + r.card + '"', c.badge && c.badge === r.board && c.badge === r.card && !OLD.test(c.t), JSON.stringify([r, c.t]));
+    const c = await seqCell(p, 'QA'), d = r.del || {};
+    rec('7 ' + r.step + ': sequence "' + c.badge + '" = board "' + r.board + '" = Deliveries ⋯ card "' + d.card + '" = van row step (title) "' + d.rowStep + '" (shown short "' + d.rowMini + '")', c.badge && c.badge === r.board && c.badge === d.card && c.badge === d.rowStep && !OLD.test(c.t), JSON.stringify([r, c.t]));
   }
   P('7 ON HOLD');
   {
     const r = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-3'); o.step = '8. PALLETED'; o.cienHold = { at: '2026-10-20T09:00:00Z', step: '12. ON HOLD / DELETE' }; o.delLoadedAt = '2026-10-21T07:15:00Z';
-      tab = 'd'; delTab = '0'; render(); const c = document.querySelector('.dchip[data-dw="WO-3"]'); return c ? { badge: (c.querySelector('.stp-b') || {}).textContent || '', hold: /ON HOLD in Cienapps/.test(c.innerText) } : null; });
+      return window.__delInfo('WO-3'); });
     const c = await seqCell(p, 'QA');
-    rec('7 ON HOLD: the row stays; step badge PALLETED (as the Deliveries card) + red "⏸ ON HOLD"', !!c && c.badge === 'PALLETED' && r && r.badge === 'PALLETED' && r.hold && /⏸ ON HOLD/.test(c.hold), JSON.stringify([r, c && c.t]));
+    rec('7 ON HOLD: the row stays; step badge PALLETED (= Deliveries ⋯ card and van-row step) + red "⏸ ON HOLD" (card: "⏸ ON HOLD in Cienapps")', !!c && c.badge === 'PALLETED' && r && r.card === 'PALLETED' && r.rowStep === 'PALLETED' && r.hold && /On hold in Cienapps/.test(r.rowTitle) && /⏸ ON HOLD/.test(c.hold), JSON.stringify([r, c && c.t]));
     await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-3'); delete o.cienHold; delete o.delLoadedAt; });
   }
 
@@ -50,7 +60,7 @@ const seqCell = (p, id) => p.evaluate(id => { document.querySelectorAll('.seq-ov
     ];
     for (const [lbl, mut, ok] of cases) {
       await p.evaluate(src => { const o = DB.orders.find(x => x.wo === 'WO-3'); (0, eval)('(' + src + ')')(o); }, mut.toString());
-      const x = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-3'); tab = 'd'; delTab = '0'; render(); const c = document.querySelector('.dchip[data-dw="WO-3"] .dstg'); return { slot: slotLblO(o), card: c ? c.textContent.trim() : '', inStore: inStoreJobs().some(j => j.o === o) }; });
+      const x = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-3'); const d = window.__delInfo('WO-3') || {}; return { slot: slotLblO(o), card: d.dstg || '', inStore: inStoreJobs().some(j => j.o === o) }; });
       const c = await seqCell(p, 'QA');
       rec('8 ' + lbl + ': ' + (c && c.t), !!c && ok(c, x) && !OLD.test(c.t), JSON.stringify([x, c && c.t]));
     }
