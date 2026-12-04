@@ -85,7 +85,8 @@ const prep = p => p.evaluate(async () => { Object.keys(origStep).forEach(k => de
     rec('B2: stale selection — A2 got LOADED on another PC before the click → not shipped, still loaded', b2.a2.st === S8 && b2.a2.ld && !b2.shipped.includes('WO-A2'), JSON.stringify(b2.a2));
     rec('B3: the confirm names every job it will ship (incl. the next-week one not on screen)', b2.seen.length === 1 && b2.shipped.every(w => b2.seen[0].includes(w)), JSON.stringify({ seen: b2.seen, shipped: b2.shipped }));
     rec('B4: loaded WO-A4 and hand job left alone', b2.a4 === S8 && b2.h1 && !b2.shipped.includes('WO-A4'), JSON.stringify(b2));
-    rec('B5: already-shipped WO-A6 (on a van this week): step and shippedAt NOT rewritten, only taken off Deliveries', b2.a6.st === S9 && b2.a6.sa === '2026-12-01T09:00:00Z' && b2.shipped.includes('WO-A6'), JSON.stringify(b2.a6));
+    // re-pointed (Coder, Garry 4 Dec — shipped jobs never show on Deliveries): the already-shipped WO-A6 is not on the page, so it is never ticked or re-shipped
+    rec('B5: already-shipped WO-A6 (booked this week) is not on Deliveries at all — not in the bulk ship, step and shippedAt untouched', b2.a6.st === S9 && b2.a6.sa === '2026-12-01T09:00:00Z' && !b2.shipped.includes('WO-A6'), JSON.stringify(b2.a6));
     rec('B6 INFO: what bulk shipped', true, b2.shipped.join(', ') + ' | ' + b2.txtBefore);
     await A.close(); await B.close();
   }
@@ -134,7 +135,7 @@ const prep = p => p.evaluate(async () => { Object.keys(origStep).forEach(k => de
     rec('D2: …it was in Export Changes while shipped and is NOT after Undo', d1['WO-A3'].mid.exp && !d1['WO-A3'].expAfter, JSON.stringify(d1['WO-A3']));
     rec('D3: brought-back job at 10 (shipBack): 📦 Shipped clears it off Deliveries; Undo puts shipBack and everything back', !d1['WO-A8'].diff.length && d1['WO-A8'].on && d1['WO-A8'].mid.on === false, JSON.stringify(d1['WO-A8']));
     rec('D3b [Low]: …while shipped, a brought-back job has its old "brought back" mark (shipBack) cleared, as setting 9 by hand does', d1['WO-A8'].mid.sa && !d1['WO-A8'].mid.sb, JSON.stringify(d1['WO-A8'].mid));
-    rec('D4: already-shipped van job WO-A6: Undo puts it back on its van with 📦 SHIPPED, nothing else changed', !d1['WO-A6'].diff.length && d1['WO-A6'].on, JSON.stringify(d1['WO-A6']));
+    rec('D4: already-shipped van job WO-A6: Undo puts back exactly what it had (it stays off Deliveries — it is shipped; Garry 4 Dec)', !d1['WO-A6'].diff.length && !d1['WO-A6'].on, JSON.stringify(d1['WO-A6']));
     rec('D5: history keeps both lines (marked shipped + undone) — never erased', ['WO-A3', 'WO-A8', 'WO-A6'].every(w => d1[w].logAdded.some(l => /Marked shipped/.test(l)) && d1[w].logAdded.some(l => /undone/.test(l))), JSON.stringify(['WO-A3', 'WO-A8'].map(w => d1[w].logAdded)));
     // two ships within 10 s: the first Undo must still be reachable
     const d2 = await A.page.evaluate(async () => {

@@ -527,3 +527,6 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 - **(Garry 4 Dec)** "work order number needs to be with all jobs on delivery page" → the WO number is first after the tick on every
   Deliveries row (van rows too; van day columns about 320 px, grid scrolls sideways inside its panel). Confirmed: office and the
   Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.
+- **(Garry 4 Dec, after go-live) "job shipped is still appearing on delivery page" → shipped jobs NEVER show on Deliveries, no
+  exceptions** (any week, booked / loaded / on the road / delivered). Close week still files them for their week. Delivered but not
+  yet shipped (Cienapps 7 / 8) stays until the week is closed. Branch hotfix/deliveries-shipped-always-off.
