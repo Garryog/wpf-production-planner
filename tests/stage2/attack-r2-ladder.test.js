@@ -29,7 +29,7 @@ const NOW = '2026-10-19T10:00:00Z';
     showTab('h'); const sh = (document.getElementById('sh-hold') || {}).textContent || '';
     showTab('d'); const del = document.getElementById('app').textContent;
     const wk = '2026-10-19';
-    return { brd100: /WO-100-1/.test(brd), sh100: /WO-100-1/.test(sh), waitShown: /waiting/i.test(sh), del101: /WO-101-1/.test(del), del102: /WO-102-1/.test(del),
+    return { brd100: /WO-100-1/.test(brd), sh100: /WO-100-1/.test(sh), waitShown: /waiting/i.test(sh), del101: /WO-101-1/.test(del) || !!document.querySelector('.dchip[data-dw="WO-101-1"]'), del102: /WO-102-1/.test(del) || !!document.querySelector('.dchip[data-dw="WO-102-1"]') /* re-pointed (F): a van line has no WO text — look for the card too */,
       delBadge: +(document.getElementById('delcnt') || {}).textContent || 0, wkHrs: wkHrs(wk), sum: planOrders().filter(o => o.plannedWeek === wk).length,
       g104: boardOrders().filter(o => o.grp === 'G1').map(o => o.wo), shipBadge: (document.getElementById('shipcnt') || {}).textContent };
   });

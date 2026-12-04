@@ -534,3 +534,29 @@ out is further on."
   applied / not recorded. All request code and the `seq_requests` table stay; no Supabase change.
 - The **✎ job-details edit on the sequence stays** (needed for P-number jobs).
 - Tests about the request flow run with `seqAsk: true` in their fake settings.
+### Deliveries: shipped jobs off, one-line van cards (Garry 30 Nov / 1 Dec 2026) — plan docs/PLAN-deliveries-shipped-compact.md
+Garry (30 Nov): "completed and shipped jobs cannot appear on the deliveries pages… they are clogging the deliveries page" and
+"when the work orders are placed on the vehicle we need to really condense the card: location, customer and title is all that
+is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To plan / Later.)
+- **E — shipped / installed / invoiced jobs are hidden from 🚚 Deliveries** (display only — nothing untagged or deleted).
+  Exception: a shipped job on a van THIS week (or an earlier week not closed) with no driver tick stays on its van with a small
+  "📦 SHIPPED" mark until 🔒 Close week; Close week files it in 📚 Past weeks as "shipped — not ticked" and does NOT send it back
+  to To plan. Loaded / on-the-road / delivered cards stay as now until the week is closed. A shipped job booked on a LATER week
+  is hidden.
+- **Brought back from Shipped, delivered again, week closed** (bug also on main): it now goes back to the 📦 Shipped tab instead of
+  coming back to the Capacity Board / sequence / totals.
+- **F — a card on a van is one line:** tick · Unit / Floor · Customer · Title · status button · ⋯ (⋯ = the full card in a window).
+  When every job in a van-day cell is for one customer, the customer shows once at the top of the cell. WO number off the line
+  (in the hover text and the ⋯ window). Pool and Later cards unchanged.
+- **(Tester round 1, 1 Dec)** a shipped job stays on its van only if it was booked in (or before) the week it shipped; a later booking
+  never shows and is filed at Close week; booking a shipped job onto a later van is refused.
+- **(Garry 3 Dec) One line per work order everywhere** — "the cards in the delivery board are way too big … one line per work order …
+  Customer, Title, floor, unit, WO status, list added or +list … update the status on this board to shipped and it fall off the board.
+  the page is way too long". Pool / Later rows: tick · Customer · Title · Floor · Unit · step · list · status · ⋯; van rows: tick · U · F ·
+  Title… · short step · list · status · ⋯ (customer heading once per cell). Everything else in ⋯. 📦 Shipped in the status menu and
+  "📦 Mark shipped (n)" in the blue bar = 9 JOB SHIPPED by hand, off Deliveries at once (even off a van this week), Undo for 10 s,
+  Close week files it "shipped from Deliveries by <name>". To confirm: "U 12 / F 1" short labels on van lines; van grid scrolls sideways
+  at 1366 px; loaded / on-the-road jobs cannot be marked shipped from the board.
+- **(Garry 4 Dec)** "work order number needs to be with all jobs on delivery page" → the WO number is first after the tick on every
+  Deliveries row (van rows too; van day columns about 320 px, grid scrolls sideways inside its panel). Confirmed: office and the
+  Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.

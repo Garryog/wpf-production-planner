@@ -27,15 +27,17 @@ const isEd = p => p.evaluate(() => !!document.querySelector('.me-ed'));
     const t = await X.dev(browser, S, 'office'), p = t.page; await asks(p);
     const deliv = async role => { await p.evaluate(async rl => { localStorage.setItem('wpfPin_' + rl, pins()[rl] || '9000'); ROLE = rl; prodTab = 'deliv'; tab = 'd'; render(); }, role || 'office'); await sleep(500); };
     await p.evaluate(async () => { lsReset(); await lsLoad(); }); await deliv('office');
-    const clk = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (!b) return 'missing ' + sel; b.click(); return 'ok'; }, sel);
-    const has = wo => p.evaluate(wo => !!document.querySelector('[data-dladd="' + wo + '"]'), wo);
+    // re-pointed (F, 1 Dec): a booked job is a one-line van card — its "＋ List" is in the ⋯ full-card window (delCardDlg)
+    const viaDlg = (sel) => { let b = document.querySelector(sel); const m = /data-dladd="([^"]+)"/.exec(sel); if (!b && m && document.querySelector('.dchip-v[data-dw="' + m[1] + '"]')) { delCardDlg(m[1]); b = document.querySelector('#dcard-dlg ' + sel); } return b; };
+    const clk = sel => p.evaluate(([sel, f]) => { const b = eval('(' + f + ')')(sel); if (!b) return 'missing ' + sel; b.click(); return 'ok'; }, [sel, viaDlg.toString()]);
+    const has = wo => p.evaluate(([wo, f]) => { const b = !!eval('(' + f + ')')('[data-dladd="' + wo + '"]'); const d = document.getElementById('dcard-dlg'); if (d) d.remove(); return b; }, [wo, viaDlg.toString()]);
 
     // ---------- roles, drawn for real ----------
     rec('R1: office — "＋ List" on WO-A1', await has('WO-A1'));
     await deliv('prod'); rec('R2: Production Manager (🚚 Deliveries tab) — "＋ List" on WO-A1', await has('WO-A1'));
     for (const role of ['pm', 'driver', 'floor', 'saw', 'stores', 'dash', 'design']) {
       await deliv(role);
-      const w = await p.evaluate(rl => ({ ok: roleOk(rl), n: document.querySelectorAll('[data-dladd],[data-rdadd]').length, deliv: !!document.querySelector('[data-ddrv],[data-dinfo]') }), role);
+      const w = await p.evaluate(rl => ({ ok: roleOk(rl), n: document.querySelectorAll('[data-dladd],[data-rdadd]').length + [...document.querySelectorAll('.dchip-v[data-dw]')].filter(c => /data-dladd/.test(dchip(findDel(c.dataset.dw)))).length, deliv: !!document.querySelector('[data-ddrv],[data-dinfo]') }), role); // + the ⋯ full card of each van line (F)
       rec('R3: ' + role + ' screen (really drawn) — no "＋ List" / "＋ Add cutting list" on it', w.ok && w.n === 0, JSON.stringify(w));
     }
     await deliv('design');

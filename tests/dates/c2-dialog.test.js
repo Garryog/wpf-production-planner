@@ -66,9 +66,10 @@ const w = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 150));
     const wk = delPoolWk(DB.orders.find(o => o.wo === 'WO-2')), t = ['0', '1', '2', '3'].find(x => delTabWk(x) === wk) || 'later';
     const b = document.querySelector('[data-deltab="' + t + '"]'); if (b) b.click(); }); await w(200);
-  const card = await p.evaluate(() => { const c = document.querySelector('.dchip[data-dw="WO-2"]'); return c ? c.innerText : ''; });
+  // re-pointed (G, 3 Dec): one-line row — "rebook" is in its hover text, the due date on the ⋯ full card
+  const card = await p.evaluate(() => { const c = document.querySelector('.dchip[data-dw="WO-2"]'); if (!c) return ''; delCardDlg('WO-2'); const d = document.getElementById('dcard-dlg'); const t = c.title + '\n' + (d ? d.innerText : ''); if (d) d.remove(); return t; });
   rec('delivery card shows "date moved — rebook" and its due date', /rebook/.test(card) && /Due Fri 4 Dec · Wk 49/.test(card) /*v-deliv: due tag text (was "due 4 Dec")*/, card.replace(/\n/g, ' '));
-  await p.click('.dchip[data-dw="WO-2"] [data-duedlg]'); await w(100);
+  await p.click('.dchip[data-dw="WO-2"] [data-dcard]'); await w(100); await p.click('#dcard-dlg [data-duedlg]'); await w(100); /*G: date options are in the ⋯ window*/
   const dd = await p.evaluate(() => !!document.getElementById('date-dlg') && !delSel.has('WO-2'));
   rec('tapping the due date on a delivery card opens the dialog (does not select the card)', dd);
   await p.click('#pod-x'); await w(50);

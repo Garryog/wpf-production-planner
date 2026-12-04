@@ -13,14 +13,15 @@ function tagRows(r) {
   r.settings.delx = [{ wo: 'MAN-1', title: 'Manual skip', customer: 'X', value: 0, manual: true, delVeh: '', delDay: '', delDone: false }];
   return r;
 }
-const cards = p => p.evaluate(() => [...document.querySelectorAll('.dchip')].map(c => ({ wo: c.dataset.dw, i: !!c.querySelector('[data-dinfo]'),
-  t: (c.querySelector('[data-dinfo]') || {}).title || '', ov: c.scrollWidth > c.clientWidth + 1 })));
+// re-pointed (G, 3 Dec — one line per work order): ⓘ is on the full card in the row's ⋯ window
+const cards = p => p.evaluate(() => [...document.querySelectorAll('.dchip[data-dw]')].map(c => { delCardDlg(c.dataset.dw); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dinfo]'); const r = { wo: c.dataset.dw, i: !!b,
+  t: (b || {}).title || '', ov: c.scrollWidth > c.clientWidth + 1 }; if (d) d.remove(); return r; }));
 const dlg = p => p.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); if (!o) return null;
   const r = o.querySelector('.pod-in').getBoundingClientRect();
   return { txt: o.innerText, add: [...o.querySelectorAll('[data-l9add]')].map(b => b.dataset.l9add), open: [...o.querySelectorAll('[data-l9open]')].map(b => b.dataset.l9open),
     btnH: [...o.querySelectorAll('.l9-btn')].map(b => Math.round(b.getBoundingClientRect().height)),
     fits: r.left >= 0 && r.right <= innerWidth + 1, btnIn: [...o.querySelectorAll('.l9-btn')].every(b => { const q = b.getBoundingClientRect(); return q.left >= 0 && q.right <= innerWidth + 1; }) }; });
-const info = (p, wo) => p.evaluate(wo => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); const b = document.querySelector('.dchip [data-dinfo="' + wo + '"]'); if (!b) return false; b.click(); return true; }, wo);
+const info = (p, wo) => p.evaluate(wo => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); if (!document.querySelector('.dchip[data-dw="' + wo + '"]')) return false; delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dinfo="' + wo + '"]'); if (d) d.remove(); if (!b) return false; b.click(); return true; }, wo); /*G: ⓘ in the ⋯ window*/
 const closeAll = p => p.evaluate(() => document.querySelectorAll('.pod-ovl').forEach(x => x.remove()));
 (async () => {
   const browser = await H.chromium.launch();
@@ -44,8 +45,8 @@ const closeAll = p => p.evaluate(() => document.querySelectorAll('.pod-ovl').for
       if (vw.n === '1366' && SHOTS) {
         await closeAll(p);
         const el = await p.$('.dchip[data-dw="WO-3"]'); await el.scrollIntoViewIfNeeded();
-        await p.evaluate(() => { const b = document.querySelector('.dchip[data-dw="WO-3"] [data-dinfo]'); b.style.outline = '3px solid #d97706'; });
-        await (await p.$('.dpool-chips')).screenshot({ path: SHOTS + '/l9-pool-card-1366.png' });
+        await p.evaluate(() => { const b = document.querySelector('.dchip[data-dw="WO-3"] [data-dcard]'); b.style.outline = '3px solid #d97706'; });
+        await (await p.$('.drows')).screenshot({ path: SHOTS + '/l9-pool-card-1366.png' });
         await info(p, 'WO-3'); await sleep(150);
         await p.screenshot({ path: SHOTS + '/l9-readiness-add-1366.png' });
         await info(p, 'WO-1'); await sleep(150);

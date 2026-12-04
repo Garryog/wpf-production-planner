@@ -45,7 +45,7 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
     out.logU1 = g('WO-U2').log.slice(-1)[0];
     out.delx = DB.delx.map(x => x.wo + ':' + (x.delDay || '') + ':' + (x.delWk || ''));
     out.notes = JSON.parse(JSON.stringify(DB.delNotes)); out.pod = Object.keys(DB.pod);
-    out.pool0 = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw + '=' + (c.querySelector('.dm-moved') || {}).textContent);
+    out.pool0 = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw + '=' + (c.querySelector('.dm-moved') || { textContent: dRebookTxt(findDel(c.dataset.dw)) || undefined }).textContent); /*G: one-line row — the rebook wording is the row's (hover) rebook text*/
     out.grid0 = [...document.querySelectorAll('.del-grid [data-cell] .dchip')].map(c => c.dataset.dw);
     document.querySelector('[data-deltab="1"]').click(); await new Promise(r => setTimeout(r, 100));
     out.grid1 = [...document.querySelectorAll('.del-grid [data-cell] .dchip')].map(c => c.dataset.dw).sort();

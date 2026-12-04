@@ -146,6 +146,15 @@ const seed = (S, id, wos, f, lines) => X.F3.seedList(S, id, Object.assign({ wos,
         for (const k of Object.keys(a)) {
           const x = norm(a[k]), y = norm(b[k] || '');
           let i = 0; while (i < x.length && x[i] === y[i]) i++;
+          // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): the 🚚 Deliveries page is one line per work order on purpose and
+          // its intro sentence was reworded: main's words are put back, then the tab must read the same as main (or, if job rows differ, show the same jobs)
+          if (k === 'd' && /One line per job/.test(y) && !/One line per job/.test(x)) {
+            const ny = y.replace(/One line per job — ⋯ opens the full card \(WO, dates, week buttons, ⓘ readiness, take off board\); the status button also has 📦 Shipped \(it leaves Deliveries\)\. Tick rows \(☐\)/, 'Tick cards (☐)');
+            const jobs = s => [...new Set((s.match(/HOUSE [\w-]+/g) || []))].sort().join(',');
+            let j2 = 0; while (j2 < x.length && x[j2] === ny[j2]) j2++;
+            rec('(G_DELIV, allowed difference: one-line Deliveries rows + reworded intro) O: lists OFF — office tab "d" ' + (x === ny ? 'identical to origin/main once the intro is put back' : 'shows the same jobs as origin/main'), x === ny || jobs(x) === jobs(ny), x === ny ? '' : 'first difference at ' + j2 + ': main "' + x.slice(Math.max(0, j2 - 40), j2 + 80) + '" | branch "' + ny.slice(Math.max(0, j2 - 40), j2 + 80) + '"');
+            continue;
+          }
           rec((k === 's' ? '(info) ' : '') + 'O: lists OFF — office tab "' + k + '" reads the same as origin/main', x === y, x === y ? '' : 'first difference at ' + i + ': main "' + x.slice(Math.max(0, i - 40), i + 80) + '" | branch "' + y.slice(Math.max(0, i - 40), i + 80) + '"');
         }
         rec('O: no page errors (branch)', !(S2.errors || []).length, JSON.stringify(S2.errors));

@@ -180,7 +180,7 @@ const prodDev = async (browser, S, who, extra) => { const p = await X.dev(browse
       const r = await pr.page.evaluate(async () => {
         const out = { canMove: dateCanMove(), wkbar: !!document.getElementById('del-wkbar') };
         delTab = '1'; render(); await W(150); // WO-7 is due next week (Wk 44)
-        const i = document.querySelector('.dq-in[data-dq="WO-7"][data-f="due"]'); out.hasEdit = !!i;
+        (w => { if (typeof delCardDlg === 'function' && document.querySelector('.dchip[data-dw="' + w + '"]')) delCardDlg(w); })('WO-7'); const i = document.querySelector('.dq-in[data-dq="WO-7"][data-f="due"]'); (() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })(); out.hasEdit = !!i; /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
         if (i) { i.value = '2026-10-29'; i.dispatchEvent(new Event('change')); await W(120); out.dlg = (await __why('Production')).replace(/\s+/g, ' ').slice(0, 200); __closeAll(); }
         const o = __g('WO-7'); out.due = o.dueDate; out.last = (o.dueHist || []).slice(-1)[0] || null;
         clearTimeout(saveT); await saveDB(); return out;
@@ -227,9 +227,9 @@ const prodDev = async (browser, S, who, extra) => { const p = await X.dev(browse
       const S = setup();
       const pm = await X.dev(browser, S, 'pm', { me: { pm: 'John Burke' } });
       const r = await pm.page.evaluate(async () => { pmTab = ''; render(); await new Promise(r => setTimeout(r, 200));
-        const a = { canMove: dateCanMove(), delivBtn: !!document.querySelector('[data-prodtab="deliv"],[data-pmtab="deliv"]'), wkbar: !!document.getElementById('del-wkbar'), dq: document.querySelectorAll('.dq-in,[data-wknext],#selwk').length };
+        const a = { canMove: dateCanMove(), delivBtn: !!document.querySelector('[data-prodtab="deliv"],[data-pmtab="deliv"]'), wkbar: !!document.getElementById('del-wkbar'), dq: document.querySelectorAll('.dq-in,[data-wknext],#selwk').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('.dq-in,[data-wknext]') };
         tab = 'd'; delTab = '0'; render(); await new Promise(r => setTimeout(r, 200));
-        a.forced = { wkbar: !!document.getElementById('del-wkbar'), dq: document.querySelectorAll('.dq-in,[data-wknext],#selwk').length };
+        a.forced = { wkbar: !!document.getElementById('del-wkbar'), dq: document.querySelectorAll('.dq-in,[data-wknext],#selwk').length + (s => { const r = document.querySelector('#app .dchip[data-dw]'); if (!r || typeof delCardDlg !== 'function') return 0; delCardDlg(r.dataset.dw); const d = document.getElementById('dcard-dlg'); const n = d ? d.querySelectorAll(s).length : 0; if (d) d.remove(); return n; })('.dq-in,[data-wknext]') }; /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
         return a; });
       rec('2c PM: dateCanMove false, no Deliveries tab, no week bar / quick date / → Wk / Move ticked — even with tab = d forced', !r.canMove && !r.delivBtn && !r.wkbar && !r.dq && !r.forced.wkbar && !r.forced.dq, JSON.stringify(r));
       await pm.close();
@@ -241,8 +241,8 @@ const prodDev = async (browser, S, who, extra) => { const p = await X.dev(browse
       for (const vw of [{ width: 1366, height: 900 }, { width: 360, height: 760 }]) {
         const pr = await prodDev(browser, S, 'Pat Prod', { viewport: vw });
         await pr.page.evaluate(() => { prodTab = 'deliv'; render(); }); await sleep(300);
-        const c = await pr.page.evaluate(() => ({ ok: l9Ok(), cards: [...document.querySelectorAll('.dchip')].map(c => ({ wo: c.dataset.dw, i: !!c.querySelector('[data-dinfo]'), ov: c.scrollWidth > c.clientWidth + 1 })), sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-        const open = async wo => pr.page.evaluate(async wo => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); const b = document.querySelector('.dchip [data-dinfo="' + wo + '"]'); if (!b) return null; b.click(); await new Promise(r => setTimeout(r, 150)); const o = [...document.querySelectorAll('.pod-ovl')].pop(); if (!o) return { none: true };
+        const c = await pr.page.evaluate(() => ({ ok: l9Ok(), cards: [...document.querySelectorAll('.dchip[data-dw]')].map(c => { delCardDlg(c.dataset.dw); const d = document.getElementById('dcard-dlg'); const r = { wo: c.dataset.dw, i: !!(d && d.querySelector('[data-dinfo]')), ov: c.scrollWidth > c.clientWidth + 1 }; if (d) d.remove(); return r; }), /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+        const open = async wo => pr.page.evaluate(async wo => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); (w => { if (typeof delCardDlg === 'function' && document.querySelector('.dchip[data-dw="' + w + '"]')) delCardDlg(w); })(wo); const b = document.querySelector('#dcard-dlg [data-dinfo="' + wo + '"]'); (() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })(); if (!b) return null; b.click(); await new Promise(r => setTimeout(r, 150)); const o = [...document.querySelectorAll('.pod-ovl')].pop(); if (!o) return { none: true };
           const r = o.querySelector('.pod-in').getBoundingClientRect(); return { add: [...o.querySelectorAll('[data-l9add]')].map(b => b.dataset.l9add), open: [...o.querySelectorAll('[data-l9open]')].map(b => b.dataset.l9open), h: [...o.querySelectorAll('.l9-btn')].map(b => Math.round(b.getBoundingClientRect().height)), fits: r.left >= 0 && r.right <= innerWidth + 1 }; }, wo);
         const d1 = await open('WO-1'), d3 = await open('WO-3');
         const n = vw.width;

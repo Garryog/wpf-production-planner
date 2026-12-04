@@ -61,8 +61,8 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
       await M.go(p, role, role === 'prod' ? "prodTab='deliv';delTab='0'" : "tab='d';delTab='0'", 700);
       const pool = await p.evaluate(() => [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw));
       rec(role + ': pool this week, inside the customer, earliest due first (WO-M0 21 Oct, WO-1/WO-2 22 Oct, WO-M1 23 Oct)', pool.join() === 'WO-M0,WO-1,WO-2,WO-M1', pool.join());
-      const bdg = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.dchip')].map(c => [c.dataset.dw, (c.querySelector('.dl-st') || {}).innerText || ''])));
-      rec(role + ': badges — WO-1 and WO-2 "LIST ADDED", WO-M1 "NO LIST YET" with ＋ List + No list needed', /LIST ADDED/.test(bdg['WO-1']) && /LIST ADDED/.test(bdg['WO-2']) && /NO LIST YET/.test(bdg['WO-M1']) && await p.evaluate(() => !!document.querySelector('.dchip[data-dw="WO-M1"] [data-dladd]') && !!document.querySelector('.dchip[data-dw="WO-M1"] [data-dlna]')), JSON.stringify(bdg));
+      const bdg = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.dchip[data-dw]')].map(c => { delCardDlg(c.dataset.dw); const d = document.getElementById('dcard-dlg'); const t = d ? (d.querySelector('.dl-st') || {}).innerText || '' : ''; if (d) d.remove(); return [c.dataset.dw, t]; }))); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
+      rec(role + ': badges — WO-1 and WO-2 "LIST ADDED", WO-M1 "NO LIST YET" with ＋ List + No list needed', /LIST ADDED/.test(bdg['WO-1']) && /LIST ADDED/.test(bdg['WO-2']) && /NO LIST YET/.test(bdg['WO-M1']) && await p.evaluate(() => { delCardDlg('WO-M1'); const d = document.getElementById('dcard-dlg'); const r = !!d && !!d.querySelector('[data-dladd]') && !!d.querySelector('[data-dlna]'); if (d) d.remove(); return r && !!document.querySelector('.dchip[data-dw="WO-M1"] [data-dladd]'); }), JSON.stringify(bdg));
       // tick two and book
       await p.click('.dchip[data-dw="WO-1"] .dtick'); await p.click('.dchip[data-dw="WO-M1"] .dtick'); await sleep(200);
       const bar = await p.evaluate(() => { const b = document.getElementById('del-selbar'); if (!b) return null; const r = b.getBoundingClientRect(), cs = getComputedStyle(b); return { pos: cs.position, bottomGap: Math.round(innerHeight - r.bottom), txt: b.innerText.replace(/\s+/g, ' '), strip: (() => { const s = document.getElementById('prod-strip') || document.querySelector('.tabs'); if (!s) return null; const q = s.getBoundingClientRect(); return !(q.bottom > r.top && q.top < r.bottom); })() }; });
@@ -78,10 +78,10 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
       rec(role + ': the sequence table shows WO-1 "' + vl + '" (as Deliveries) straight after the booking', pg.includes(vl) && /Volvo/i.test(vl) && /23 Oct/.test(vl) && !/on a van|in store/.test(pg), pg + ' | ' + vl);
       await M.closeAll(p);
       // list badge buttons
-      await p.click('.dchip[data-dw="WO-M0"] [data-dlna]'); await sleep(400);
+      await p.click('.dchip[data-dw="WO-M0"] [data-dcard]'); await sleep(150); await p.click('#dcard-dlg [data-dlna]'); await sleep(400); await p.evaluate((() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
       let o = await M.job(p, 'WO-M0');
-      rec(role + ': "No list needed" on WO-M0 → marked with the name', !!o.listNA && o.listNA.by === 'Mary' && /NO LIST NEEDED/.test(await p.evaluate(() => document.querySelector('.dchip[data-dw="WO-M0"] .dl-st').innerText)), JSON.stringify(o.listNA));
-      await p.click('.dchip[data-dw="WO-M0"] [data-dlnaundo]'); await sleep(400);
+      rec(role + ': "No list needed" on WO-M0 → marked with the name', !!o.listNA && o.listNA.by === 'Mary' && /NO LIST NEEDED/.test(await p.evaluate(() => { delCardDlg('WO-M0'); const d = document.getElementById('dcard-dlg'); const t = d.querySelector('.dl-st').innerText; d.remove(); return t; })), JSON.stringify(o.listNA));
+      await p.click('.dchip[data-dw="WO-M0"] [data-dcard]'); await sleep(150); await p.click('#dcard-dlg [data-dlnaundo]'); await sleep(400); await p.evaluate((() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); }));
       rec(role + ': undo → needs a list again', !(await M.job(p, 'WO-M0')).listNA);
       await p.click('.dchip[data-dw="WO-2"] [data-dlopen]'); await sleep(1400);
       const w1 = await p.evaluate(() => ({ ed: !!document.querySelector('.me-ed'), wo: (document.getElementById('me-hwo') || {}).textContent || '' }));

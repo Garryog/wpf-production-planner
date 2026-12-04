@@ -281,3 +281,7 @@ No new failing check against the base run except checks that compare with "origi
 | seq ship3-upload "[PRE-EXISTING, branch] two robe lines vs one robes row: preview = database adds" | the upload preview says 1 row will be added, the database adds 0 (two robe lines, one robes row); same on live, not caused by this branch | separate fix (also on main) | pending Garry |
 | seq ship3-upload "[PRE-EXISTING, main] two robe lines vs one robes row: preview = database adds" | the same problem, checked on live's code | separate fix (also on main) | pending Garry |
 | seq ship2-tools last block "[LOW] a move of a row whose job shipped on another PC (screen not reloaded) is refused / reloads" | a screen not yet reloaded can still move a row whose job shipped on another PC; the move is written instead of refused. Harmless (the row is off the sequence anyway); left as is on the lead's instruction | — | pending Garry |
+## 4 Dec 2026 — Deliveries one line per work order (branch feature/deliveries-shipped-compact, PR #25) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| deliveries g3-attack-layout "390: the page itself never scrolls sideways (To plan + Later)" and "360: …" | On a phone the red "⚠ Missed deliveries need a reason" panel's "Give reason" buttons stick out 6–36 px past the screen edge. The same happens on main today — not caused by this branch | Coder, when convenient (the MISSED panel row should wrap on a phone) |
