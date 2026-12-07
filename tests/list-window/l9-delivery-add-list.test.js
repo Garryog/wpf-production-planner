@@ -14,7 +14,9 @@ const ord = (wo, unit, x) => H.order(Object.assign({ wo, customer: 'Kildare Home
     X.F3.seedList(S, 'LD2', { wos: ['WO-D2'], name: 'House 12' });
     const t = await X.dev(browser, S, 'office'), p = t.page; await asks(p);
     await p.evaluate(async () => { lsReset(); await lsLoad(); ROLE = 'office'; tab = 'd'; render(); }); await sleep(800);
-    const chips = await p.evaluate(() => ({ d1: !!document.querySelector('[data-dladd="WO-D1"]'), d2: !!document.querySelector('[data-dladd="WO-D2"]'), d3: !!document.querySelector('[data-dladd="WO-D3"]') }));
+    // re-pointed (F, 1 Dec): WO-D3 is booked = a one-line van card; its "＋ List" is in the ⋯ full-card window
+    const chips = await p.evaluate(async () => { const o = { d1: !!document.querySelector('[data-dladd="WO-D1"]'), d2: !!document.querySelector('[data-dladd="WO-D2"]'), d3line: !!document.querySelector('[data-dladd="WO-D3"]') };
+      document.querySelector('.dchip-v[data-dw="WO-D3"] .dv-more').click(); await new Promise(r => setTimeout(r, 100)); o.d3 = !!document.querySelector('#dcard-dlg [data-dladd="WO-D3"]'); document.getElementById('dcard-dlg').remove(); return o; });
     rec('Office, Deliveries: "＋ List" on the cards of jobs with NO list (WO-D1 in the pool, WO-D3 booked), not on WO-D2 (has a list)', chips.d1 && chips.d3 && !chips.d2, JSON.stringify(chips));
     await p.click('[data-dladd="WO-D1"]'); await sleep(1200);
     const w = await p.evaluate(() => ({ ed: !!document.querySelector('.me-ed'), wo: (document.getElementById('me-hwo') || {}).textContent || '', sel: [...document.querySelectorAll('.dchip.sel')].length }));
@@ -46,7 +48,7 @@ const ord = (wo, unit, x) => H.order(Object.assign({ wo, customer: 'Kildare Home
     }
     // phone
     await p.setViewportSize({ width: 360, height: 640 }); await p.evaluate(() => { ROLE = 'office'; tab = 'd'; render(); }); await sleep(500);
-    const ph = await p.evaluate(() => { const b = document.querySelector('[data-dladd]'); if (!b) return null; const r = b.getBoundingClientRect(), c = b.closest('.dchip').getBoundingClientRect(); return { inCard: r.right <= c.right + 1, h: r.height, page: document.documentElement.scrollWidth }; });
+    const ph = await p.evaluate(() => { let b = document.querySelector('#dpool [data-dladd]'); if (!b) { delCardDlg('WO-D3'); b = document.querySelector('#dcard-dlg [data-dladd]'); } /* a pool card, else the booked WO-D3's ⋯ full-card window (F) */ if (!b) return null; const r = b.getBoundingClientRect(), c = b.closest('.dchip').getBoundingClientRect(); return { inCard: r.right <= c.right + 1, h: r.height, page: document.documentElement.scrollWidth }; });
     rec('phone 360 px: "＋ List" sits inside its card, no page sideways scroll', ph && ph.inCard && ph.page <= 362, JSON.stringify(ph));
     rec('no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
   } catch (e) { rec('test ran to the end', false, e.stack); }

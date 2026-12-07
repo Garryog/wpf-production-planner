@@ -60,7 +60,7 @@ const seqCell = (p, id, root) => p.evaluate(({ id, root }) => { const tr = docum
     rec('A7 cutting list window header: due badge "Due Mon 7 Dec · Wk 50"', /WO-3/.test(hd.wo) && /Mon 7 Dec/.test(hd.due) && /Wk 50/.test(hd.due), JSON.stringify(hd));
     await M.closeAll(of);
     await M.go(of, 'office', "tab='b'");
-    await of.evaluate(() => { const b = [...document.querySelectorAll('[data-duehist]')].find(x => x.dataset.duehist === 'WO-3'); if (b) b.click(); }); await sleep(300);
+    await of.evaluate(() => { (w => { if (typeof delCardDlg === 'function' && document.querySelector('.dchip[data-dw="' + w + '"]')) delCardDlg(w); })('WO-3'); const b = [...document.querySelectorAll('[data-duehist]')].find(x => x.dataset.duehist === 'WO-3'); (() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })(); if (b) b.click(); }); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/ await sleep(300);
     const ht = await of.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); return o ? o.innerText.replace(/\s+/g, ' ') : ''; });
     rec('A8 "🔁 moved" chip on the board → history window names John Burke and "Site not ready"', /John Burke/.test(ht) && /Site not ready/.test(ht) && /10 Dec/.test(ht), ht.slice(0, 260));
     await M.closeAll(of);
@@ -124,7 +124,7 @@ const seqCell = (p, id, root) => p.evaluate(({ id, root }) => { const tr = docum
 
     // ================= D. Deliveries "→ Wk" and "Move to week…" → the sequence follows =================
     await M.go(of, 'office', "tab='d';delTab='5'"); // WO-8: build 19 Nov, delivery Tue 24 Nov (Wk 48)
-    const nb = await of.evaluate(() => { const b = [...document.querySelectorAll('[data-wknext]')].find(x => x.dataset.wknext === 'WO-8'); if (!b) return 'no → Wk button: ' + [...document.querySelectorAll('.dchip')].map(x => x.dataset.dw).join(); const t = b.textContent; b.click(); return t; }); await sleep(300);
+    const nb = await of.evaluate(() => { (w => { if (typeof delCardDlg === 'function' && document.querySelector('.dchip[data-dw="' + w + '"]')) delCardDlg(w); })('WO-8'); const b = [...document.querySelectorAll('[data-wknext]')].find(x => x.dataset.wknext === 'WO-8'); (() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })(); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/ if (!b) return 'no → Wk button: ' + [...document.querySelectorAll('.dchip')].map(x => x.dataset.dw).join(); const t = b.textContent; b.click(); return t; }); await sleep(300);
     let w = await M.why(of, 'Site not ready');
     j = await M.job(of, 'WO-8');
     rec('D1 Deliveries "→ Wk 49" on WO-8: delivery Tue 1 Dec, build Thu 26 Nov (gap kept), reason asked', /Wk 49/.test(nb) && w === 'ok' && j.delivDate === '2026-12-01' && j.dueDate === '2026-11-26', JSON.stringify([nb, w, j.delivDate, j.dueDate]));
@@ -133,7 +133,7 @@ const seqCell = (p, id, root) => p.evaluate(({ id, root }) => { const tr = docum
     rec('D2 sequence: WO-8 Required 1 Dec, Build 26 Nov', c && /^1 Dec/.test(c.req) && /^26 Nov/.test(c.build), JSON.stringify(c));
     await M.closeAll(of);
     await M.go(of, 'office', "tab='d';delTab='later'");
-    const pk = await of.evaluate(() => { const b = [...document.querySelectorAll('[data-wkpick]')].find(x => x.dataset.wkpick === 'WO-9'); if (!b) return 'no Move to week… on WO-9'; b.click(); const o = document.getElementById('wkpick-dlg'); const k = o && o.querySelector('[data-wkp="2026-12-14"]'); if (!k) return 'no Wk 51 in the picker'; k.click(); return 'ok'; }); await sleep(300);
+    const pk = await of.evaluate(() => { (w => { if (typeof delCardDlg === 'function' && document.querySelector('.dchip[data-dw="' + w + '"]')) delCardDlg(w); })('WO-9'); const b = [...document.querySelectorAll('[data-wkpick]')].find(x => x.dataset.wkpick === 'WO-9'); (() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })(); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/ if (!b) return 'no Move to week… on WO-9'; b.click(); const o = document.getElementById('wkpick-dlg'); const k = o && o.querySelector('[data-wkp="2026-12-14"]'); if (!k) return 'no Wk 51 in the picker'; k.click(); return 'ok'; }); await sleep(300);
     const chk = await of.evaluate(() => { const g = document.querySelector('#wkprev-dlg #wkp-go'); if (!g) return ''; const t2 = document.getElementById('wkprev-dlg').innerText.replace(/\s+/g, ' '); g.click(); return t2; }); await sleep(300); // "check first" comes up when something needs a look
     w = await M.why(of, 'Customer delay');
     j = await M.job(of, 'WO-9');
@@ -151,7 +151,7 @@ const seqCell = (p, id, root) => p.evaluate(({ id, root }) => { const tr = docum
     j = await M.job(of, 'WO-4');
     rec('E1 sequence move of a booked job: preview says it comes off the van; job off the van, flagged rebook', /off .*rebook/i.test(pvE.prev) && !j.delDay && !j.delVeh && !!j.delRebook && /VOLVO\|Wed/.test(j.delRebook.was || ''), JSON.stringify([pvE.prev.slice(0, 140), j.delDay, j.delRebook]));
     await M.closeAll(of); await M.go(of, 'office', "tab='d';delTab='later'");
-    let card = await of.evaluate(() => { const c2 = [...document.querySelectorAll('#dpool .dchip')].find(x => x.dataset.dw === 'WO-4'); return c2 ? c2.innerText.replace(/\s+/g, ' ') : ''; });
+    let card = await of.evaluate(() => { const c2 = [...document.querySelectorAll('#dpool .dchip')].find(x => x.dataset.dw === 'WO-4'); if (!c2) return ''; delCardDlg('WO-4'); const d = document.getElementById('dcard-dlg'); const t = c2.title + ' ' + (d ? d.innerText : ''); if (d) d.remove(); return t.replace(/\s+/g, ' '); }); /*G: one-line row — rebook wording in its hover text, the delivery date on the ⋯ full card*/
     rec('E2 Deliveries: WO-4 back in To plan (Later / Wk 49) with "date moved — rebook" and delivery 2 Dec', /date moved — rebook/.test(card) && /2 Dec/.test(card), card.slice(0, 220));
     // E3 the same job booked again, then moved from the BOARD dialog (delivery 2 Dec → 9 Dec)
     await of.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-4'); o.delVeh = 'VOLVO'; o.delDay = 'Wed'; o.delWk = '2026-11-30'; delete o.delRebook; render(); });

@@ -40,7 +40,7 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
     await document.getElementById('imp-apply').onclick();
     const g = w => { const o = DB.orders.find(x => x.wo === w); return o ? { delv: o.delv === true, veh: o.delVeh || '', day: o.delDay || '', step: o.step } : null; };
     showTab('d'); await new Promise(r => setTimeout(r, 150));
-    const pool = [...document.querySelectorAll('#dpool .dchip')].map(c => c.textContent);
+    const pool = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw); /*G: one-line rows show no WO number — find the row by its job*/
     const inPool = w => pool.some(x => x.includes(w));
     const out = {}; ['WO-500-1', 'WO-500-2', 'WO-500-3', 'WO-500-4', 'WO-600-1', 'WO-600-2', 'WO-600-3', 'WO-600-4'].forEach(w => { out[w] = Object.assign(g(w) || {}, { pool: inPool(w) }); });
     return out;
@@ -99,7 +99,7 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
     showTab('d'); await w(120);
     // (Tester, 10 Nov — week tabs, Garry 9 Nov: a job still to plan sits in the pool of its due week's tab; open that tab, then back to This week)
     { const wk = delPoolWk(g('WO-800-1')), tb = ['0', '1', '2', '3'].find(x => delTabWk(x) === wk) || 'later'; const b = document.querySelector('[data-deltab="' + tb + '"]'); if (b) b.click(); await w(120); out.tab800 = tb; }
-    const pool = [...document.querySelectorAll('#dpool .dchip')].map(c => c.textContent).join(' ');
+    const pool = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw).join(' '); /*G: by the row's job*/
     out.pool = { '800-1': pool.includes('WO-800-1') };
     { const b = document.querySelector('[data-deltab="0"]'); if (b) b.click(); await w(120); }
     // the button after the step changes: WO-900-1 and WO-900-2 only

@@ -13,7 +13,7 @@ const NAME = async (p, n) => { if (await p.$('#pick-other')) { await p.fill('#pi
 const MAN = (wo, x) => Object.assign({ wo, title: 'Spare doors ' + wo, customer: 'Cairn', value: 450, manual: true, delVeh: '', delDay: '', delDone: false }, x);
 async function takeOffNew(p, wo) {
   await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 120)); });
-  await p.evaluate(wo => document.querySelector('[data-dx="' + wo + '"]').click(), wo); await p.waitForTimeout(60);
+  await p.evaluate(wo => (wo => { if (typeof delCardDlg === 'function' && findDel(wo) && delOnPage(findDel(wo))) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dx]'); if (d) d.remove(); if (b) { b.click(); return true; } } return false; })(wo), wo); await p.waitForTimeout(60); /* re-pointed (G, 3 Dec): × (take off board / return to pool) is in the row's ⋯ window now — one line per work order */
   await p.click('#tob-next'); await p.fill('#tob-t', 'DELETE'); await p.click('#tob-go'); await p.waitForTimeout(80); await NAME(p, 'Ann');
 }
 const where = (p, wo) => p.evaluate(wo => ({ delx: (DB.delx || []).filter(x => x.wo === wo).map(x => (x.delVeh || '') + '|' + (x.delDay || '')), arch: Object.entries(DB.delArchive || {}).filter(([k, a]) => (a.jobs || []).some(j => j.wo === wo)).map(([k, a]) => k + (a.off ? ' OFF' : '')) }), wo);

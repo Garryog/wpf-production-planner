@@ -68,8 +68,9 @@ const W = '2026-11-16';
     rec('Book 3: a LOADED job (physically on IVECO Tue) is not silently moved to VOLVO Fri by the bar', !/^WO-LD:VOLVO\|Fri/.test(bk[2]), JSON.stringify({ bk, asked: await p.evaluate(() => window.__asked) }));
 
     // ---------- 3. typed WO
+// re-pointed (G, 3 Dec): × (take off board / return to pool) is in the row's ⋯ window now — one line per work order
     const toOpen = async wo => { await p.evaluate(async () => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); showTab('d'); delTab = '0'; render(); await new Promise(r => setTimeout(r, 80)); });
-      await p.evaluate(wo => document.querySelector('[data-dx="' + wo + '"]').click(), wo); await p.waitForTimeout(60); await p.click('#tob-next'); await p.waitForTimeout(60); };
+      await p.evaluate(wo => (wo => { if (typeof delCardDlg === 'function' && findDel(wo) && delOnPage(findDel(wo))) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dx]'); if (d) d.remove(); if (b) { b.click(); return true; } } return false; })(wo), wo); await p.waitForTimeout(60); await p.click('#tob-next'); await p.waitForTimeout(60); };
     await toOpen('WO-T1');
     for (const [typed, ok] of [['WO T1', false], ['WOT1', false], ['WO-T1-', false], ['WO‑T1', false], ['  wo-t1  ', true]]) {
       await p.fill('#tob-t', typed); await p.press('#tob-t', 'Enter'); await p.waitForTimeout(80);
@@ -84,7 +85,7 @@ const W = '2026-11-16';
     }
     // 4b. Cancel at (a) by clicking outside
     { const s0 = await snap(); await p.evaluate(async () => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); render(); });
-      await p.evaluate(() => document.querySelector('[data-dx="WO-T1"]').click()); await p.waitForTimeout(60);
+      await p.evaluate(() => (wo => { if (typeof delCardDlg === 'function' && findDel(wo) && delOnPage(findDel(wo))) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dx]'); if (d) d.remove(); if (b) { b.click(); return true; } } return false; })('WO-T1')); await p.waitForTimeout(60);
       await p.evaluate(() => { const o = document.getElementById('tob-ov'); o.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
       rec('take off: click outside at (a) → closed, nothing changed', !(await p.$('#tob-ov')) && (await snap()) === s0); }
     // 4c. Clear status: OK then cancel the name

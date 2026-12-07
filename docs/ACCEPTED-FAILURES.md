@@ -274,6 +274,11 @@ No new failing check against the base run except checks that compare with "origi
 | stage2 autotag-delivery (7 checks), stage2 coder-fixes "3: … 6 not" and "a planner untag is not undone…", dates attack6-release H1 / H2 / H3 / H5, stage2 attack-devices "first Apply re-shows the preview naming WO-1 … not WO-2" | Garry 26 Nov: a job at 6 JOB CUT COMPLETE is auto-ticked for delivery too (also one already there, at the next import). These checks say "step 6 is not ticked" or count only 7 / 8 | Tester re-points to 6 / 7 / 8 |
 | stage3 flow2-needed (2 checks), stage3 flow5-saw "board: no list chip on step 5+ … none on step 3", list-window attack3b-block-punder B4 (count) | Garry 26 Nov: EVERY live job without a list is in "lists to issue" and shows the "no list" note on the Capacity Board (was steps 5–8 or due soon). The saw / stores waiting line and the Today / Management tiles keep the old, narrower rule | Tester re-points |
 
+## 4 Dec 2026 — Deliveries one line per work order (branch feature/deliveries-shipped-compact, PR #25) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| deliveries g3-attack-layout "390: the page itself never scrolls sideways (To plan + Later)" and "360: …" | On a phone the red "⚠ Missed deliveries need a reason" panel's "Give reason" buttons stick out 6–36 px past the screen edge. The same happens on main today — not caused by this branch | Coder, when convenient (the MISSED panel row should wrap on a phone) |
+
 ## 30 Nov 2026 — Clear All guard refresh (branch health/2026-11-30-clear-all-guard-refresh) — PENDING Garry
 | Check(s) | Why | Fix |
 |---|---|---|
