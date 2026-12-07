@@ -1826,7 +1826,8 @@ function get8Wks(){const w=[];let d=new Date(wkOf(todayLocal())+'T00:00:00Z');fo
 function wkCap(k){return DB.weekCaps&&DB.weekCaps[k]?DB.weekCaps[k]:WCAP;}
 /* Shipped (Cienapps shipped/invoiced): off the Capacity Board and out of every week total, but kept — the Shipped tab
    holds it until installation is complete. E (Garry 30 Nov): it leaves Deliveries too (delShipOff — hidden, never untagged),
-   except a job loaded / on the road / delivered, or on a van this week, which stays until the driver confirms or the week is closed. */
+   except a job on a van — loaded / on the road / delivered, or booked this week — which stays until the driver confirms or the week
+   is closed. Not on a van (pool) it is hidden whatever its stamps (Garry 7 Dec). */
 function isShipped(o){return !!(o&&o.shippedAt);}
 /* 12 ON HOLD / DELETE in Cienapps (o.cienHold): out of sight — off the board, week totals, capacity, PM lists,
    part-load and "lists needed"; listed in the On hold section of the Shipped tab. Never deleted: the next import
@@ -2649,7 +2650,7 @@ function stepShipHand(o,v){
   const n=stepNo(v),was=String(o.step||'').trim(),c=was?stepCmp(v,was):1;
   if(c!==null&&c<0&&isShipped(o)){toast('Steps only move forward — '+o.wo+' is already at '+stepShort(was));render();return;}
   const what=n===9?'Job shipped':n===10?'Installed (to be invoiced)':'Completed and invoiced';
-  if(!confirm('Set '+o.wo+' to "'+v+'"?\n\n'+what+(isShipped(o)?'.':' — it leaves the Capacity Board and the week totals and goes to the 📦 Shipped tab'+(o.delv&&!o.delDelivAt&&!o.delDone?(dStage(o)?' (it stays on '+slotLblO(o)+' on 🚚 Deliveries until the driver confirms)':o.delDay&&slotWk(o)<=thisWk()?' (it stays on '+slotLblO(o)+' on 🚚 Deliveries until the week is closed)':' (it leaves 🚚 Deliveries now)'):'')+'.')
+  if(!confirm('Set '+o.wo+' to "'+v+'"?\n\n'+what+(isShipped(o)?'.':' — it leaves the Capacity Board and the week totals and goes to the 📦 Shipped tab'+(o.delv&&!o.delDelivAt&&!o.delDone?(dStage(o)&&o.delDay?' (it stays on '+slotLblO(o)+' on 🚚 Deliveries until the driver confirms)':o.delDay&&slotWk(o)<=thisWk()?' (it stays on '+slotLblO(o)+' on 🚚 Deliveries until the week is closed)':' (it leaves 🚚 Deliveries now)'):'')+'.')
 +'\n\nCienapps is not changed — it is listed in Export Changes until Cienapps has it.')){render();return;}
   officeWho(by=>{stepShipApply(o,v,by,nowISO());sched();render();toast(o.wo+' — '+stepShort(v).toLowerCase()+(isShipped(o)?' · now on the 📦 Shipped tab':''));},()=>render());
 }
@@ -2826,9 +2827,14 @@ function delHoldOff(o){return isOnHold(o)&&!o.delLoadedAt&&!o.delDispAt&&!o.delD
 /* Tester round 1 (rule 1): "on its van" = it was on that van when it shipped — the booking's week is not later than the week it
    shipped (shippedAt; Cienapps 9–11 with no shippedAt: this week). A booking in a later week never shows (now or when that week
    comes); Close week of that week files it "shipped — not ticked". */
+/* Garry 7 Dec ("all these jobs shipped should not appear on the deliveries page"): a finished job NOT booked on a van (no delDay) is
+   hidden whatever its loaded / on the road / delivered stamps — before, a job ticked delivered in the pool stayed there for ever
+   (Close week only files van jobs). Display only: tag, stamps and data are kept. A job on a van that is loaded / on the road /
+   delivered still stays on that van until Close week (the driver must not lose it). Hand jobs and shipBack jobs not delivered
+   again (woFinished false) still show. */
 function delShipWk(o){const s=o&&o.shippedAt?wkOf(isoOf(new Date(o.shippedAt))):'';return s&&s<thisWk()?s:thisWk();}
 function delShipKeep(o){return !!(o&&o.delDay)&&!o.delShipD&&slotWk(o)<=delShipWk(o);} // G2: shipped from Deliveries (delShipD) never stays
-function delShipOff(o){return !!o&&!o.manual&&dStage(o)===''&&woFinished(o)&&!delShipKeep(o);}
+function delShipOff(o){return !!o&&!o.manual&&woFinished(o)&&(dStage(o)===''?!delShipKeep(o):!o.delDay);}
 function delHidden(o){return delHoldOff(o)||delShipOff(o);}
 /* E: shipped, still on a van (this week or an earlier unclosed one), no driver tick — the card's 📦 SHIPPED mark; Close week files it as "shipped — not ticked" */
 function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)===''&&woFinished(o);}
