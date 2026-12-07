@@ -5017,9 +5017,9 @@ function seqNoMap(){
       if(o&&(woFinished(o)||isOnHold(o)||o.manual)){m.row.set(r.id,{n:0,st:o.manual?'':isOnHold(o)&&!woFinished(o)?'hold':'shipped'});return;}
       n++;m.row.set(r.id,{n,st:''});if(o&&!m.wo.has(k))m.wo.set(k,{n,pid,placed:true});});
     cnt.set(pid,n);});
-  const rowK=seqMaps().rows,np=new Map();
+  const rowK=seqMaps().rows,np=new Map(),pc=new Map(),kp=o=>{if(o.pid)return String(o.pid);const c=String(o.customer||'');if(!pc.has(c))pc.set(c,keyProj({customer:c}));return pc.get(c);}; // one project look-up per customer, not per job
   DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o)||isShipped(o)||o.delDone||dStage(o)==='deliv')return;
-    const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const p=keyProj(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;
+    const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const p=kp(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;
     if(!np.has(p))np.set(p,new Map());if(!np.get(p).has(k))np.get(p).set(k,o);});
   np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const a=[...js.values()].sort(woCmp);
     a.forEach(o=>{n++;m.wo.set(seqWoK(o.wo),{n,pid,placed:false});});cnt.set(pid,n);m.np.set(pid,a);});
