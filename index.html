@@ -467,6 +467,7 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .drv-job.done{background:#eefbf3;border-color:#b3e0c4}
 .drv-ji{flex:1;min-width:0}
 .drv-ji b{font-family:monospace;font-size:17px;color:#14335c}
+.flr-job .seq-no{font-size:18px;line-height:26px;padding:0 10px;border-radius:13px;margin-left:0}.drv-ji .seq-no{font-size:14px;line-height:20px;padding:0 8px;border-radius:10px}/*Garry 7 Dec: the sequence number big enough on the floor TV and the driver's phone*/
 .drv-fu{background:#eef2f8;border-radius:4px;padding:1px 7px;font-size:13px;color:#345;margin-left:6px;white-space:nowrap}
 .drv-jt{font-size:14px;margin-top:3px}
 .drv-jc{font-size:12px;color:var(--t3);margin-top:1px}
@@ -10274,10 +10275,10 @@ function renderPM(app){
     if(!sched.length&&!delivWk.length&&!past.length&&!coming.length)return'';
         return `<div class="dsh-p" style="margin-bottom:14px">
       <div class="dsh-ph" style="background:#14335c;font-size:15px">👤 ${escA(c)} — ${sched.length} scheduled · ${delivWk.length} delivered this week · ${past.length?past.length+' past':'no earlier deliveries'} · ${coming.length} coming up</div>
-      ${sched.length?`<div class="pm-sec">🚚 SCHEDULED — on a van${sched.some(siteNotOk)&&siteCanOk()?` <button class="btn btn-s" data-sitecust="${escA(c)}" style="margin-left:8px;min-height:36px">✓ Site ready for all ${sched.filter(siteNotOk).length}</button>`:''}</div>`+sched.map(o=>row(`<b>${escA(o.wo)}</b>${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x">${escA(slotLblO(o))}${slotWk(o)!==thisWk()?' (Wk '+wkNum(slotWk(o))+')':''} · ${stageLbl(o)}</span>${siteChip(o)}${lsTxt(o)}`,V2()?' pm-lr':'')).join(''):''}
-      ${delivWk.length?`<div class="pm-sec" style="color:#0d6e46">✓ DELIVERED THIS WEEK</div>`+delivWk.map(o=>row(`<b>${escA(o.wo)}</b>${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}</span>`)).join(''):''}
+      ${sched.length?`<div class="pm-sec">🚚 SCHEDULED — on a van${sched.some(siteNotOk)&&siteCanOk()?` <button class="btn btn-s" data-sitecust="${escA(c)}" style="margin-left:8px;min-height:36px">✓ Site ready for all ${sched.filter(siteNotOk).length}</button>`:''}</div>`+sched.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x">${escA(slotLblO(o))}${slotWk(o)!==thisWk()?' (Wk '+wkNum(slotWk(o))+')':''} · ${stageLbl(o)}</span>${siteChip(o)}${lsTxt(o)}`,V2()?' pm-lr':'')).join(''):''}
+      ${delivWk.length?`<div class="pm-sec" style="color:#0d6e46">✓ DELIVERED THIS WEEK</div>`+delivWk.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}</span>`)).join(''):''}
       ${past.length?`<div class="pm-sec" style="color:var(--t3)">📚 DELIVERED — PAST WEEKS</div>`+past.map(j=>row(`<b>${escA(j.wo)}</b>${stepBadge(j.wo)}${fuHTML(j,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(j.t||'')}</span><span class="dsh-x">${new Date(j._at).toLocaleDateString('en-IE',{day:'numeric',month:'short'})}${j.vBy?' · '+escA(j.vBy):''}</span>`)).join(''):''}
-      ${coming.length?`<div class="pm-sec" style="color:#8a6d00">📅 COMING UP — due, not yet on the delivery board</div>`+coming.map(o=>row(`<b>${escA(o.wo)}</b>${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x">${o.delivDate&&o.delivDate!==o.dueDate?'<b>required on site '+escA(fmt(o.delivDate))+'</b> · ':''}due ${fmt(o.dueDate)}${o.plannedWeek?' · build '+wkLbl(o.plannedWeek):''}</span>${lsTxt(o)}`,V2()?' pm-lr':'') /*merge 25 Nov (Tester m1 A2): the PM sees the Required date he set in the sequence*/).join(''):''}
+      ${coming.length?`<div class="pm-sec" style="color:#8a6d00">📅 COMING UP — due, not yet on the delivery board</div>`+coming.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x">${o.delivDate&&o.delivDate!==o.dueDate?'<b>required on site '+escA(fmt(o.delivDate))+'</b> · ':''}due ${fmt(o.dueDate)}${o.plannedWeek?' · build '+wkLbl(o.plannedWeek):''}</span>${lsTxt(o)}`,V2()?' pm-lr':'') /*merge 25 Nov (Tester m1 A2): the PM sees the Required date he set in the sequence*/).join(''):''}
     </div>`;
   };
   app.innerHTML=`<div class="dsh">
@@ -10303,7 +10304,7 @@ function renderFloor(app){
   const col=(s,label)=>{const day=s.d;
     const vehs=DEL_VEH.map(v=>({v,jobs:delAll().filter(o=>o.delVeh===v.k&&slotIn(o,s.wk,day)).sort(woCmp)})).filter(x=>x.jobs.length);
     const inner=vehs.length?vehs.map(x=>`<div class="flr-veh"><div class="flr-vh">${escA(x.v.n)}<span>${x.jobs.length} job${x.jobs.length!==1?'s':''}${x.v.sub?' · '+escA(x.v.sub):''}</span></div>
-      ${x.jobs.map(o=>{const st=dStage(o);return`<div class="flr-job"><b>${escA(o.wo)}</b>${fuHTML(o,'flr-fu')}<span class="flr-t">${escA(o.title)||'—'}<div class="flr-c">${escA(o.customer||'')}</div>${delShipNT(o)?'<div class="flr-c" style="color:#14335c;font-weight:800">📦 SHIPPED — not ticked</div>':''}</span><span class="flr-st s-${st}">${st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'TO LOAD'}</span></div>`;}).join('')}
+      ${x.jobs.map(o=>{const st=dStage(o);return`<div class="flr-job"><b>${escA(o.wo)}</b>${seqBadge(o)}${fuHTML(o,'flr-fu')}<span class="flr-t">${escA(o.title)||'—'}<div class="flr-c">${escA(o.customer||'')}</div>${delShipNT(o)?'<div class="flr-c" style="color:#14335c;font-weight:800">📦 SHIPPED — not ticked</div>':''}</span><span class="flr-st s-${st}">${st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'TO LOAD'}</span></div>`;}).join('')}
     </div>`).join(''):`<div class="flr-none">No deliveries planned for ${day} ${dShort(s.date)}</div>`;
     return `<div class="flr-col"><h2>${label}<span>${day} ${dShort(s.date)}</span></h2>${inner}</div>`;
   };
@@ -10360,7 +10361,7 @@ const ls2=lsOf(o.wo);
     const o=i.o,s=i.s;
     const l9=l9Ok()&&!o.manual&&DB.orders.some(x=>x.wo===o.wo),live=l9?lsLiveListOf(o.wo):null; /*Part 4 L9*/
     return `<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);flex-wrap:wrap">
-      <b style="font-family:monospace;color:#14335c">${escA(o.wo)}</b>${o.manual?'':stepBadge(o)}
+      <b style="font-family:monospace;color:#14335c">${escA(o.wo)}</b>${seqBadge(o)}${o.manual?'':stepBadge(o)}
       <span style="flex:1;min-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escA(o.title||'')}</span>
       ${!s&&!o.manual&&lsNA(o)?`<span class="dl-st na" style="margin:0;font-size:13px">⊘ NO LIST NEEDED${o.listNA.by?' · '+escA(o.listNA.by):''}</span>`
         :!s?`<span class="ls-no" style="font-size:13px">📋 NO LIST YET${canL&&!o.manual?'':' — the Drawing office makes it in 📋 Cutting Lists'}</span>`
@@ -10438,7 +10439,7 @@ function renderDriver(app){
       !jobs.length?`<div class="flr-none">No jobs planned for ${escA(vehLbl(veh))} on ${escA(dayL)}</div>`:`
       <div class="drv-stat"><span><b>${escA(vehLbl(veh))} — ${escA(dayL)}</b> · ${jobs.length} job${jobs.length!==1?'s':''}</span><span>${onVan}/${jobs.length} on van · ${delivd} delivered</span></div>
       ${jobs.map(o=>{const st=dStage(o);return`<div class="drv-job${st==='deliv'?' done':st==='disp'?' disp':st?' on':''}">
-        <div class="drv-ji"><b>${escA(o.wo)}</b>${o.manual?'':stepBadge(o)}${fuHTML(o,'drv-fu')}
+        <div class="drv-ji"><b>${escA(o.wo)}</b>${seqBadge(o)}${o.manual?'':stepBadge(o)}${fuHTML(o,'drv-fu')}
           <div class="drv-jt">${escA(o.title)||'—'}</div>${delShipNT(o)?'<div class="drv-jc" style="color:#14335c;font-weight:800">📦 SHIPPED in Cienapps — tick it if it is on the van</div>':''}<div class="drv-jc">${escA(o.customer||'')}${st==='deliv'?' · ✓ delivered '+dStageTime(o)+(o.delivBy?' by '+escA(o.delivBy):''):st==='disp'?' · dispatched '+dStageTime(o):''}</div>${st==='deliv'?'':listStatHTML(o.wo)}</div>
         ${st==='deliv'?`<div style="font-size:28px;color:#0b7e44;flex-shrink:0">✓</div>`:`<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
           <button class="drv-tick${st?' on':''}" data-dl="${escA(o.wo)}">${st?'ON VAN ✓':'ON VAN'}</button>
