@@ -542,6 +542,8 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .dchip .dr-w,.dchip .dv-wo{font-family:monospace;font-size:11px;font-weight:700;color:#14335c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}/*Garry 4 Dec: the WO number on every row*/
 .dchip-v .dv-wo{flex:0 1 auto;min-width:2.5em;max-width:40%}/*the title (basis 0) only gets the room left, so it shortens first; WO / U / F shorten only when even that is not enough*/
 .dchip .dr-w.dv-ref,.dchip .dv-wo.dv-ref{color:#5b3fb3}
+.dchip .dr-w.dr-wsq{display:flex;align-items:center}.dr-wsq .dr-wt{min-width:0;overflow:hidden;text-overflow:ellipsis}.dchip .seq-no{margin-left:3px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:11px;line-height:16px;padding:0 5px}/*Garry 7 Dec: the project sequence number straight after the WO*/
+.dchip.drow.drow-sq{grid-template-columns:22px 116px minmax(80px,1fr) minmax(100px,2fr) 62px 70px 96px 64px 32px 26px}.dchip.drow.drow-sq.drow-nc{grid-template-columns:22px 116px minmax(110px,1fr) 62px 70px 96px 64px 32px 26px}
 .drows.drows-c{columns:auto}/*rows with a customer column (Later, rebook) are too wide for two columns*/
 .drow>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .drow .dr-c{font-weight:700;color:#14335c}.drow .dr-t{color:#0f1b2d;display:block;margin:0;font-size:12px;font-weight:400;-webkit-line-clamp:unset}
@@ -549,7 +551,8 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 @media(max-width:760px){.del-pool{overflow-x:auto}.drows{min-width:850px}}
 @media(max-width:480px){.dchip.drow>*{order:4}.dchip.drow>.dtick{order:0}.dchip.drow>.dchk{order:1}.dchip.drow>.dv-more{order:2}.dchip.drow>.dr-w{order:3}
   .dchip.drow{grid-template-columns:32px 32px 32px 88px minmax(80px,1fr) minmax(100px,2fr) 62px 70px 96px 64px}
-  .dchip.drow.drow-nc{grid-template-columns:32px 32px 32px 88px minmax(110px,1fr) 62px 70px 96px 64px}}/*round 2: on a phone the status and ⋯ come straight after the tick, so they are on screen without scrolling the row*//*G: phone — a row stays one line, the pool scrolls sideways*/
+  .dchip.drow.drow-nc{grid-template-columns:32px 32px 32px 88px minmax(110px,1fr) 62px 70px 96px 64px}
+  .dchip.drow.drow-sq{grid-template-columns:32px 32px 32px 116px minmax(80px,1fr) minmax(100px,2fr) 62px 70px 96px 64px}.dchip.drow.drow-sq.drow-nc{grid-template-columns:32px 32px 32px 116px minmax(110px,1fr) 62px 70px 96px 64px}}/*round 2: on a phone the status and ⋯ come straight after the tick, so they are on screen without scrolling the row*//*G: phone — a row stays one line, the pool scrolls sideways*/
 .dchip .dtick{color:#14335c;font-size:15px;padding:0 1px}
 .dchip.drow.sel .dtick,.dchip-v.sel .dtick{color:#1a56db}
 .dcell .dchip.dchip-v{contain:inline-size;margin:0 0 2px;gap:2px}
@@ -2302,7 +2305,7 @@ function renderBoard(app){
             :`<input type="checkbox" class="gsel" data-gsel="${escA(o.wo)}"${grpSel.has(o.wo)?' checked':''} title="Select to group">`}</td>
           <td><span class="drag-handle">⠿</span></td>
           <td style="text-align:center"><button class="dvbtn${o.delv?' on':''}" data-dv="${escA(o.wo)}" title="${o.delv?'On the delivery board — click to untag':'Put on the delivery board'}">🚚</button></td>
-          <td><span class="wo-num" data-hl="${escA(o.wo)}" style="cursor:pointer${member?';padding-left:10px':''}${/^P-\d+$/.test(o.wo)?';color:#7c5cd6;font-weight:800':''}" title="${/^P-\d+$/.test(o.wo)?'Created in the planner — not from Cienapps. ':''}Tap to mark as discussed">${o.hl?'✓ ':''}${escA(o.wo)}</span>${addBadge(o)}${lnChip(o)}${isShipped(o)?`<span class="fu-badge" style="background:#eef3fb;border-color:#b9cdec;color:#14418f;margin-left:4px" title="Shipped in Cienapps — on the board because it still has waiting lines">📦 ${AM.get(o.wo)||0} waiting</span>`:''}</td>
+          <td><span class="wo-num" data-hl="${escA(o.wo)}" style="cursor:pointer${member?';padding-left:10px':''}${/^P-\d+$/.test(o.wo)?';color:#7c5cd6;font-weight:800':''}" title="${/^P-\d+$/.test(o.wo)?'Created in the planner — not from Cienapps. ':''}Tap to mark as discussed">${o.hl?'✓ ':''}${escA(o.wo)}</span>${seqBadge(o)}${addBadge(o)}${lnChip(o)}${isShipped(o)?`<span class="fu-badge" style="background:#eef3fb;border-color:#b9cdec;color:#14418f;margin-left:4px" title="Shipped in Cienapps — on the board because it still has waiting lines">📦 ${AM.get(o.wo)||0} waiting</span>`:''}</td>
           <td>${o.floor?`<span class="fu-badge">${escA(o.floor)}</span>`:'<span style="color:var(--t3)">—</span>'}</td>
           <td>${o.unit?`<span class="fu-badge">${escA(o.unit)}</span>`:'<span style="color:var(--t3)">—</span>'}</td>
           <td><span class="wo-title" title="${escA(o.title)}">${escA(o.title)}</span></td>
@@ -2878,7 +2881,7 @@ function fuLbl(o){const f=fuF(o),u=fuU(o);return[f?'Floor '+f:'',u?'Unit '+u:'']
 /* L4a (Job B part 3): a planner P-number is never a Cienapps WO. With the lists switched on, list surfaces show it purple,
    "P-1004 · not from Cienapps" (woChip); prints and dockets add "(not from Cienapps)" (woPTxt — display only, never stored). */
 function woIsP(w){return V2()&&/^P-\d+$/.test(String(w==null?'':w).trim());}
-function woChip(w,attr){const p=woIsP(w);return `<span class="lst-chip${p?' p-wo':''}"${attr||''}${p?' title="Made in the planner — not from Cienapps"':''}>${escA(w)}${p?' · not from Cienapps':''}</span>${stepBadge(w)}`;} // h19: + the job's step beside it
+function woChip(w,attr){const p=woIsP(w);return `<span class="lst-chip${p?' p-wo':''}"${attr||''}${p?' title="Made in the planner — not from Cienapps"':''}>${escA(w)}${p?' · not from Cienapps':''}</span>${seqBadge(w)}${stepBadge(w)}`;} // h19: + the job's step beside it
 /* h19 (Garry 19 Nov): ONE rule for "this job's cutting list is sorted" — a live list on it (not archived, not a template),
    a photo of the paper list, or marked "No list needed". Shown as a 4 px GREEN strip on the left of the job (class lst-ok) on
    the Capacity Board, the Lists page and the Deliveries cards. It sits INSIDE any colour bar already there (readiness on the
@@ -2895,7 +2898,7 @@ function woPTxt(s){return String(s==null?'':s).split(', ').map(w=>woIsP(w)?w+' (
    woInfoHTML = read-only Floor | Unit | Title | Customer boxes beside a work-order picker. */
 function woShort(o){if(!o)return'';const u=fuU(o),f=fuF(o),t=String(o.title||'').trim();return o.wo+(u?' — Unit '+u:f?' — Floor '+f:t?' — '+(t.length>22?t.slice(0,21)+'…':t):'');}
 function woColsHTML(o){const f=fuF(o),u=fuU(o),t=o.title||'',cu=o.customer||'';
-  return `<span class="wo-cols"><b class="wc-wo">${escA(o.wo)}</b>${stepBadge(o)}<span class="wc-f">${f?`<span class="fu-badge fu-fl" title="Floor">Floor ${escA(f)}</span>`:''}</span><span class="wc-u">${u?`<span class="fu-badge fu-un" title="Unit">Unit ${escA(u)}</span>`:''}</span><span class="wc-t" title="${escA(t)}">${escA(t)}</span><span class="wc-c" title="${escA(cu)}">${escA(cu||'(no customer)')}</span></span>`;}
+  return `<span class="wo-cols"><b class="wc-wo">${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}<span class="wc-f">${f?`<span class="fu-badge fu-fl" title="Floor">Floor ${escA(f)}</span>`:''}</span><span class="wc-u">${u?`<span class="fu-badge fu-un" title="Unit">Unit ${escA(u)}</span>`:''}</span><span class="wc-t" title="${escA(t)}">${escA(t)}</span><span class="wc-c" title="${escA(cu)}">${escA(cu||'(no customer)')}</span></span>`;}
 function woInfoHTML(o){const b=(k,l,v)=>`<div class="${k}"><label>${l}</label><div class="wo-ro" data-woi="${l}" title="${escA(v)}">${escA(v)||'&nbsp;'}</div></div>`;
   return b('wf','Floor',fuF(o))+b('wf','Unit',fuU(o))+b('wt','Title',(o&&o.title)||'')+b('wc','Customer',(o&&o.customer)||'');}
 
@@ -7381,7 +7384,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
     const typeHTML=`<div><label>Type</label><select id="me-type" style="${inp}">${['kitchen','house','room','other'].map(k=>`<option value="${k}"${st.ltype===k?' selected':''}>${LS_KINDS[k]}</option>`).join('')}</select>
           <input id="me-tname" value="${escA(st.tname||'')}" placeholder="e.g. Type B 3-bed" style="${inp};width:140px"></div>`;
     ov.innerHTML=`<div class="pod-in me-ed" style="min-width:min(1180px,97vw)">
-      <div class="me-tb"><div style="font-weight:800;color:#14335c;font-size:17px;flex:1;min-width:0">✍ ${ex?'Edit':'New'} ${st.tpl?'template':'cutting list'}${ex&&(+ex.rev||1)>1?' · Rev '+(+ex.rev):''}${hdWo?`<span class="me-hwo" id="me-hwo" title="The Cienapps work order this list is for">${escA(st.wo)}</span>${stepBadge(st.wo,'me-hstp')}`:''}</div>${hdWo?lwDueTag(DB.orders.find(x=>x.wo===st.wo)):''}<button class="btn btn-s me-x0" id="me-x0" title="Close this window (asks first if anything is not saved)">✕ Close</button></div>
+      <div class="me-tb"><div style="font-weight:800;color:#14335c;font-size:17px;flex:1;min-width:0">✍ ${ex?'Edit':'New'} ${st.tpl?'template':'cutting list'}${ex&&(+ex.rev||1)>1?' · Rev '+(+ex.rev):''}${hdWo?`<span class="me-hwo" id="me-hwo" title="The Cienapps work order this list is for">${escA(st.wo)}</span><span id="me-hsq">${seqBadge(st.wo)}</span>${stepBadge(st.wo,'me-hstp')}`:''}</div>${hdWo?lwDueTag(DB.orders.find(x=>x.wo===st.wo)):''}<button class="btn btn-s me-x0" id="me-x0" title="Close this window (asks first if anything is not saved)">✕ Close</button></div>
       ${ex&&ex.templateId?`<div style="font-size:12px;color:#5b21b6;font-weight:700;margin-bottom:4px">📐 ${escA(lsTplInfo(ex))}</div>`:''}
       ${st.note?`<div style="font-size:12px;color:#1a56db;font-weight:700;margin-bottom:4px">${escA(st.note)}</div>`:''}
       ${!st.tpl&&st.wo&&!st.newWO?pTwinWarn([st.wo]):''}
@@ -7593,7 +7596,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       draw();if(cl){const er=g('me-err');if(er)er.textContent=cl;}projSet();};
     // the name boxes keep st up to date as you type: a redraw (picking a colour, adding a row) no longer puts back the old name
     const nm=g('me-name');if(nm)nm.oninput=()=>{tplNameTo(nm.value);};const tn0=g('me-tname');if(tn0)tn0.oninput=()=>{st.tname=tn0.value;tnFollow=false;};
-    const w=g('me-wo');if(w)w.onchange=()=>{const prev=st.wo;st.wo=w.value;{const hw=g('me-hwo'),hd=g('me-due'),oo=DB.orders.find(x=>x.wo===st.wo);if(hw&&st.wo){hw.textContent=st.wo;{const hs=g('me-hstp');if(hs)hs.outerHTML=stepBadge(st.wo,'me-hstp');}if(hd)hd.outerHTML=lwDueTag(oo)||'<span id="me-due"></span>';}else if(!!hw!==!!st.wo)setTimeout(()=>{keep();draw();},0);} /*the title bar always shows the WO the list is for*/if(st.pmsg&&st.pmsg.st!=='busy')st.pmsg=null;const wi=g('me-woinfo');if(wi){const wo0=DB.orders.find(x=>x.wo===st.wo);wi.innerHTML=woInfoHTML(wo0);} /*Garry 25 Nov (1A): read-only in the list window, as live*/
+    const w=g('me-wo');if(w)w.onchange=()=>{const prev=st.wo;st.wo=w.value;{const hw=g('me-hwo'),hd=g('me-due'),oo=DB.orders.find(x=>x.wo===st.wo);if(hw&&st.wo){hw.textContent=st.wo;{const hq=g('me-hsq');if(hq)hq.innerHTML=seqBadge(st.wo);}{const hs=g('me-hstp');if(hs)hs.outerHTML=stepBadge(st.wo,'me-hstp');}if(hd)hd.outerHTML=lwDueTag(oo)||'<span id="me-due"></span>';}else if(!!hw!==!!st.wo)setTimeout(()=>{keep();draw();},0);} /*the title bar always shows the WO the list is for*/if(st.pmsg&&st.pmsg.st!=='busy')st.pmsg=null;const wi=g('me-woinfo');if(wi){const wo0=DB.orders.find(x=>x.wo===st.wo);wi.innerHTML=woInfoHTML(wo0);} /*Garry 25 Nov (1A): read-only in the list window, as live*/
       const h0=R()[0];if(opt.std&&h0&&h0.k==='hdr'&&!h0.sub&&(!String(h0.item||'').trim()||h0.item===lsStdHouse(DB.orders.find(x=>x.wo===prev)))){ // standard layout: the house heading follows the work order
         h0.item=lsStdHouse(DB.orders.find(x=>x.wo===st.wo));const hi=ov.querySelector('[data-mr="0|item"]');if(hi)hi.value=h0.item;}
       const o=DB.orders.find(x=>x.wo===st.wo),p=o&&lsProjAuto(o.customer).p;if(!st.pid&&p){keep();st.pid=p.id;st.pauto=true;edges=lsProjEdges(p.id);draw();}
@@ -9092,7 +9095,7 @@ function phCardsHTML(mode,js){
   const saw=mode==='saw';
   if(!js||!js.length)return'';
   return js.map(o=>`<div class="wl-card ph-card" data-phcard="${escA(o.wo)}">
-    <div class="wl-h"><div><span class="wn">📷 Photo list</span> <span class="wd">${escA(o.wo)}</span>${stepBadge(o)}${fuHTML(o,'lst-chip')}<div class="wl-wt">${escA(o.title||'')}${o.customer?' · '+escA(o.customer):''}</div></div>
+    <div class="wl-h"><div><span class="wn">📷 Photo list</span> <span class="wd">${escA(o.wo)}</span>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'lst-chip')}<div class="wl-wt">${escA(o.title||'')}${o.customer?' · '+escA(o.customer):''}</div></div>
       ${(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${o.delv&&o.delDay?'DELIVERS '+escA(slotLblO(o)):o.dueDate?'DUE '+fmt(o.dueDate):''}</span>`)(listOverdue(phL(o)))}</div>
     ${movedBanner(o)}${lists().some(l=>(l.wos||[]).includes(o.wo))?'<div class="hold-note">⚠ This job also has a typed list — check with the office before cutting or picking it twice.</div>':''}
     <div class="ph-strip">${phThumbs(o)}</div>
@@ -10604,12 +10607,12 @@ function dStatusBtn(o){const st=dStage(o),ns=delShipNT(o);
   return `<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${ns?'📦 shipped, not ticked by the driver':dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':ns?'📦':'·'}</button>`;}
 function dTick(o){const sel=delSel.has(o.wo);return `<span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>`;}
 function dchipRow(o,noCust){ /*G: To plan / Later — one aligned row: tick · WO (Garry 4 Dec) · Customer · Title · Floor · Unit · step · list · status · ⋯ (noCust: inside a customer group the heading is the customer — the column is left out)*/
-  const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip drow${noCust?' drow-nc':''}${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-w${o.manual?' dv-ref':''}" title="${escA(o.wo)}">${escA(o.wo)}</span>${noCust?'':`<span class="dr-c" title="${escA(cu)}">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span>`}<span class="dr-t dchip-t" title="${escA(o.title||'')}">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?'':stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
+  const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim(),sq=seqBadge(o);
+  return `<div class="dchip drow${noCust?' drow-nc':''}${seqVis()?' drow-sq':''}${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dr-w${o.manual?' dv-ref':''}${sq?' dr-wsq':''}" title="${escA(o.wo)}">${sq?`<span class="dr-wt">${escA(o.wo)}</span>${sq}`:escA(o.wo)}</span>${noCust?'':`<span class="dr-c" title="${escA(cu)}">${cu?escA(cu):'<span class="dr-none">(no customer)</span>'}</span>`}<span class="dr-t dchip-t" title="${escA(o.title||'')}">${escA(o.title||'')||'—'}</span><span class="dr-f">${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">Floor ${escA(f)}</span>`:''}</span><span class="dr-u">${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">Unit ${escA(u)}</span>`:''}</span><span class="dr-s">${o.manual?'':stepBadge(o)}</span><span class="dr-l">${dlMini(o,true)}</span>${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, week buttons, readiness, list, take off board')}</div>`;
 }
 function dchipVan(o,noCust){ /*G: a van cell — ONE line, never wraps: tick · WO (Garry 4 Dec) · Unit · Floor · (Customer —) Title… · step (short) · list · status · ⋯; the title shortens first*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim();
-  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dv-wo${o.manual?' dv-ref':''}" title="${escA(o.wo)}">${escA(o.wo)}</span>${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t" title="${escA((noCust||!cu?'':cu+' — ')+(o.title||''))}">${noCust||!cu?'':`<b class="dv-c" title="${escA(cu)}">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
+  return `<div class="dchip dchip-v${cls}" draggable="true" data-dw="${escA(o.wo)}" title="${escA(dRowTip(o,rd))}">${dTick(o)}<span class="dv-wo${o.manual?' dv-ref':''}" title="${escA(o.wo)}">${escA(o.wo)}</span>${seqBadge(o)}${u?`<span class="dvfu fu-un" title="Unit ${escA(u)}">U ${escA(u)}</span>`:''}${f?`<span class="dvfu fu-fl" title="Floor ${escA(f)}">F ${escA(f)}</span>`:''}<span class="dv-t dchip-t" title="${escA((noCust||!cu?'':cu+' — ')+(o.title||''))}">${noCust||!cu?'':`<b class="dv-c" title="${escA(cu)}">${escA(cu)}</b> — `}${escA(o.title||'')||'—'}</span>${stepMini(o)}${dlMini(o,false)}${dStatusBtn(o)}${dMoreBtn(o,'Full card — WO, dates, readiness, list, return to pool')}</div>`;
 }
 /* the customer shown once at the top of a van-day cell when every job in it is for that customer ('' = show it on each card) */
 function delCellCust(cj){const cs=[...new Set(cj.map(o=>String(o.customer||'').trim()))];return cj.length&&cs.length===1?cs[0]:'';}
@@ -10625,7 +10628,7 @@ function delCardDlg(wo){
 function delCardFill(ov){
   const o=findDel(ov.dataset.wo);if(!o||!delOnPage(o)){ov.remove();return;}
   ov.innerHTML=`<div class="pod-in" style="width:min(340px,94vw);box-sizing:border-box">
-    <div style="font-size:12px;color:var(--t3);margin-bottom:6px">${escA(o.wo)} · ${o.delDay?escA(slotLblO(o)):'To plan'}</div>
+    <div style="font-size:12px;color:var(--t3);margin-bottom:6px">${escA(o.wo)}${seqBadge(o)} · ${o.delDay?escA(slotLblO(o)):'To plan'}</div>
     ${dchip(o)}
     <div style="display:flex;gap:8px;justify-content:space-between;margin-top:8px"><button class="btn btn-s" data-dsel="${escA(o.wo)}" title="Tick it to book with ⤵ Place or the blue bar, or to move it with others">${delSel.has(o.wo)?'☑ Ticked':'☐ Tick to book / move'}</button><button class="btn btn-s" id="dcard-x">Close</button></div></div>`;
   const ch=ov.querySelector('.dchip');if(ch){ch.removeAttribute('data-dw');ch.draggable=false;ch.title='';}
@@ -10649,7 +10652,7 @@ function dchip(o,van,noCust){ /*d19-1: the customer band is on every card now (s
   if(rd&&rd.saw==='nolist'&&lsNA(o))rd=null; // d24: "no list needed" — nothing to cut or pick, so no red NOT READY on the card
   return `<div class="dchip${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${o.manual?' manual':''}${delSel.has(o.wo)?' sel':''}${!o.manual&&woListOk(o)?' lst-ok':''}" draggable="true" data-dw="${escA(o.wo)}" title="Click to select · drag onto a day${o.manual?' · added manually':''}${!o.manual&&woListOk(o)?' · green strip: cutting list sorted':''}">
     <div class="dchip-c${String(o.customer||'').trim()?'':' none'}" title="${escA(o.customer||'')}"><span class="dtick" role="checkbox" aria-checked="${delSel.has(o.wo)?'true':'false'}" title="Tick to select">${delSel.has(o.wo)?'☑':'☐'}</span><span class="dchip-cn">${String(o.customer||'').trim()?escA(o.customer):'(no customer)'}</span></div>
-    <div class="dchip-top"><b>${escA(o.wo)}${o.manual?'':stepBadge(o)}</b>
+    <div class="dchip-top"><b>${escA(o.wo)}${seqBadge(o)}${o.manual?'':stepBadge(o)}</b>
       <span class="dchip-btns">${rd?`<button class="dinfo" data-dinfo="${escA(o.wo)}" title="${escA(RDY_LBL[rd.lvl]+(rd.why.length?' — '+rd.why.join(' · '):''))} — tap for detail">ⓘ</button>`:''}<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':'·'}</button><button data-dx="${escA(o.wo)}" title="${o.delDay?'Return to pool':'Take off board'}" aria-label="${o.delDay?'Return to pool':'Take off board'}">×</button></span>
     </div>
     ${fuF(o)||fuU(o)?`<div class="dchip-fu">${fuHTML(o,'dfu')}</div>`:''}
@@ -10670,7 +10673,7 @@ function delStatusMenu(o){
   const ov=document.createElement('div');ov.className='pod-ovl';
   const dis='disabled style="opacity:.4;cursor:default"';
   ov.innerHTML=`<div class="pod-in" style="min-width:min(400px,92vw)">
-    <div style="font-weight:800;color:#14335c;margin-bottom:2px">${escA(o.wo)}${o.manual?'':stepBadge(o)} — ${escA(o.title||'')}</div>
+    <div style="font-weight:800;color:#14335c;margin-bottom:2px">${escA(o.wo)}${seqBadge(o)}${o.manual?'':stepBadge(o)} — ${escA(o.title||'')}</div>
     <div style="font-size:12px;color:var(--t3);margin-bottom:10px">Current status: <b>${st?dStageLbl[st]:'planned'}</b>${dStageTime(o)?' '+dStageTime(o):''}</div>
     <button class="rbtn" data-st="load" ${st?dis:''} style="justify-content:center">📦 Mark LOADED</button>
     <button class="rbtn" data-st="disp" ${st==='disp'||st==='deliv'?dis:''} style="justify-content:center">🚚 Mark DISPATCHED — left the factory</button>
