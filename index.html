@@ -11164,7 +11164,8 @@ function closeWeekJobs(wk){
   // the week's bookings + delivered cards left in the pool (delivered in or before that week)
   // loaded / on the road but not confirmed delivered: physically on a van — they stay on it until the driver confirms (Tester round 1)
   return delAll().filter(o=>o.delDay?slotWk(o)===wk&&!(dStage(o)==='load'||dStage(o)==='disp'):(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk)))
-    .concat(DB.orders.filter(o=>o.delv&&o.delDay&&slotWk(o)===wk&&!delHoldOff(o)&&delShipOff(o))); // rule 1: a shipped job booked in that week but hidden (booked after it shipped) — filed "shipped — not ticked", van / day cleared
+    .concat(DB.orders.filter(o=>o.delv&&o.delDay&&slotWk(o)===wk&&!delHoldOff(o)&&delShipOff(o))) // rule 1: a shipped job booked in that week but hidden (booked after it shipped) — filed "shipped — not ticked", van / day cleared
+    .concat(DB.orders.filter(o=>o.delv&&!o.delDay&&dStage(o)==='deliv'&&delShipOff(o)&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))); // Garry 7 Dec: a delivered job not on a van is hidden now — still filed in 📚 Past weeks by Close week, as before
 }
 function closeWeekOnVan(wk){return delAll().filter(o=>o.delDay&&slotWk(o)===wk&&(dStage(o)==='load'||dStage(o)==='disp'));}
 function closeWeek(wk){
