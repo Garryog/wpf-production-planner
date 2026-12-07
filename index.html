@@ -2701,6 +2701,9 @@ function renderShipped(app){
   const dt=s=>s?new Date(s).toLocaleDateString('en-IE',{day:'numeric',month:'short'}):'—';
   const nDone=all.filter(o=>o.completeAt).length;
   const heldAll=DB.orders.filter(o=>isOnHold(o)&&!isShipped(o)),held=heldAll.filter(shKeep);
+  const dvAll=DB.orders.filter(delivNotShipped),dq=shSrch.toLowerCase();
+  const dv=shDel==='no'?[]:dvAll.filter(o=>shKeep(o)&&(!dq||[o.wo,o.title,o.customer,o.floor,o.unit].some(v=>String(v||'').toLowerCase().includes(dq))))
+    .sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||''))||woCmp(a,b));
   const hs=shHoldQ?held.filter(o=>[o.wo,o.title,o.customer,o.floor,o.unit].some(v=>String(v||'').toLowerCase().includes(shHoldQ.toLowerCase()))):held;
   const card=o=>{
     const deliv=dStage(o)==='deliv',w=am.get(o.wo)||0;
@@ -2733,6 +2736,13 @@ function renderShipped(app){
     <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.</div>
     ${shown.length?shown.map(card).join(''):`<div class="empty">${all.length?'No shipped jobs match.':'No shipped jobs yet — they arrive here when a Cienapps import says shipped or invoiced.'}</div>`}
     ${os.length>shown.length?`<div style="font-size:12px;color:var(--t3);padding:6px 0">…and ${os.length-shown.length} more — search to narrow down</div>`:''}
+    ${dvAll.length?`<div id="sh-dlv" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
+      <div style="font-size:14px;font-weight:700;margin-bottom:4px">✓ Delivered — not yet shipped in Cienapps <span id="sh-dcnt" style="font-weight:400;color:var(--t2)">(${dv.length}${dv.length!==dvAll.length?' of '+dvAll.length:''})</span></div>
+      <div style="font-size:12px;color:var(--t2);margin-bottom:8px">Ticked DELIVERED in the planner and off 🚚 Deliveries (not on a van, or its week closed). Cienapps is not at 9. JOB SHIPPED yet (listed in Export Changes); when an import says shipped it moves to the list above. Ticked by mistake? ↩ Back to Deliveries puts it back in To plan.</div>
+      ${dv.length?dv.slice(0,300).map(o=>`<div class="sh-card"><div class="sh-top"><span class="wo-num">${escA(o.wo)}</span>${o.manual?'':stepBadge(o)}${fuHTML(o)}<span class="sh-pill ok">✓ Delivered ${dt(o.delDelivAt)}</span></div>
+        <div class="sh-t">${escA(o.title||'')}</div><div class="sh-m">${escA(o.customer||'')} · delivered ${dt(o.delDelivAt)}${o.delivBy?' by '+escA(o.delivBy):''} · ${pIsP(o.wo)?'planner job (not in Cienapps)':'Cienapps: '+escA(String(o.cienStep||o.step||'—').replace(/^\d+\.\s*/,''))}</div>
+        ${ROLE!=='pm'&&delBackOk(o)?`<div class="sh-b"><button class="btn btn-s" data-shd="${escA(o.wo)}" title="Put it back in the Deliveries pool to book again — asks who and why">↩ Back to Deliveries</button></div>`:''}</div>`).join(''):`<div class="empty">No delivered jobs match.</div>`}
+    </div>`:''}
     <div id="sh-hold" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
       <div style="font-size:14px;font-weight:700;margin-bottom:4px">⏸ On hold in Cienapps <span id="sh-hcnt" style="font-weight:400;color:var(--t2)">(${held.length}${held.length!==heldAll.length?' of '+heldAll.length:''})</span></div>
       <div style="font-size:12px;color:var(--t2);margin-bottom:8px">Step 12 ON HOLD / DELETE. Off the Capacity Board, week totals and capacity — never deleted. The next import with any other step puts the job back on the board.</div>
@@ -2831,11 +2841,18 @@ function delHoldOff(o){return isOnHold(o)&&!o.delLoadedAt&&!o.delDispAt&&!o.delD
    hidden whatever its loaded / on the road / delivered stamps — before, a job ticked delivered in the pool stayed there for ever
    (Close week only files van jobs). Display only: tag, stamps and data are kept. A job on a van that is loaded / on the road /
    delivered still stays on that van until Close week (the driver must not lose it). Hand jobs and shipBack jobs not delivered
-   again (woFinished false) still show. */
+   again (woFinished false) still show.
+   Garry 7 Dec (follow-up): ticked DELIVERED from the status menu on such a job → toast says it is off Deliveries and on the
+   📦 Shipped tab, plus a 10 s ↩ Undo line (delDelivUndoLine); after that it is under "✓ Delivered — not yet shipped in Cienapps"
+   on the 📦 Shipped tab (delivNotShipped) with ↩ Back to Deliveries; and it is on Export Changes until Cienapps has 9+ (delivCienRows). */
 function delShipWk(o){const s=o&&o.shippedAt?wkOf(isoOf(new Date(o.shippedAt))):'';return s&&s<thisWk()?s:thisWk();}
 function delShipKeep(o){return !!(o&&o.delDay)&&!o.delShipD&&slotWk(o)<=delShipWk(o);} // G2: shipped from Deliveries (delShipD) never stays
 function delShipOff(o){return !!o&&!o.manual&&woFinished(o)&&(dStage(o)===''?!delShipKeep(o):!o.delDay);}
 function delHidden(o){return delHoldOff(o)||delShipOff(o);}
+/* Garry 7 Dec ("we should be able to place a job back on the delivery board if a mistake is made"): a job ticked DELIVERED that is
+   not on Deliveries (not on a van, or its week closed) and not shipped in Cienapps yet — listed on the 📦 Shipped tab under
+   "✓ Delivered — not yet shipped in Cienapps" with ↩ Back to Deliveries (delBackAsk: stamps cleared, so woFinished is false again). */
+function delivNotShipped(o){return !!o&&DB.orders.includes(o)&&!o.manual&&!isShipped(o)&&!isOnHold(o)&&dStage(o)==='deliv'&&woFinished(o)&&!delOnPage(o)&&(!!o.delv||!pIsP(o.wo));} // a P-number (never in Cienapps) only until Close week files it
 /* E: shipped, still on a van (this week or an earlier unclosed one), no driver tick — the card's 📦 SHIPPED mark; Close week files it as "shipped — not ticked" */
 function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)===''&&woFinished(o);}
 /* Planner overrides an import respects until the Cienapps step moves beyond the step they were made at:
@@ -4988,6 +5005,16 @@ function preCienRows(){if(!seqVis())return[];const out=[];
 function preSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Processed By','When'],
   ...rows.map(({o,p})=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.step||'',(o.step&&stepNo(o.step)===5)?'':'5. WORK ORDER PROCESSED',p.processed_by||'',p.processed_at?new Date(p.processed_at).toLocaleString('en-IE'):''])]);
   ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:26},{wch:14},{wch:18}];return ws;}
+/* Garry 7 Dec ("if it is ticked on planner as delivered we need to see it on the export changes so we can update cienapps"):
+   every Cienapps job ticked DELIVERED in the planner (driver on his van, office from the status menu, Run complete) while Cienapps
+   is still below 9. JOB SHIPPED. Same pattern as Processed above: worked out live, nothing stored — the line drops off by itself
+   when an import brings 9 or later (cienStep), or when the job is brought back to Deliveries / its status cleared (stamps gone).
+   P-numbers (not in Cienapps), hand jobs and on-hold jobs are left out. */
+function delivCienRows(){return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dStage(o)!=='deliv')return false;
+  const n=stepNo(o.cienStep||o.step);return n==null||n<9;}).sort(woCmp);}
+function delivSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Delivered By','When'],
+  ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||o.step||'','9. JOB SHIPPED',o.delivBy||'',o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE'):''])]);
+  ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:16},{wch:14},{wch:18}];return ws;}
 /* ---------- The sequence page (B6): one list per project, every work order in the order the site needs them. ----------
    Rows live in project_seq; a matched row's dates are the JOB's (o.delivDate / o.dueDate in the planner record, moved only
    by moveDates) — the table never holds a second copy. Waiting rows (no WO yet) carry their own req_date. */
@@ -10654,10 +10681,12 @@ function delStatusMenu(o){
     else if(a==='deliv'){
       ov.remove();
       pickName('driver','Delivered — '+o.wo,by=>{
-        const now=new Date().toISOString();
+        const now=new Date().toISOString(),was=Object.fromEntries(DELIV_UNDO_K.map(k=>[k,Object.prototype.hasOwnProperty.call(o,k)?clone(o[k]):undefined]));
         if(!o.delLoadedAt)o.delLoadedAt=now;if(!o.delDispAt)o.delDispAt=now;
         o.delDelivAt=now;o.delDone=true;o.delivBy=by;
-        sched();render();toast(o.wo+' DELIVERED ✓ by '+by);
+        const off=DB.orders.includes(o)&&!delOnPage(o); // Garry 7 Dec: not on a van → it leaves Deliveries now
+        sched();render();toast(o.wo+' DELIVERED ✓ by '+by+(off?' — off Deliveries, on the 📦 Shipped tab':''));
+        if(off)delDelivUndoLine(o,was,now,by);
       });
       return;
     }
@@ -10700,20 +10729,34 @@ function delShipDo(os){
     if(snap.length)delShipUndoBar(snap,at,by);},()=>render());
 }
 /* round 2 D6: each ship gets its own line in the bar with its own ↩ Undo, for 10 s — a second ship does not lose the first */
-function delShipUndoBar(snap,at,by){
+function delUndoLine(html,fn){ // one line in the 10 s ↩ Undo bar (shared by 📦 Shipped and ✅ DELIVERED off Deliveries)
   let b=document.getElementById('ship-undo');
   if(!b){b=document.createElement('div');b.id='ship-undo';b.className='ship-undo';document.body.appendChild(b);}
   const ln=document.createElement('div');ln.className='ship-undo-l';
-  ln.innerHTML=`<span>📦 ${escA(snap.length===1?snap[0].wo+' is':snap.length+' jobs are')} shipped — off Deliveries (on the 📦 Shipped tab)</span><button type="button" class="ship-undo-b">↩ Undo</button>`;
+  ln.innerHTML=`<span>${html}</span><button type="button" class="ship-undo-b">↩ Undo</button>`;
   const ids=()=>b.querySelectorAll('.ship-undo-b').forEach((x,i)=>{if(i)x.removeAttribute('id');else x.id='ship-undo-b';}); // the oldest one keeps the old id
   b.appendChild(ln);ids();
   const drop=()=>{ln.remove();if(!b.querySelector('.ship-undo-l'))b.remove();else ids();};
   setTimeout(drop,10000);
-  ln.querySelector('.ship-undo-b').onclick=()=>{drop();let n=0,skip=[];
+  ln.querySelector('.ship-undo-b').onclick=()=>{drop();fn();};
+}
+/* Garry 7 Dec: ✅ DELIVERED from the status menu on a job not on a van takes it off Deliveries — ↩ Undo for 10 s puts back exactly
+   what the tick set (only if nobody has changed its delivered stamp since). */
+const DELIV_UNDO_K=['delLoadedAt','delDispAt','delDelivAt','delDone','delivBy'];
+function delDelivUndoLine(o0,was,at,by){
+  delUndoLine(`✓ ${escA(o0.wo)} is DELIVERED — off Deliveries (on the 📦 Shipped tab)`,()=>{
+    const o=DB.orders.find(z=>z.wo===o0.wo);
+    if(!o||o.delDelivAt!==at){toast(o0.wo+' changed since — left as it is',true);render();return;}
+    DELIV_UNDO_K.forEach(k=>{if(was[k]===undefined)delete o[k];else o[k]=clone(was[k]);});
+    logEdit(o,'DELIVERED tick undone — back on 🚚 Deliveries',by);
+    updDelBadge();sched();render();toast(o.wo+' back on Deliveries');});
+}
+function delShipUndoBar(snap,at,by){
+  delUndoLine(`📦 ${escA(snap.length===1?snap[0].wo+' is':snap.length+' jobs are')} shipped — off Deliveries (on the 📦 Shipped tab)`,()=>{let n=0,skip=[];
     snap.forEach(x=>{const o=DB.orders.find(z=>z.wo===x.wo);if(!o||!o.delShipD||o.delShipD.at!==at){skip.push(x.wo);return;}
       SHIP_UNDO_K.forEach(k=>{if(x.s[k]===undefined)delete o[k];else o[k]=clone(x.s[k]);});
       logEdit(o,'Mark shipped undone — back on 🚚 Deliveries',by);n++;});
-    updDelBadge();sched();render();toast(n+' back on Deliveries'+(skip.length?' · changed since, left: '+skip.join(', '):''),!!skip.length);};
+    updDelBadge();sched();render();toast(n+' back on Deliveries'+(skip.length?' · changed since, left: '+skip.join(', '):''),!!skip.length);});
 }
 function renderDeliveries(app){
   delSelPrune(); /*v-deliv attack5*/
@@ -11172,8 +11215,8 @@ function closeWeek(wk){
   wk=wk||thisWk();
   if(wk>thisWk()){toast('Only this week or a week already gone can be closed');return;}
   const N=wkNum(wk),jobs=closeWeekJobs(wk);
-  const nD=jobs.filter(o=>dStage(o)==='deliv').length,nS=jobs.filter(delShipNT).length,nU=jobs.length-nD-nS,nV=closeWeekOnVan(wk).length;
-  if(!confirm('Close Wk '+N+' (Mon '+dShort(wk)+' – Sat '+dShort(addDayISO(wk,5))+')?\n\nA safety backup of the whole plan is saved to the database first, and the week is ARCHIVED (📚 Past weeks keeps every job, timestamp, name and note).\n\n• '+nD+' delivered — off the board\n• '+nU+' booked but not delivered — back to To plan, marked "not delivered Wk '+N+' — rebook"'+(nS?'\n• '+nS+' shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked" (not back to To plan)':'')+(nV?'\n• '+nV+' loaded / on the road, not confirmed delivered — stay on their van (close the week again once the driver confirms)':'')+'\n\nOther weeks, the jobs still to plan and their notes are not touched.'))return;
+  const nD=jobs.filter(o=>dStage(o)==='deliv').length,nDH=jobs.filter(o=>!o.delDay&&dStage(o)==='deliv'&&!delOnPage(o)).length,nS=jobs.filter(delShipNT).length,nU=jobs.length-nD-nS,nV=closeWeekOnVan(wk).length;
+  if(!confirm('Close Wk '+N+' (Mon '+dShort(wk)+' – Sat '+dShort(addDayISO(wk,5))+')?\n\nA safety backup of the whole plan is saved to the database first, and the week is ARCHIVED (📚 Past weeks keeps every job, timestamp, name and note).\n\n• '+nD+' delivered — off the board'+(nDH?' ('+nDH+' of them not on a van — already off 🚚 Deliveries)':'')+'\n• '+nU+' booked but not delivered — back to To plan, marked "not delivered Wk '+N+' — rebook"'+(nS?'\n• '+nS+' shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked" (not back to To plan)':'')+(nV?'\n• '+nV+' loaded / on the road, not confirmed delivered — stay on their van (close the week again once the driver confirms)':'')+'\n\nOther weeks, the jobs still to plan and their notes are not touched.'))return;
   officeWho(async by=>{
     if(!await backupFirst('Close week Wk '+N))return;
     // work on the latest database copy — a driver may have confirmed a delivery on his phone a moment ago
@@ -12705,6 +12748,12 @@ function renderExport(app){
     <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Processed by</th><th>When</th></tr></thead>
       <tbody>${pr.map(({o,p})=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.step||'—')}</td><td>${escA(p.processed_by||'')}</td><td style="font-size:12px">${escA(p.processed_at?new Date(p.processed_at).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
     <button class="btn btn-g" id="btn-xpre">Download Processed Excel</button></div>`:'')(preCienRows())}
+  ${(dl=>dl.length?`<div class="exp-panel" id="dlv-exp">
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">✓ Delivered in the planner — set 9. JOB SHIPPED in Cienapps (${dl.length})</div>
+    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">Ticked DELIVERED on 🚚 Deliveries (by the driver or the office) while Cienapps is still below 9. JOB SHIPPED. Each line drops off by itself when an import shows step 9 or later, or if the job is brought back to Deliveries.</p>
+    <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Delivered by</th><th>When</th></tr></thead>
+      <tbody>${dl.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||o.step||'—')}</td><td>${escA(o.delivBy||'')}</td><td style="font-size:12px">${escA(o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
+    <button class="btn btn-g" id="btn-xdlv">Download Delivered Excel</button></div>`:'')(delivCienRows())}
   <div class="exp-panel">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">Full Schedule Export</div>
     <p style="font-size:12px;color:var(--t3);margin-bottom:12px">All work orders with current planned weeks and 8-week summary.</p>
@@ -12728,6 +12777,7 @@ function renderExport(app){
     XLSX.utils.book_append_sheet(wb,wsd,'Dates');
     if(povList().length)XLSX.utils.book_append_sheet(wb,povSheet(),'Job details');
     {const pr=preCienRows();if(pr.length)XLSX.utils.book_append_sheet(wb,preSheet(pr),'Processed');} /*B9b*/
+    {const dl=delivCienRows();if(dl.length)XLSX.utils.book_append_sheet(wb,delivSheet(dl),'Delivered');} /*Garry 7 Dec*/
     XLSX.writeFile(wb,'WPF_Changes_'+new Date().toISOString().split('T')[0]+'.xlsx');
     toast('Changes exported ✓');
   };
@@ -12735,6 +12785,7 @@ function renderExport(app){
   document.getElementById('btn-xchg2')?.addEventListener('click',xchg);
   document.getElementById('btn-xpov')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,povSheet(),'Job details');XLSX.writeFile(wb,'WPF_Job_details_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Job details exported ✓');});
   document.getElementById('btn-xpre')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,preSheet(preCienRows()),'Processed');XLSX.writeFile(wb,'WPF_Processed_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Processed list exported ✓');}); /*B9b*/
+  document.getElementById('btn-xdlv')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,delivSheet(delivCienRows()),'Delivered');XLSX.writeFile(wb,'WPF_Delivered_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Delivered list exported ✓');}); /*Garry 7 Dec*/
   document.getElementById('btn-mark')?.addEventListener('click',()=>{DB.orders.forEach(o=>{orig[o.wo]=o.plannedWeek||'';origStep[o.wo]=o.step||'';});sched();toast('Change tracker reset');render();});
   document.getElementById('btn-xfull')?.addEventListener('click',()=>{
     const weeks=get8Wks();
@@ -13427,7 +13478,7 @@ function placeJobs(moved,veh,day,wk,fin){ /*list-window attack4: fin(true) once 
     if(fin){fin(true);return;} /*list-window: the window says it itself*/
     if(day)showReadiness(changing.map(o=>o.wo),'scheduled to '+slotLbl(veh,day,wk));
     else{const off=changing.map(o=>findDel(o.wo)).filter(o=>o&&DB.orders.includes(o)&&delShipOff(o)),nP=changing.length-off.length; /*item 2: a shipped job taken off its van leaves Deliveries*/
-      toast([nP?nP+' job'+(nP!==1?'s':'')+' returned to the pool':'',off.length?off.map(o=>o.wo).join(', ')+' left 🚚 Deliveries — shipped (on the 📦 Shipped tab)':''].filter(Boolean).join(' · '));}
+      toast([nP?nP+' job'+(nP!==1?'s':'')+' returned to the pool':'',off.length?off.map(o=>o.wo).join(', ')+' left 🚚 Deliveries — '+(off.every(o=>!isShipped(o)&&dStage(o)==='deliv')?'delivered':off.some(o=>!isShipped(o)&&dStage(o)==='deliv')?'shipped / delivered':'shipped')+' (on the 📦 Shipped tab)':''].filter(Boolean).join(' · '));}
   };
   officeWho(by=>{
     if(!reMoves.length){apply(by,'');return;}

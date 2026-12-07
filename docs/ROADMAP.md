@@ -530,3 +530,10 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 - **(Garry 7 Dec)** "all these jobs shipped should not appear on the deliveries page" → a shipped / delivered job that is NOT on a van
   (no day booked) never shows on 🚚 Deliveries, whatever its loaded / on-the-road / delivered ticks (display only — nothing wiped).
   Jobs on a van are unchanged: they stay on that van until 🔒 Close week. (Before: a job ticked delivered in To plan stayed there for ever.)
+- **(Garry 7 Dec, follow-up)** "if it is ticked on planner as delivered we need to see it on the export changes so we can update
+  cienapps. we should be able to place a job back on the delivery board if a mistake is made" → Export Changes has a new list
+  "✓ Delivered in the planner — set 9. JOB SHIPPED in Cienapps" (every Cienapps job ticked delivered — driver or office — while
+  Cienapps is below 9; drops off by itself when an import brings 9+, or when the job is brought back; own sheet "Delivered" in the
+  Changes Excel). Ticking DELIVERED on a job not on a van: the toast says it is off Deliveries and on the 📦 Shipped tab, with a 10 s
+  ↩ Undo. The 📦 Shipped tab lists it under "✓ Delivered — not yet shipped in Cienapps" with ↩ Back to Deliveries (back in To plan,
+  marked "brought back — rebook"). Before (and on main): a delivered tick never showed on Export Changes.
