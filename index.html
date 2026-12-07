@@ -5048,19 +5048,28 @@ function seqProgress(o,r){if(!o)return[];const n=stepNo(o.step),dl=dStage(o)==='
     ['in store',stepForDelivery(o.step)&&!o.delDay&&!isShipped(o)&&!dl],['on a van',!!o.delDay&&!dl],['delivered',dl]];}
 function seqProgHTML(o,r){const p=seqProgress(o,r);if(!p.length)return'';return p.map(([l,ok])=>`<span class="seq-pg${ok?' ok':''}">${escA(l)} ${ok?'✓':'—'}</span>`).join('');}
 function seqJobsToStart(pid){return DB.orders.filter(o=>!o.manual&&o.wo&&!isShipped(o)&&!o.delDone&&dStage(o)!=='deliv'&&specPidOfWO(o)===pid&&!seqWoRow(o.wo))
-  .sort((a,b)=>String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'))||woCmp(a,b));}
+  .sort(woCmp);} // WO-number order (Garry 7 Dec): starting keeps the numbers the jobs already show
+// a shipped row is behind "Show shipped (n)" (Garry 26 Nov) — hidden rows are left out of the tick tools and ▲ ▼
+const seqShipHid=(pid,r)=>SEQV.ship!==pid&&(seqNoMap().row.get(r.id)||{}).st==='shipped';
+function seqVisRows(pid){return seqRows(pid).filter(r=>!seqShipHid(pid,r));}
 // A project's rows straight from the database (after this screen changed them, or a refusal said "stale")
 async function seqFresh(pid){const d=await lsGet('project_seq?select=*&project_id=eq.'+encodeURIComponent(pid));lsPut('project_seq',d,true);seqMapsDrop();}
 function seqTitleHTML(pid){const p=LST.p.get(pid)||{name:'?'};return `<span class="seq-h">🔢 ${escA(p.name)}</span>${seqPMs(p).length?`<span class="seq-pm">· ${escA(seqPMLbl(seqPMs(p)))}</span>`:'<span class="seq-pm seq-pm-none">· no PM yet</span>'}`;}
 function seqPageHTML(pid){
   if(!seqVis()||!LST.p.has(pid))return'<div class="exp-panel">Pick a project.</div>';
-  const rows=seqRows(pid),can=seqCanEdit(pid),lim=addDayISO(todayLocal(),seqFixedDays()),todo=can&&!rows.length?seqJobsToStart(pid):[],tk=seqTicks(pid);
-  [...tk].forEach(id=>{if(!rows.some(r=>r.id===id))tk.delete(id);}); // a row gone / removed elsewhere is unticked
+  const all=seqRows(pid),can=seqCanEdit(pid),lim=addDayISO(todayLocal(),seqFixedDays()),todo=can&&!all.length?seqJobsToStart(pid):[],tk=seqTicks(pid);
+  const NM=seqNoMap(),nShip=all.filter(r=>(NM.row.get(r.id)||{}).st==='shipped').length,rows=all.filter(r=>!seqShipHid(pid,r)),np=NM.np.get(pid)||[];
+  [...tk].forEach(id=>{if(!rows.some(r=>r.id===id))tk.delete(id);}); // a row gone / removed elsewhere (or hidden as shipped) is unticked
+  const noC=r=>{const x=NM.row.get(r.id)||{};return x.n?String(x.n):x.st==='hold'?'<span class="seq-grey" title="On hold — not counted in the sequence numbers">⏸</span>':x.st==='shipped'?'<span class="seq-grey" title="Shipped — not counted in the sequence numbers">✓</span>':'';};
+  const npTr=o=>{const x=NM.wo.get(seqWoK(o.wo))||{},d=o.delivDate||o.dueDate||'';
+    return `<tr class="seq-npr" title="Not placed by the PM yet — numbered in WO order after the placed rows">${can?'<td></td><td></td>':''}<td class="seq-n" data-l="#">${x.n||''}</td><td data-l="WO"><b>${escA(o.wo)}</b> <small class="seq-grey">not placed yet</small></td><td data-l="Floor">${escA(o.floor||'')}</td><td data-l="Unit">${escA(o.unit||'')}</td><td data-l="Product"></td><td data-l="Name">${escA(o.title||'')}</td><td data-l="Required">${d?escA(dShort(d)):'<span class="seq-grey">—</span>'}</td><td data-l="Build">${o.dueDate?escA(dShort(o.dueDate)):'<span class="seq-grey">—</span>'}</td><td data-l="Progress"></td><td data-l="Moved"></td>${can?'<td></td>':''}</tr>`;};
+  const shL=nShip?`<button class="seq-shl" id="seq-shipt">${SEQV.ship===pid?'Hide shipped':'Show shipped ('+nShip+')'}</button>`:'';
+  const thd=`<thead><tr>${can?'<th></th><th></th>':''}<th>#</th><th>WO</th><th>Flr</th><th>Unit</th><th>Prod</th><th>Name</th><th>Required</th><th>Build</th><th>Progress</th><th>Moved</th>${can?'<th>Move</th>':''}</tr></thead>`;
   const tr=(r,i)=>{const o=seqJob(r),fx=seqFixedAt(o),d=seqRowDate(r,o),mv=o?(o.dueHist||[]).length:0,soon=!o&&!r.wo&&r.req_date&&r.req_date<=lim;
     const wo=r.wo?`${fx?'<span class="seq-fx" title="Inside the fixed window — changes need the Production Manager">🔒</span> ':''}<b>${escA(r.wo)}</b>${o?(SPEC_ED.includes(ROLE)?` <button class="btn btn-s" data-woiedit="${escA(r.wo)}" style="padding:1px 7px;font-size:12px;min-height:28px" title="Correct this job's floor / unit / title / customer">✎</button>`:''):' <small class="seq-grey">(not in the planner)</small>'}`:`<span class="seq-wait">⏳ no WO yet</span>${soon?' <span class="seq-red">due soon — no WO number</span>':''}${seqWaitOld(r)?` <button class="seq-old" data-seqold="${escA(r.id)}" title="Still waiting after ${seqWaitWks()} weeks — tap to check">⏳ not in Cienapps yet?</button>`:''}`;
     const req=d?`<span class="${o&&!o.delivDate?'seq-grey':''}" title="${o?(o.delivDate?'Delivery date':'No delivery date yet — this is the build date'):'Required date (set before the WO exists)'}">${escA(dShort(d))}</span>${fx?' 🔒':''}`:'<span class="seq-grey">—</span>';
-    return `<tr class="seq-r${fx?' seq-fixed':''}${r.is_new?' seq-new':''}" data-seqr="${escA(r.id)}"${can?' draggable="true"':''}>
-      ${can?`<td class="seq-hd" title="${fx?'Fixed — inside the next '+seqFixedDays()+' days':'Drag to move'}">⠿</td><td class="seq-tk"><input type="checkbox" data-seqtick="${escA(r.id)}"${tk.has(r.id)?' checked':''} title="Tick for the date tools"></td>`:''}<td class="seq-n" data-l="#">${i+1}</td><td data-l="WO">${wo}${r.is_new?' <span class="seq-newb">🆕 new — place in sequence</span>':''}${(q=>q?`<div class="seq-rq" data-seqrq="${escA(q.id)}">✋ request sent — ${escA(seqReqSum(q))} · “${escA(seqReqWhy(q))}” · ${escA(q.asked_by||'')}${ROLE==='pm'&&can?` <button class="btn btn-s" data-seqrqw="${escA(q.id)}">Withdraw</button>`:''}</div>`:'')(seqReqOfRow(r.id))}</td>
+    return `<tr class="seq-r${fx?' seq-fixed':''}${r.is_new?' seq-new':''}${(NM.row.get(r.id)||{}).st==='shipped'?' seq-shr':''}" data-seqr="${escA(r.id)}"${can?' draggable="true"':''}>
+      ${can?`<td class="seq-hd" title="${fx?'Fixed — inside the next '+seqFixedDays()+' days':'Drag to move'}">⠿</td><td class="seq-tk"><input type="checkbox" data-seqtick="${escA(r.id)}"${tk.has(r.id)?' checked':''} title="Tick for the date tools"></td>`:''}<td class="seq-n" data-l="#">${noC(r)}</td><td data-l="WO">${wo}${r.is_new?' <span class="seq-newb">🆕 new — place in sequence</span>':''}${(q=>q?`<div class="seq-rq" data-seqrq="${escA(q.id)}">✋ request sent — ${escA(seqReqSum(q))} · “${escA(seqReqWhy(q))}” · ${escA(q.asked_by||'')}${ROLE==='pm'&&can?` <button class="btn btn-s" data-seqrqw="${escA(q.id)}">Withdraw</button>`:''}</div>`:'')(seqReqOfRow(r.id))}</td>
       <td data-l="Floor">${escA(r.floor||(o&&o.floor)||'')}</td><td data-l="Unit">${escA(r.unit||(o&&o.unit)||'')}</td><td data-l="Product">${escA(r.product||'')}</td>
       <td data-l="Name">${escA(r.name||r.descr||(o&&o.title)||'')}</td><td data-l="Required">${req}${can&&(o||!r.wo)?` <button class="btn btn-s seq-dt" data-seqdate="${escA(r.id)}" title="${fx&&ROLE==='pm'?'Inside the fixed window — needs the Production Manager':'Change the required (delivery) date'}">📅</button>`:''}</td><td data-l="Build">${o&&o.dueDate?escA(dShort(o.dueDate)):'<span class="seq-grey">—</span>'}</td>
       <td data-l="Progress" class="seq-prog">${o?seqProgHTML(o,r):''}</td><td data-l="Moved">${mv?`<span class="dm-chip" title="Due date changed ${mv} time${mv!==1?'s':''}">🔁 ${mv}×</span>`:''}</td>
@@ -5069,16 +5078,17 @@ function seqPageHTML(pid){
     <div class="seq-top">${seqTitleHTML(pid)}<span style="flex:1"></span>${can&&rows.length?`<label class="seq-all" title="Moving one row moves every row of the same house (same floor + unit) with it"><input type="checkbox" id="seq-house"${SEQV.house?' checked':''}> Whole house</label>`:''}${seqUndoBtn(pid)}${can?'<button class="btn btn-s" id="seq-up" title="Load the Cienapps upload file (.xlsx / .xls / .csv): one row per line, waiting for a WO number — preview first">⬆ Cienapps file</button>':''}${lsMatCan()?`<button class="btn btn-s" data-matsopen="${escA(pid)}" style="min-height:36px" title="This project's materials — add or change them here">🧱 Materials (${lsMats(pid,'',false).length})</button>`:''}<button class="btn btn-s" id="seq-hist">📜 History</button></div>
     ${can?'':`<div class="seq-ro">👁 Read-only — ${ROLE==='pm'?'this is not one of your projects':'only the project\'s PM, the office or the Production Manager change the sequence'}.</div>`}
     ${can?seqConfirmHTML(pid)+seqAgreeHTML(pid):''}
-    ${todo.length?`<div class="seq-start"><button class="btn btn-g" id="seq-start">▶ Start the sequence from today's jobs (${todo.length})</button> <span>Every live work order of this project that isn't shipped, in due-date order. You can reorder them after.</span></div>`:''}
-    ${rows.length?`${can?seqTickBarHTML(pid,rows,tk):''}<table class="lst-tbl seq-tbl${can?' seq-can':''}"><thead><tr>${can?'<th></th><th></th>':''}<th>#</th><th>WO</th><th>Flr</th><th>Unit</th><th>Prod</th><th>Name</th><th>Required</th><th>Build</th><th>Progress</th><th>Moved</th>${can?'<th>Move</th>':''}</tr></thead><tbody>${rows.map(tr).join('')}</tbody></table>`
-      :`<div style="color:var(--t3);padding:8px">${todo.length?'No sequence yet for this project.':can?'No sequence yet — and no live work orders for this project in the planner.':'No sequence yet for this project.'}</div>`}
-    <div class="seq-ft">🔒 = inside the next ${seqFixedDays()} days (build or delivery date) · grey date = no delivery date yet (build date shown)</div>
+    ${todo.length?`<div class="seq-start"><button class="btn btn-g" id="seq-start">▶ Start the sequence from today's jobs (${todo.length})</button> <span>Every live work order of this project that isn't shipped, in work-order number order (the numbers they already show). You can reorder them after.</span></div>`:''}
+    ${all.length?`${can?seqTickBarHTML(pid,rows,tk):''}<table class="lst-tbl seq-tbl${can?' seq-can':''}">${thd}<tbody>${rows.map(tr).join('')}${np.map(npTr).join('')}</tbody></table>${shL}`
+      :`<div style="color:var(--t3);padding:8px">${todo.length?'No sequence yet for this project.':can?'No sequence yet — and no live work orders for this project in the planner.':'No sequence yet for this project.'}</div>${np.length?`<table class="lst-tbl seq-tbl seq-nptbl">${thd}<tbody>${np.map(npTr).join('')}</tbody></table>`:''}`}
+    <div class="seq-ft"># = project sequence number (shipped and on-hold jobs not counted; grey "not placed yet" = numbered in WO order until the PM places it) · 🔒 = inside the next ${seqFixedDays()} days (build or delivery date) · grey date = no delivery date yet (build date shown)</div>
   </div>`;
 }
 function seqBind(root,pid,redraw){
   const st=root.querySelector('#seq-start');
   if(st)st.onclick=()=>seqStart(pid,redraw);
   const hi=root.querySelector('#seq-hist');if(hi)hi.onclick=()=>seqHistDlg(pid);
+  const shp=root.querySelector('#seq-shipt');if(shp)shp.onclick=()=>{SEQV.ship=SEQV.ship===pid?'':pid;redraw();};
   const up=root.querySelector('#seq-up');if(up)up.onclick=()=>seqUpPick(pid,redraw); /*B10*/
   seqCfBind(root,pid,redraw);
   root.querySelectorAll('[data-sequse]').forEach(b=>b.onclick=()=>seqAgreeUse(pid,b.dataset.sequse,redraw));
@@ -5090,19 +5100,19 @@ function seqBind(root,pid,redraw){
   // B11a tick boxes + helpers (Whole house / Whole block / From here down) → one tool for all ticked rows
   const tk=seqTicks(pid);
   root.querySelectorAll('[data-seqtick]').forEach(b=>b.onchange=()=>{if(b.checked)tk.add(b.dataset.seqtick);else tk.delete(b.dataset.seqtick);SEQV.lastTick=b.dataset.seqtick;b.blur();redraw();});
-  root.querySelectorAll('[data-seqtk]').forEach(b=>b.onclick=()=>{const rows=seqRows(pid),k=b.dataset.seqtk;
+  root.querySelectorAll('[data-seqtk]').forEach(b=>b.onclick=()=>{const rows=seqVisRows(pid),k=b.dataset.seqtk;
     if(k==='clear'){tk.clear();return redraw();}
     const on=rows.filter(r=>tk.has(r.id));if(!on.length)return toast('Tick a row first');
     if(k==='house'){const hs=new Set(on.map(seqHouseOf).filter(Boolean));rows.forEach(r=>{if(hs.has(seqHouseOf(r)))tk.add(r.id);});}
     else if(k==='block'){const fl=new Set(on.map(r=>seqKey(r.floor||((seqJob(r)||{}).floor))).filter(Boolean));rows.forEach(r=>{if(fl.has(seqKey(r.floor||((seqJob(r)||{}).floor))))tk.add(r.id);});}
     else if(k==='down'){const i=rows.findIndex(r=>tk.has(r.id));rows.slice(i).forEach(r=>tk.add(r.id));}
     redraw();});
-  root.querySelectorAll('[data-seqtool]').forEach(b=>b.onclick=()=>{const ids=seqRows(pid).filter(r=>tk.has(r.id)).map(r=>r.id);if(!ids.length)return toast('Tick the rows first');seqDateDlg(pid,ids,b.dataset.seqtool,redraw);});
+  root.querySelectorAll('[data-seqtool]').forEach(b=>b.onclick=()=>{const ids=seqVisRows(pid).filter(r=>tk.has(r.id)).map(r=>r.id);if(!ids.length)return toast('Tick the rows first');seqDateDlg(pid,ids,b.dataset.seqtool,redraw);});
   const wh=root.querySelector('#seq-house');if(wh)wh.onchange=()=>{SEQV.house=wh.checked;wh.blur();}; // blur: a focused box would hold off the live redraw
   root.querySelectorAll('[data-sequp]').forEach(b=>b.onclick=()=>seqMoveReq(pid,b.dataset.sequp,{up:1},redraw));
   root.querySelectorAll('[data-seqdn]').forEach(b=>b.onclick=()=>seqMoveReq(pid,b.dataset.seqdn,{down:1},redraw));
-  root.querySelectorAll('[data-seqto]').forEach(b=>b.onclick=()=>{const n=seqRows(pid).length,v=prompt('Move to which position? (1 = top, '+n+' = bottom)','1');if(v===null)return;
-    const k=String(v).trim();if(!/^\d+$/.test(k)||+k<1)return toast('Type a position number from 1 to '+n);seqMoveReq(pid,b.dataset.seqto,{to:Math.min(+k,n)},redraw);});
+  root.querySelectorAll('[data-seqto]').forEach(b=>b.onclick=()=>{const n=seqRows(pid).filter(r=>(seqNoMap().row.get(r.id)||{}).n).length||1,v=prompt('Move to which position? (1 = top, '+n+' = bottom)','1');if(v===null)return;
+    const k=String(v).trim();if(!/^\d+$/.test(k)||+k<1)return toast('Type a position number from 1 to '+n);seqMoveReq(pid,b.dataset.seqto,{no:Math.min(+k,n)},redraw);});
   // PC: HTML5 drag (phones use ▲ ▼ / Move to)
   root.querySelectorAll('tr[data-seqr][draggable]').forEach(tr=>{
     tr.addEventListener('dragstart',e=>{SEQV.drag=tr.dataset.seqr;tr.classList.add('seq-drag');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',tr.dataset.seqr);}catch(x){}});
@@ -5125,9 +5135,11 @@ function seqMoveReq(pid,id,how,redraw){
   const hk=SEQV.house?seqHouseOf(me):'',ids=(hk?rows.filter(r=>seqHouseOf(r)===hk):[me]).map(r=>r.id);
   const rest=rows.filter(r=>!ids.includes(r.id)),i0=rows.findIndex(r=>ids.includes(r.id)),iL=rows.map(r=>ids.includes(r.id)).lastIndexOf(true);
   let k;const ti0=rows.indexOf(me); // ▲ ▼ move the block one place relative to the row tapped (house-mates may be elsewhere)
-  if(how.up){let j=ti0-1;while(j>=0&&ids.includes(rows[j].id))j--;if(j<0)return toast('Already at the top');k=rest.indexOf(rows[j]);}
-  else if(how.down){let j=ti0+1;while(j<rows.length&&ids.includes(rows[j].id))j++;if(j>=rows.length)return toast('Already at the bottom');k=rest.indexOf(rows[j])+1;}
+  const hid=r=>seqShipHid(pid,r),isN=r=>!!(seqNoMap().row.get(r.id)||{}).n;
+  if(how.up){let j=ti0-1;while(j>=0&&(ids.includes(rows[j].id)||hid(rows[j])))j--;if(j<0)return toast('Already at the top');k=rest.indexOf(rows[j]);}
+  else if(how.down){let j=ti0+1;while(j<rows.length&&(ids.includes(rows[j].id)||hid(rows[j])))j++;if(j>=rows.length)return toast('Already at the bottom');k=rest.indexOf(rows[j])+1;}
   else if(how.to)k=Math.max(0,Math.min(how.to-1,rest.length));
+  else if(how.no){const nr=rest.filter(isN);k=how.no-1<nr.length?rest.indexOf(nr[how.no-1]):rest.length;} // the number shown (shipped / on-hold rows aren't numbered); no hidden rows = same as {to}
   else if(how.onto){if(ids.includes(how.onto))return;const ti=rows.findIndex(r=>r.id===how.onto);if(ti<0)return;k=rest.indexOf(rows[ti])+(ti>i0?1:0);}
   else return;
   const now=rows.map(r=>r.id).join(),then=rest.slice(0,k).concat(ids.map(x=>rows.find(r=>r.id===x)),rest.slice(k)).map(r=>r.id).join();
@@ -5663,7 +5675,7 @@ function seqStartRows(jobs){return jobs.map((o,i)=>({id:uid('Q'),wo:o.wo,floor:o
 async function seqStart(pid,redraw){
   if(!seqCanEdit(pid))return toast('Only the project\'s PM, the office or the Production Manager can start the sequence');
   const jobs=seqJobsToStart(pid);if(!jobs.length)return toast('No live work orders to add');
-  if(!confirm('Start the sequence for '+lsProjName(pid)+' with '+jobs.length+' work order'+(jobs.length!==1?'s':'')+' in due-date order?\n\nYou can reorder them after.'))return;
+  if(!confirm('Start the sequence for '+lsProjName(pid)+' with '+jobs.length+' work order'+(jobs.length!==1?'s':'')+' in work-order number order?\n\nYou can reorder them after.'))return;
   const rows=seqStartRows(jobs);
   SEQ_DLG.busy=true;
   try{const r=await lsRpc('seq_insert',{p_project:pid,p_rows:rows,p_after:null,p_by:lqBy('')});
