@@ -527,3 +527,22 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 - **(Garry 4 Dec)** "work order number needs to be with all jobs on delivery page" → the WO number is first after the tick on every
   Deliveries row (van rows too; van day columns about 320 px, grid scrolls sideways inside its panel). Confirmed: office and the
   Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.
+
+### Project sequence number on every page (Garry 7 Dec 2026) — plan docs/PLAN-seq-number-everywhere.md, branch feature/seq-number-everywhere
+Garry (7 Dec): "i need the project sequence number prominent on all pages - capacity, deliveries and cutting list". His answers:
+- All screens including driver and floor: **"yes"**.
+- **"shipped jobs drop off and reset renumber"**.
+- **"the project is imported so it must have a sequence. have the sequence in the sequence it is imported and then PM changes it if needs be"**.
+- Sort Deliveries To plan by number within each customer: **"yes"**.
+- Number on prints with a printed-at time: **"yes"**.
+Defaults told to Garry (not changed by him):
+- "Import order" = **WO number order** (the file's row order is not stored, and the job list's order can differ between two PCs after a merge).
+- A job whose customer is not linked to a project gets **no number**.
+Decisions as built:
+- The number is worked out on screen each time (nothing new saved, no Supabase change). Per project: the PM's sequence rows in order,
+  then the project's live jobs that have no row yet, in WO-number order, numbered on after the last row ("not placed yet").
+- Not counted (no number): shipped / finished jobs, on-hold jobs (they take their row's place again when released), hand jobs, removed rows.
+  Counted: waiting rows with no WO yet, so #7 on the board = #7 in the PM's table. P-numbers count like WOs.
+- **Replaces the 24 Nov due-date-first rule in To plan** (d24): inside each customer, by project, then the number; jobs with no number
+  after them by due date, then WO number. Later and the rebook group unchanged. With the sequence off (lists off / tables missing) it is d24 as before.
+- Never in Cienapps exports, search text, copy buttons or saved values. Sequence off = no number anywhere, prints exactly as before.
