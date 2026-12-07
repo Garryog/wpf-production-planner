@@ -2701,9 +2701,9 @@ function renderShipped(app){
   const dt=s=>s?new Date(s).toLocaleDateString('en-IE',{day:'numeric',month:'short'}):'—';
   const nDone=all.filter(o=>o.completeAt).length;
   const heldAll=DB.orders.filter(o=>isOnHold(o)&&!isShipped(o)),held=heldAll.filter(shKeep);
-  const dvAll=DB.orders.filter(delivNotShipped),dq=shSrch.toLowerCase();
+  const dvAll=DB.orders.filter(delivNotShipped),dq=shSrch.toLowerCase(),dww=delivWW(),dW=new Map(dvAll.map(o=>[o,delivWho(o,dww)])); // who / when: after Close week from 📚 Past weeks
   const dv=shDel==='no'?[]:dvAll.filter(o=>shKeep(o)&&(!dq||[o.wo,o.title,o.customer,o.floor,o.unit].some(v=>String(v||'').toLowerCase().includes(dq))))
-    .sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||''))||woCmp(a,b));
+    .sort((a,b)=>String(dW.get(b).delDelivAt||'').localeCompare(String(dW.get(a).delDelivAt||''))||woCmp(a,b));
   const hs=shHoldQ?held.filter(o=>[o.wo,o.title,o.customer,o.floor,o.unit].some(v=>String(v||'').toLowerCase().includes(shHoldQ.toLowerCase()))):held;
   const card=o=>{
     const deliv=dStage(o)==='deliv',w=am.get(o.wo)||0;
@@ -2739,8 +2739,8 @@ function renderShipped(app){
     ${dvAll.length?`<div id="sh-dlv" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
       <div style="font-size:14px;font-weight:700;margin-bottom:4px">✓ Delivered — not yet shipped in Cienapps <span id="sh-dcnt" style="font-weight:400;color:var(--t2)">(${dv.length}${dv.length!==dvAll.length?' of '+dvAll.length:''})</span></div>
       <div style="font-size:12px;color:var(--t2);margin-bottom:8px">Ticked DELIVERED in the planner and off 🚚 Deliveries (not on a van, or its week closed). Cienapps is not at 9. JOB SHIPPED yet (listed in Export Changes); when an import says shipped it moves to the list above. Ticked by mistake? ↩ Back to Deliveries puts it back in To plan.</div>
-      ${dv.length?dv.slice(0,300).map(o=>`<div class="sh-card"><div class="sh-top"><span class="wo-num">${escA(o.wo)}</span>${o.manual?'':stepBadge(o)}${fuHTML(o)}<span class="sh-pill ok">✓ Delivered ${dt(o.delDelivAt)}</span></div>
-        <div class="sh-t">${escA(o.title||'')}</div><div class="sh-m">${escA(o.customer||'')} · delivered ${dt(o.delDelivAt)}${o.delivBy?' by '+escA(o.delivBy):''} · ${pIsP(o.wo)?'planner job (not in Cienapps)':'Cienapps: '+escA(String(o.cienStep||o.step||'—').replace(/^\d+\.\s*/,''))}</div>
+      ${dv.length?dv.slice(0,300).map(o=>`<div class="sh-card"><div class="sh-top"><span class="wo-num">${escA(o.wo)}</span>${o.manual?'':stepBadge(o)}${fuHTML(o)}<span class="sh-pill ok">✓ Delivered ${dt(dW.get(o).delDelivAt)}</span></div>
+        <div class="sh-t">${escA(o.title||'')}</div><div class="sh-m">${escA(o.customer||'')} · delivered ${dt(dW.get(o).delDelivAt)}${dW.get(o).delivBy?' by '+escA(dW.get(o).delivBy):''} · ${pIsP(o.wo)?'planner job (not in Cienapps)':'Cienapps: '+escA(String(o.cienStep||o.step||'—').replace(/^\d+\.\s*/,''))}</div>
         ${ROLE!=='pm'&&delBackOk(o)?`<div class="sh-b"><button class="btn btn-s" data-shd="${escA(o.wo)}" title="Put it back in the Deliveries pool to book again — asks who and why">↩ Back to Deliveries</button></div>`:''}</div>`).join(''):`<div class="empty">No delivered jobs match.</div>`}
     </div>`:''}
     <div id="sh-hold" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
@@ -2789,6 +2789,7 @@ function delBackOk(o){if(!o||!DB.orders.includes(o)||isOnHold(o)||(delOnPage(o)&
   const n=stepNo(o.cienStep||o.step);if(n===10||n===11)return false; /*(Garry 20 Nov) never for 10 installed / 11 completed + invoiced*/
   return delBack9(o)||dStage(o)==='deliv';} // delivered (on the board or since), or Cienapps 9
 function delBackAsk(o,arc){
+  if(ROLE==='pm'){toast('A PM cannot bring a job back to Deliveries — ask the office',true);return;} // round 3 (Tester H2 D): same roles as the ↩ button
   const man=!!arc&&!DB.orders.includes(o);
   if(!man&&!delBackOk(o)){toast(o&&delOnPage(o)?o.wo+' is already on Deliveries':o&&isOnHold(o)?o.wo+' is on hold in Cienapps — not brought back':'Not found',true);return;}
   officeWho(by=>pickReason('Why is '+o.wo+' coming back to Deliveries?',
@@ -5010,8 +5011,17 @@ function preSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit'
    is still below 9. JOB SHIPPED. Same pattern as Processed above: worked out live, nothing stored — the line drops off by itself
    when an import brings 9 or later (cienStep), or when the job is brought back to Deliveries / its status cleared (stamps gone).
    P-numbers (not in Cienapps), hand jobs and on-hold jobs are left out. */
-function delivCienRows(){return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dStage(o)!=='deliv')return false;
-  const n=stepNo(o.cienStep||o.step);return n==null||n<9;}).sort(woCmp);}
+/* Round 3 (Tester H2 A): a job set to 9+ on "Changes This Session" (not "Mark as applied" yet) is already on the Changes sheet —
+   left off this list until that is applied, so Cienapps is not told twice. Rows are copies: Close week clears delivBy / delDelivAt
+   on the job (only delDone stays), so who / when are read back from 📚 Past weeks (delivWW) — the job itself is not changed. */
+function delivCienRows(){const m=delivWW();return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dStage(o)!=='deliv')return false;
+  if(origStep[o.wo]!==undefined&&origStep[o.wo]!==(o.step||'')&&(stepNo(o.step)||0)>=9)return false;
+  const n=stepNo(o.cienStep||o.step);return n==null||n<9;}).sort(woCmp).map(o=>Object.assign({},o,delivWho(o,m)));}
+/* who / when a job was delivered: its own stamps, else the newest 📚 Past weeks row for it (not one brought back since) */
+function delivWW(){const m=new Map();Object.values(DB.delArchive||{}).forEach(a=>((a&&a.jobs)||[]).forEach(j=>{if(!j||!j.wo||!j.vAt||j.back)return;
+  const p=m.get(j.wo);if(!p||String(j.vAt)>String(p.at))m.set(j.wo,{at:j.vAt,by:j.vBy||''});}));return m;}
+function delivWho(o,m){if(o.delDelivAt||o.delivBy||dStage(o)!=='deliv')return{delDelivAt:o.delDelivAt,delivBy:o.delivBy};
+  const a=(m||delivWW()).get(o.wo);return{delDelivAt:a?a.at:o.delDelivAt,delivBy:a?a.by:o.delivBy};}
 function delivSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Delivered By','When'],
   ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||o.step||'','9. JOB SHIPPED',o.delivBy||'',o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE'):''])]);
   ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:16},{wch:14},{wch:18}];return ws;}
@@ -10743,10 +10753,12 @@ function delUndoLine(html,fn){ // one line in the 10 s ↩ Undo bar (shared by �
 /* Garry 7 Dec: ✅ DELIVERED from the status menu on a job not on a van takes it off Deliveries — ↩ Undo for 10 s puts back exactly
    what the tick set (only if nobody has changed its delivered stamp since). */
 const DELIV_UNDO_K=['delLoadedAt','delDispAt','delDelivAt','delDone','delivBy'];
+const DELIV_UNDO_SAME=['delDay','delVeh','delWk','step']; // round 3 (Tester H2 C): booked on a van / step changed since the tick → left as it is
 function delDelivUndoLine(o0,was,at,by){
+  const sig=o=>DELIV_UNDO_SAME.map(k=>String(o[k]||'')).join('|'),s0=sig(o0);
   delUndoLine(`✓ ${escA(o0.wo)} is DELIVERED — off Deliveries (on the 📦 Shipped tab)`,()=>{
     const o=DB.orders.find(z=>z.wo===o0.wo);
-    if(!o||o.delDelivAt!==at){toast(o0.wo+' changed since — left as it is',true);render();return;}
+    if(!o||o.delDelivAt!==at||sig(o)!==s0){toast(o0.wo+' changed since — left as it is',true);render();return;}
     DELIV_UNDO_K.forEach(k=>{if(was[k]===undefined)delete o[k];else o[k]=clone(was[k]);});
     logEdit(o,'DELIVERED tick undone — back on 🚚 Deliveries',by);
     updDelBadge();sched();render();toast(o.wo+' back on Deliveries');});
