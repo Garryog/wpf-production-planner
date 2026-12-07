@@ -5031,6 +5031,9 @@ function seqNoTip(x){return 'Project sequence '+x.n+' of '+x.of+(x.project?' · 
 // the navy "#7" pill, straight after the WO number (never in exports, search text, copy buttons or data-* values)
 function seqBadge(w){const x=seqNoOf(w);return x?`<span class="seq-no" title="${escA(seqNoTip(x))}">#${x.n}</span>`:'';}
 function seqNoTxt(w){const x=seqNoOf(w);return x?'#'+x.n:'';} // prints
+// prints (Garry 7 Dec): a WO with its number ("WO-12 #3"), and "Printed Mon 7 Dec 2026 14:05 by Ann" — only while the sequence is on
+function prWo(w,E){const n=seqNoTxt(w);return E(woPTxt(w))+(n?' <b>'+n+'</b>':'');}
+function prAt(){if(!seqVis())return'';const d=new Date();return 'Printed '+d.toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' '+hhmm(d.toISOString())+' by '+lqBy('');}
 function seqJob(r){if(!r||!r.wo)return null;return seqMaps().jobs.get(seqWoK(r.wo))||null;}
 function seqWoRow(wo){return seqMaps().rows.get(seqWoK(wo))||null;}
 // Required date: the job's delivery date, else its build (due) date; a waiting row's own date
@@ -6281,7 +6284,7 @@ async function lsViewDlg(id,opt){opt=opt||{};let l=lsList(id);if(!l)return;
    floor / unit / title and due date at the top, and a signature line. Opens the browser's print box in a new tab. */
 function lsPrintList(id){const l=lsList(id);if(!l)return;
   const due=k=>{if(!k)return'';const d=new Date(k+'T12:00:00');return isNaN(d)?k:d.toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short',year:'numeric'});};
-  const wos=(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wo"><b>${escA(w)}</b>${o?` · ${escA(fuLbl(o))}${fuLbl(o)?' · ':''}${escA(o.title||'')}${o.dueDate?` · <b>due ${escA(due(o.dueDate))}</b>`:''}`:''}</div>`;}).join('');
+  const wos=(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wo"><b>${escA(w)}</b>${seqNoTxt(w)?' <b>'+escA(seqNoTxt(w))+'</b>':''}${o?` · ${escA(fuLbl(o))}${fuLbl(o)?' · ':''}${escA(o.title||'')}${o.dueDate?` · <b>due ${escA(due(o.dueDate))}</b>`:''}`:''}</div>`;}).join('');
   const w=window.open('','_blank');
   if(!w){toast('Pop-up blocked — allow pop-ups for this site to print');return;}
   w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>WPF cutting list — ${escA(l.name||'')}</title><style>
@@ -6294,7 +6297,7 @@ function lsPrintList(id){const l=lsList(id);if(!l)return;
   tr.wl-held td{background:#f3f3f3;color:#666}.sig{margin-top:6mm;font-size:12px}button{display:none}
   @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
   </style></head><body><h1><span>${escA(l.project||'')} — ${escA(l.name||'')}${l.tpl?'<span class="tag">TEMPLATE</span>':''}</span><span>Rev ${+l.rev||1}</span></h1>
-  ${wos}<div class="wo" style="color:#555">Printed ${escA(due(todayLocal()))}${l.archived?' · ARCHIVED LIST':''}</div>
+  ${wos}<div class="wo" style="color:#555">${(pa=>pa?escA(pa):'Printed '+escA(due(todayLocal())))(prAt())}${l.archived?' · ARCHIVED LIST':''}</div>
   ${listTableHTML(l,'all')}
   <div class="sig">Cut / picked — signed: ______________________ &nbsp; date: ____________</div>
   <script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
@@ -9624,8 +9627,8 @@ function printLabels(lsArr,mode){
     <div class="lb-item">${E(r.item||r.mat||'')}</div>
     <div class="lb-mid"><span class="lb-qty">×${E(r.qty)}</span><span class="lb-dims">${saw&&(r.L||r.W)?E(r.L)+' × '+E(r.W):''}</span></div>
     <div class="lb-sub">${E(r.mat||'')}${r.note?' · '+E(r.note):''}</div>
-    <div class="lb-wos">${(l.wos||[]).map(w=>E(woPTxt(w))).join(' · ')}${fuSpans(lsFuOf(l),E)}</div></div>`;
-  let labels='';
+    <div class="lb-wos">${(l.wos||[]).map(w=>prWo(w,E)).join(' · ')}${fuSpans(lsFuOf(l),E)}</div></div>`;
+  let labels='',pa=prAt();
   lsArr.forEach(l=>{
     const rows=listRows(l).filter(r=>r.k===mode);path=lsHdrPath(listRows(l));
     labels+=`<div class="lb lb-hd">
@@ -9633,8 +9636,8 @@ function printLabels(lsArr,mode){
       <div class="lb-house">${E(l.name)}</div>
       ${listCust(l)?`<div class="lb-cust">${E(listCust(l))}</div>`:''}
       <div class="lb-item">${saw?'CUT PACK':'FITTINGS BOX'}</div>
-      <div class="lb-sub">${rows.length} line item${rows.length!==1?'s':''} · printed ${new Date().toLocaleDateString('en-IE')}</div>
-      <div class="lb-wos">${(l.wos||[]).map(w=>E(woPTxt(w))).join(' · ')}${fuSpans(lsFuOf(l),E)}</div></div>`;
+      <div class="lb-sub">${rows.length} line item${rows.length!==1?'s':''} · ${pa?E(pa.replace(/^Printed/,'printed')):'printed '+new Date().toLocaleDateString('en-IE')}</div>
+      <div class="lb-wos">${(l.wos||[]).map(w=>prWo(w,E)).join(' · ')}${fuSpans(lsFuOf(l),E)}</div></div>`;
     rows.forEach(r=>{labels+=one(l,r);});
   });
   const w=window.open('','_blank');
@@ -9886,17 +9889,17 @@ const dkDate=t=>{try{return new Date(t).toLocaleDateString('en-IE',{day:'numeric
 // The docket as printed (A4): number, date, project, customer, site address, delivery instructions, the items
 // (WO | Floor | Unit | Item | Qty | Spec — Floor and Unit apart), sent by, and the "received by / print name / signature / date" block.
 function dkDocketHTML(d){
-  const E=escA,its=(d.items||[]).filter(i=>d.status==='cancelled'||i.active!==false),can=d.status==='cancelled';
+  const E=escA,its=(d.items||[]).filter(i=>d.status==='cancelled'||i.active!==false),can=d.status==='cancelled',sq=seqVis(),pa=prAt();
   const blk=(l,v)=>`<div class="bx"><div class="bl">${l}</div><div class="bv">${v?E(v).replace(/\n/g,'<br>'):'&nbsp;'}</div></div>`;
   return `<div class="dk${can?' can':''}">${can?'<div class="wm">CANCELLED</div>':''}
     <div class="hd"><div><div class="co">WESTERN POSTFORM LTD</div><div class="tt">DELIVERY DOCKET — STORES</div></div><div class="no"><div class="nl">Docket no.</div><div class="nn">${E(d.docket_no)}</div><div class="nd">${E(dkDate(d.made_at))}</div></div></div>
     ${can?`<div class="cn">CANCELLED ${E(dkDate(d.cancelled_at))}${d.cancelled_by?' by '+E(d.cancelled_by):''} — ${E(d.cancel_why||'')}</div>`:''}
     <div class="g2">${blk('Project',d.project_name)}${blk('Customer',d.customer)}</div>
     <div class="g2">${blk('Deliver to (site address)',d.site_address)}${blk('Delivery instructions',d.delivery_instructions)}</div>
-    <table><thead><tr><th>WO</th><th>Floor</th><th>Unit</th><th>Item</th><th class="n">Qty</th><th>Spec</th></tr></thead><tbody>
-    ${its.map(i=>`<tr><td class="m">${E(woPTxt(i.wo))}</td><td>${E(i.floor)}</td><td>${E(i.unit)}</td><td><b>${E(i.item)}</b>${i.title?`<div class="ti">${E(i.title)}</div>`:''}</td><td class="n">${E(i.qty_text!=null&&i.qty_text!==''?i.qty_text:dkQ(i.qty))}</td><td>${E(i.spec)}</td></tr>`).join('')}
+    <table><thead><tr><th>WO</th>${sq?'<th>#</th>':''}<th>Floor</th><th>Unit</th><th>Item</th><th class="n">Qty</th><th>Spec</th></tr></thead><tbody>
+    ${its.map(i=>`<tr><td class="m">${E(woPTxt(i.wo))}</td>${sq?`<td class="m"><b>${E(seqNoTxt(i.wo))}</b></td>`:''}<td>${E(i.floor)}</td><td>${E(i.unit)}</td><td><b>${E(i.item)}</b>${i.title?`<div class="ti">${E(i.title)}</div>`:''}</td><td class="n">${E(i.qty_text!=null&&i.qty_text!==''?i.qty_text:dkQ(i.qty))}</td><td>${E(i.spec)}</td></tr>`).join('')}
     </tbody></table><div class="ct">${its.length} item line${its.length!==1?'s':''}</div>
-    <div class="sb"><b>Sent by:</b> ${E(d.made_by)} &nbsp; ${E(dkDate(d.made_at))} ${E(hhmm(d.made_at))}</div>
+    <div class="sb"><b>Sent by:</b> ${E(d.made_by)} &nbsp; ${E(dkDate(d.made_at))} ${E(hhmm(d.made_at))}</div>${pa?`<div class="sb" style="font-size:10px;color:#555">${E(pa)}</div>`:''}
     <div class="rc"><div class="rt">Received on site</div>
       <div class="rr"><span>Received by (print name):</span><b>${d.status==='delivered'?E(d.received_by):''}</b></div>
       <div class="rr"><span>Signature:</span><b>${d.status==='delivered'&&d.signature_name?'signed: '+E(d.signature_name):''}</b></div>
@@ -11333,7 +11336,7 @@ function printRunSheets(wk){ /*dates: the open tab's week (default this week)*/
   const now=new Date();
   const dd=i=>new Date(addDayISO(wk,i)+'T12:00:00');
   const fmtD=(d,o)=>d.toLocaleDateString('en-IE',o);
-  const printed=fmtD(now,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' '+hhmm(now.toISOString());
+  const printed=fmtD(now,{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' '+hhmm(now.toISOString())+(seqVis()?' by '+lqBy(''):''),sq=seqVis(); // Garry 7 Dec: + who printed it and the sequence # (sequence on)
   const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const DAYNAMES=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   let sheets='';
@@ -11346,8 +11349,8 @@ function printRunSheets(wk){ /*dates: the open tab's week (default this week)*/
         <div class="hd"><div><div class="kick">WPF DISPATCH RUN SHEET</div><div class="h1">${esc(v.n)} — ${DAYNAMES[di]} ${fmtD(dd(di),{day:'numeric',month:'short',year:'numeric'})}</div><div class="kick" style="color:#555;margin-top:4px">WK ${wkNum(wk)}</div></div>
         <div class="meta">${jobs.length} job${jobs.length!==1?'s':''} · €${Math.round(jobs.reduce((a,o)=>a+(+o.value||0),0)).toLocaleString()}<br>Printed ${esc(printed)}</div></div>
         ${note?`<div class="note">NOTE: ${esc(note)}</div>`:''}
-        <table><thead><tr><th class="tick">ON VAN</th><th>WO #</th><th>FLOOR</th><th>UNIT</th><th>DESCRIPTION</th><th>CUSTOMER / SITE</th><th class="tick">CHECKED</th></tr></thead><tbody>
-        ${jobs.map(o=>`<tr><td class="tick">☐</td><td class="mono">${esc(o.wo)}</td><td class="mono">${esc(o.floor||'')}</td><td class="mono">${esc(o.unit||'')}</td><td>${esc(o.title||'')}</td><td class="cu">${esc(o.customer||'')}</td><td class="tick">☐</td></tr>`).join('')}
+        <table><thead><tr><th class="tick">ON VAN</th><th>WO #</th>${sq?'<th>#</th>':''}<th>FLOOR</th><th>UNIT</th><th>DESCRIPTION</th><th>CUSTOMER / SITE</th><th class="tick">CHECKED</th></tr></thead><tbody>
+        ${jobs.map(o=>`<tr><td class="tick">☐</td><td class="mono">${esc(o.wo)}</td>${sq?`<td class="mono"><b>${esc(seqNoTxt(o))}</b></td>`:''}<td class="mono">${esc(o.floor||'')}</td><td class="mono">${esc(o.unit||'')}</td><td>${esc(o.title||'')}</td><td class="cu">${esc(o.customer||'')}</td><td class="tick">☐</td></tr>`).join('')}
         </tbody></table>
         <div class="sig">
           <div><span>Loaded by:</span><i></i></div>
@@ -14116,7 +14119,7 @@ function printWorkList(mode,days){
     const rows=V2()?lsHdrKeep(listRows(l),want):listRows(l).filter(want); // the headings print too (Garry, 4 Nov)
     return `<div class="blk"><div class="bh"><span class="hs">${E(l.name)}${V2()?' · Rev '+(+l.rev||1):''}</span><span>${E(l.project||'')}${listCust(l)&&listCust(l)!==l.project?' · '+E(listCust(l)):''}</span>
       <span class="dl">${listOverdue(l)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l)))} · DELIVERS ${E(fmt(listDueKey(l)))}</span></div>
-      <div class="wos">${(l.wos||[]).map(w=>E(woPTxt(w))).join(' · ')}${fuSpans(lsFuOf(l),E)}${relOnly?' · <b>MATERIAL ARRIVED — these rows only</b>':''}</div>
+      <div class="wos">${(l.wos||[]).map(w=>prWo(w,E)).join(' · ')}${fuSpans(lsFuOf(l),E)}${relOnly?' · <b>MATERIAL ARRIVED — these rows only</b>':''}</div>
       ${(o=>o.length?`<div class="spec-ban">⚠ SPEC NOT SIGNED OFF: ${E(o.join(', '))} — see Project details at the end</div>`:'')(V2()?specOpen(l.pid):[])}
       <table><thead><tr><th class="tk">✓</th><th>Item</th><th class="n">Qty</th>${saw?'<th class="n">Length</th><th class="n">Width</th><th>Material</th><th>Edging / note</th>':'<th>Spec</th><th>Note</th>'}<th class="in">Initials</th></tr></thead><tbody>
       ${rows.map(r=>{if(r.k==='hdr')return `<tr class="sec${r.sub?' sub':''}"><td colspan="${saw?8:6}">${E(r.item)}${r.note?' · '+E(r.note):''}</td></tr>`;const k=rowKey(r),held=heldRow(l,k),tkd=!held&&rowTicked(l.id,k);return `<tr${held?' class="held"':tkd?' class="done"':''}><td class="tk">${held?'⏸':tkd?'✓':'☐'}</td><td>${held?'<b>WAITING ON MATERIAL</b> — ':''}${E(r.item||'')}</td><td class="n">${E(r.qty)}</td>${saw?`<td class="n">${E(r.L)}</td><td class="n">${E(r.W)}</td><td>${E(r.mat)}</td><td>${E(r.note)}</td>`:`<td>${E(r.mat)}</td><td>${E(r.note)}</td>`}<td class="in"></td></tr>`;}).join('')}
@@ -14126,7 +14129,7 @@ function printWorkList(mode,days){
   // a photo-list job: one block per job — WO / Floor / Unit / title, then each photo printed full width (a PDF can't be
   // printed inside the sheet: its link is printed instead, to open on a PC or phone)
   const phBlock=o=>{const f=fuF(o),u=fuU(o),l=phL(o);
-    return `<div class="blk phb"><div class="bh"><span class="hs">📷 PHOTO LIST · ${E(o.wo)}</span><span>${f?'Floor <b>'+E(f)+'</b> · ':''}${u?'Unit <b>'+E(u)+'</b> · ':''}${E(o.title||'')}${o.customer?' · '+E(o.customer):''}</span>
+    return `<div class="blk phb"><div class="bh"><span class="hs">📷 PHOTO LIST · ${E(o.wo)}${seqNoTxt(o)?' '+E(seqNoTxt(o)):''}</span><span>${f?'Floor <b>'+E(f)+'</b> · ':''}${u?'Unit <b>'+E(u)+'</b> · ':''}${E(o.title||'')}${o.customer?' · '+E(o.customer):''}</span>
       <span class="dl">${listOverdue(l)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l)))} · DELIVERS ${E(fmt(listDueKey(l)))}</span></div>
       <div class="wos">${saw?'Cut':'Pick'} everything on the photo${phList(o).length>1?'s':''} below, then sign once for the whole job.</div>
       ${phList(o).map((p,i)=>p.pdf?`<div class="phpdf">📄 PDF list ${i+1} — open it in the planner (Saw / Stores → Photo list) or at: ${E(p.url)}</div>`
@@ -14151,7 +14154,7 @@ function printWorkList(mode,days){
   ${SPEC_PRINT_CSS}
   @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
   </style></head><body><h1><span>${saw?'🪚 SAW — cutting sheet':'🧰 STORES — fittings sheet'}</span><span>${E(today)}</span></h1>
-  <div class="note">Paper fallback — tick each row as you go and sign each house. Hand the sheet to the office so it can be entered in the planner. ${days>1?'Covers the next '+days+' days and anything overdue.':'Today\'s work and anything overdue.'}</div>
+  <div class="note">Paper fallback — tick each row as you go and sign each house. Hand the sheet to the office so it can be entered in the planner. ${days>1?'Covers the next '+days+' days and anything overdue.':'Today\'s work and anything overdue.'}</div>${(pa=>pa?`<div class="note">${E(pa)} · # = project sequence number</div>`:'')(prAt())}
   ${ls2.map(l=>({k:listDueKey(l)||'9999',h:()=>block(l)})).concat(phs.map(o=>({k:listDueKey(phL(o))||'9999',h:()=>phBlock(o)}))).sort((x,y)=>x.k.localeCompare(y.k)).map(x=>x.h()).join('')}${specVis()?[...new Set(ls2.map(l=>l.pid).filter(Boolean))].map(pid=>specPrintBlock(pid,E)).join(''):''}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
 }
