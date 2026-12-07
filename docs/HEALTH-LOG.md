@@ -2,6 +2,61 @@
 
 Weekly read-only check of the live planner (main branch + Supabase project WPF-Tracker). Newest entry at the top.
 
+## Mon 7 Dec 2026 — AMBER
+
+**Live?** Yes. Live record version 490 (333 last week), **1,011 jobs** (912 last week). Last save Fri 4 Dec 16:23 UTC, by Garry. Nobody saved over the weekend. Releases this week: #24 import drawing-stage "None" fix and #25 Deliveries one-line rows + 📦 Shipped from Deliveries (3–4 Dec).
+
+**1. Data safety: OK**
+- I compared every backup from 27 Nov to 4 Dec, each against the next, and the last against live. Nothing went backwards: no due dates or planned weeks blanked, no notes shortened, no hand-set hours changed, no delivery / delivered / site-ready / "no list needed" ticks lost, no jobs gone.
+- Only step back: WO-2661-41 (Cienapps took it off hold, already noted last week).
+- No duplicate WO numbers. Server logs 30 Nov – 7 Dec: no failed or refused saves, no Postgres errors; only the usual daily 18:00 bare 401 probe.
+- 3 Dec Cienapps import: 95 new jobs (916 → 1,011), 119 import changes. A daily backup was taken 2 minutes before it (10:56), so it is covered.
+- **New this week, to check in Cienapps:**
+  - **WO-BI-2857-5** (Elliotts Emmet Road, robes BA1.0101, €1,170, due 4 Dec) came in with **no step at all** — Cienapps sent it blank. Its 10 sister jobs are at step 7. It may not show where expected on the board.
+  - **WO-E-2737-9 and WO-E-2737-10** (JJ Rhatigan Crown Square, "CROWN EXTRA OVERS", units 86-109, €3,024 each) are identical apart from the number. Possible double entry — if so, the hours are counted twice.
+  - **TRAINING CIENAPPS test jobs: now 6 on the live board** (2 last week): WO-2862-1, WO-2853-1, WO-2853-2, WO-2812-3, WO-2806-1, WO-2806-2.
+- Editors this week: Garry 129 changes (86 jobs), the import 119, John Cheevers 26 (made P-1001…P-1004 for Fitzgibbon St Caimins on 30 Nov), Johnny Glynn 26.
+
+**2. Backups: AMBER (same as last week)**
+- Backups exist for 30 Nov, 1, 2, 3 and 4 Dec. **None for Sat 5, Sun 6 or Mon 7 Dec (so far)** — the daily copy only runs when someone opens the planner.
+- The newest (4 Dec 00:00, 1,011 jobs) reads back fine and matches live, except **17 jobs Garry changed on 4 Dec, which are in no backup yet**.
+- 3 Dec's backup was taken by an unnamed "? [office]" screen.
+- The fix (nightly server backup, `health/2026-11-23-server-backup`) is still waiting — 2 weeks now. It still merges cleanly with main.
+
+**3. Supabase health: OK**
+- Pro plan, healthy, database 52 MB (50 MB last week).
+- Security advisor: unchanged — 31 functions with a mutable search path (fix ready on `health/2026-11-30-function-search-path`), 16 SECURITY DEFINER functions anyone can call (by design until sign-in).
+- Performance advisor: info notices only. Storage: list-photos bucket public but empty; tender-files private.
+
+**4. Usage: AMBER**
+- **Saw / stores: still only Garry.** 20 lines marked cut and 2 lists marked saw-done this week, all by Garry. No saw or stores user recorded anything. 0 releases to stores; stores dockets still unused (1 test). Third week in a row.
+- Lists: 252 live (163 last week), 89 made this week (Garry 78, John Cheevers 11).
+- Of the 298 jobs at steps 4–6: 61 have a list, 140 "no list needed", **97 have neither — 91 of them are planned for this week or earlier** (103 last week).
+- **John Cheevers' date request for WO-2794-1/-2/-3 (asked 27 Nov) is still open and has never been opened.** The jobs are now at step 7 (due 2 Dec), so it is out of date — it just needs closing. Note: their delivery date still shows 30 Oct, before their due date.
+- PM sequence: quiet — Garry added 14 lines; John asked and withdrew 2 moves.
+- Holds: only the two old October examples.
+
+**5. Security: AMBER (unchanged)**
+- Drawing office PIN and Pre-production PIN are still the defaults (never set). Production PIN still an easy number.
+- Repo: no secret keys, emails or phone numbers on main.
+
+**Last week's items**
+- None of the three fix branches merged. Server backup and search-path still merge cleanly.
+- `health/2026-11-30-clear-all-guard-refresh` now has a **merge conflict** (only in docs/ACCEPTED-FAILURES.md; the app code still merges). Not refreshed a fourth time — per the Manager's note, Garry should decide: merge (conflict takes minutes) or drop.
+- TRAINING jobs grew from 2 to 6. John's date request still open. PINs unchanged (Drawing PIN is Garry's choice).
+
+**Fixes this week:** none new. Today's problems are data checks in Cienapps and decisions, not code bugs.
+
+**Idea for later (not built):** the import could flag a new job that arrives with no Cienapps step, so it's spotted in the preview instead of slipping onto the board.
+
+**For Garry**
+1. Approve the nightly server backup (top fix, 2 weeks waiting). Until then, open the planner each morning.
+2. Check in Cienapps: WO-BI-2857-5 (blank step) and WO-E-2737-9 / -10 (look like a double entry).
+3. Remove the 6 TRAINING CIENAPPS jobs, or tell the office to stop using live Cienapps for training.
+4. Close John's stale request for WO-2794 and fix their 30 Oct delivery date.
+5. Clear All guard: merge or drop.
+6. Saw/stores: 3 weeks with nobody on the floor using it — talk to the saw and stores.
+
 ## Mon 30 Nov 2026 — AMBER
 
 **Live?** Yes. Live record version 333 (237 last week), **912 jobs** (661 last week). Last save Fri 27 Nov 16:13 UTC, by John Cheevers. Three releases went live this week: #18 Project details / PM sequence (Job B), #19 safety copy in the big store, Job Cut auto-tick and "every job without a list", and #20 coded work order fold (WO-BI- / PF- / E-), on 27 Nov.
