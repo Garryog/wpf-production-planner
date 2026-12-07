@@ -22,6 +22,8 @@ const who = async (p, n) => { if (await p.$('#pick-other')) { await p.fill('#pic
 const save = p => p.evaluate(async () => { clearTimeout(saveT); await saveDB(); });
 const reload = p => p.evaluate(async () => { await loadDB(); });
 const w = ms => new Promise(r => setTimeout(r, ms));
+// Close week is async (who → backup → reload → archive → save): wait until the week is in Past weeks and no save is pending, not a fixed 1.5 s
+const closed = async (p, wk, n) => { await p.waitForFunction(([wk, n]) => Object.values(DB.delArchive || {}).filter(a => a.w === wk).length >= (n || 1) && !document.querySelector('.pod-ovl'), [wk, n], { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(250); };
 // every Deliveries tab: which WOs are drawn as rows / chips, and the badge
 const scan = p => p.evaluate(async () => {
   showTab('d'); delTab = '0'; render(); await new Promise(r => setTimeout(r, 100));
@@ -84,14 +86,16 @@ const stampOf = m => Object.assign({}, m & 1 ? { delLoadedAt: T, ldBy: 'Dan' } :
       rec('2: before: both step 7/8 jobs on To plan', before.any.includes('WO-P1') && before.any.includes('WO-P2'), JSON.stringify(before.any));
       rec('2: step 8 / step 7 ticked DELIVERED in the pool (no van) → stamped (who + when)', out['WO-P1'].deliv && out['WO-P2'].deliv, JSON.stringify(out));
       rec('2: …and leaves Deliveries at once (hidden by the new rule)', !r.any.includes('WO-P1') && !r.any.includes('WO-P2'), JSON.stringify(r.any));
-      rec('FINDING 2: the toast says only "DELIVERED ✓ by …" — it does not say the job has left Deliveries / where to find it', !/Deliveries|Past weeks|Shipped/.test(out['WO-P1'].toast), out['WO-P1'].toast);
+      rec('2 (was FINDING 2, fixed 0d8827f): the toast says the job is off Deliveries and on the 📦 Shipped tab', /off Deliveries/.test(out['WO-P1'].toast) && /Shipped/.test(out['WO-P1'].toast) && /off Deliveries/.test(out['WO-P2'].toast), JSON.stringify([out['WO-P1'].toast, out['WO-P2'].toast]));
       rec('INFO 2: still on the Capacity Board after the pool tick (board list / board text)', true, JSON.stringify({ P1: [out['WO-P1'].board, out['WO-P1'].boardTxt], P2: [out['WO-P2'].board, out['WO-P2'].boardTxt] }));
       // way back? the only "Clear status" is in the status menu of a row on Deliveries — not reachable when hidden. Shipped tab?
       const back = await p.evaluate(async () => { showTab('h'); render(); await new Promise(r => setTimeout(r, 120)); const txt = (document.getElementById('app') || document.body).innerText;
-        return { shippedTab: /WO-P1/.test(txt), anyUndoBar: !!document.querySelector('.undo-bar, #undo-bar') }; });
-      rec('FINDING 2: no way back before Close week — not on Deliveries (status menu unreachable), not on the 📦 Shipped tab, no Undo bar', !back.shippedTab && !back.anyUndoBar && !out['WO-P1'].onPage, JSON.stringify(back));
+        const sec = document.getElementById('sh-dlv'); const ub = document.getElementById('ship-undo');
+        return { shippedTab: /WO-P1/.test(txt), section: !!sec && /WO-P1/.test(sec.innerText) && /WO-P2/.test(sec.innerText), backBtn: !!(sec && sec.querySelector('[data-shd="WO-P1"]')),
+          undoLines: ub ? [...ub.querySelectorAll('.ship-undo-l')].map(l => l.innerText) : [] }; });
+      rec('2 (was FINDING 2, fixed 0d8827f): a way back before Close week — 10 s ↩ Undo line in #ship-undo for each tick, and the job is in the 📦 Shipped "✓ Delivered — not yet shipped" section with ↩ Back to Deliveries', back.section && back.backBtn && back.undoLines.length === 2 && back.undoLines.some(t => /WO-P1/.test(t)) && back.undoLines.some(t => /WO-P2/.test(t)) && !out['WO-P1'].onPage, JSON.stringify(back));
       // Close week files it (so it is not lost for good) — then ↩ Back to Deliveries from Past weeks?
-      await p.evaluate(async W0 => { window.confirm = () => true; showTab('d'); closeWeek(W0); }, W0); await who(p, 'Ann'); await p.waitForTimeout(1500);
+      await p.evaluate(async W0 => { window.confirm = () => true; showTab('d'); closeWeek(W0); }, W0); await who(p, 'Ann'); await closed(p, W0);
       const c = await p.evaluate(() => { const a = Object.values(DB.delArchive || {}); const o = DB.orders.find(x => x.wo === 'WO-P1');
         return { filed: a.flatMap(x => x.jobs.map(j => j.wo)), delv: !!o.delv, back: typeof delBackOk === 'function' ? delBackOk(o) : 'n/a' }; });
       rec('2: Close week this week files both pool-delivered jobs in 📚 Past weeks', c.filed.includes('WO-P1') && c.filed.includes('WO-P2'), JSON.stringify(c));
@@ -135,7 +139,7 @@ const stampOf = m => Object.assign({}, m & 1 ? { delLoadedAt: T, ldBy: 'Dan' } :
       await who(p, 'Dan');
       const r2 = await scan(p);
       rec('4: brought back then delivered again in the pool (no van) → hidden', !r2.all.includes('WO-SB2'), JSON.stringify(r2.all));
-      await p.evaluate(async W0 => { window.confirm = () => true; showTab('d'); closeWeek(W0); }, W0); await who(p, 'Ann'); await p.waitForTimeout(1500);
+      await p.evaluate(async W0 => { window.confirm = () => true; showTab('d'); closeWeek(W0); }, W0); await who(p, 'Ann'); await closed(p, W0);
       const c = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-SB2'); return { filed: Object.values(DB.delArchive || {}).flatMap(a => a.jobs.map(j => j.wo)), sb: !!o.shipBack, sh: !!o.shippedAt }; });
       rec('4: Close week files the re-delivered shipBack job and puts it back on Shipped (shipBack cleared)', c.filed.filter(x => x === 'WO-SB2').length === 1 && !c.sb && c.sh, JSON.stringify(c));
       rec('4: no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
