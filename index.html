@@ -10791,7 +10791,11 @@ function renderDeliveries(app){
   const rebook=pool.filter(o=>o.delRebook).sort(woCmp),rest=pool.filter(o=>!o.delRebook);
   const grps={};rest.forEach(o=>{const c=later?poolWk(o):(o.customer||'(no customer)');(grps[c]=grps[c]||[]).push(o);});
   const gkeys=Object.keys(grps).sort((a,b)=>a.localeCompare(b));
-  gkeys.forEach(k=>grps[k].sort(later?((a,b)=>(a.customer||'').localeCompare(b.customer||'')||woCmp(a,b)):((a,b)=>String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'))||woCmp(a,b)))); // d24 (Garry 24 Nov, answer 3A): inside each customer the earliest due date first (no date last), WO number breaking ties
+  const byDue=(a,b)=>String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'))||woCmp(a,b);
+  // Garry 7 Dec (replaces d24 in To plan while the sequence is on): inside each customer by project, then the project sequence
+  // number; jobs with no number after them, by due date, then WO number. Sequence off = d24 as before.
+  const bySeq=(a,b)=>{const x=seqNoOf(a),y=seqNoOf(b);if(x&&y)return String(x.project).localeCompare(String(y.project))||String(x.pid).localeCompare(String(y.pid))||x.n-y.n||woCmp(a,b);if(x||y)return x?-1:1;return byDue(a,b);};
+  gkeys.forEach(k=>grps[k].sort(later?((a,b)=>(a.customer||'').localeCompare(b.customer||'')||woCmp(a,b)):seqVis()?bySeq:byDue)); // d24 (Garry 24 Nov, answer 3A): inside each customer the earliest due date first (no date last), WO number breaking ties
   const gName=k=>later?'Wk '+wkNum(k)+' — due from '+dShort(k):k;
   const gHTML=(k,lbl,list,sty)=>`<div class="dgrp">
         <div class="dgrp-h" data-grp="${escA(k)}"${sty?` style="${sty}"`:''}><span class="dgrp-n">${escA(lbl)}</span><span class="gcnt">${list.length} job${list.length!==1?'s':''} · click to select all</span></div>
