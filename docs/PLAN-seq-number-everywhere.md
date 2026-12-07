@@ -16,7 +16,7 @@ Sequence off (`seqVis()` false: lists off, or the sequence tables not there) →
 ## What shows where
 - Pill: navy `#7`, white bold, can't be selected/copied. Hover: "Project sequence 7 of 23 · <project> · shipped not counted"
   (+ " · not placed by the PM yet" for a job with no row).
-- Capacity Board WO cell; Deliveries To plan / Later / rebook rows (inside the WO cell, which is 116 px instead of 88 px while the
+- Capacity Board WO cell; Deliveries To plan / Later / rebook rows (inside the WO cell, which is 96 px instead of 88 px while the
   sequence is on), van rows, ⋯ full card, status menu, readiness window; `woChip` (Saw, Stores, library chips); `woColsHTML`
   (lists to issue, dialogs); list window title bar (follows a WO change); photo-list cards; floor screen (bigger); driver screen;
   PM screen (scheduled / delivered this week / coming up).
