@@ -233,6 +233,8 @@ Garry's words: "this is messy they are all over lapping, you can drop the value 
 - **B1** — Saturday deliveries are allowed and NOT flagged, as built. Sundays and bank holidays are never delivery days.
 - **D1** — a loaded / on-the-road job ticked in a group week move still moves, stays on its van and is flagged "date moved after loading — check", as built (plan Q15).
 - Bank holidays: **Mon 3 Jan 2028** is the day off for New Year's Day (Sat 1 Jan 2028) — confirmed by Garry. The list also holds Sat 26 Dec 2026 and Sat 25 / Sun 26 Dec 2027, so no delivery lands on Christmas Day or St Stephen's Day.
+### Clear All Orders removed (7 Dec 2026, Garry)
+- 7 Dec 2026 — Garry: Clear All Orders removed from the planner (not needed going forward). The health/…clear-all-guard branches are obsolete.
 
 ## Progress log
 ### 2 Nov 2026 (scheduled run)

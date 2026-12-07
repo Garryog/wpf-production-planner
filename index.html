@@ -2409,7 +2409,6 @@ function renderBoard(app){
     <span style="margin-left:auto;font-size:12px;color:var(--t2)">${orders.length} shown · ${PO.filter(o=>o.plannedWeek).length} scheduled · ${unschCnt} unscheduled${PO.length<DB.orders.length?` · <a href="#" id="go-ship" style="color:var(--t2)">${DB.orders.length-PO.length} shipped</a>`:''}</span>
     <button class="btn btn-g" id="btn-pwo" title="Create a work order directly in the planner — numbered P-…, it follows the same workflow as every Cienapps job but is never touched by imports">＋ New Work Order</button>
     <button class="btn btn-s" id="btn-snap" title="Save a single read-only HTML file with all current data baked in — email it or open it anywhere, no database or internet needed">📸 Offline Snapshot</button>
-    <button class="btn btn-s" id="btn-clearall" style="border-color:var(--red);color:var(--red)">Clear All Orders</button>
   </div>
   <div id="pwo-form" style="display:none;background:#fff;border:2px solid #7c5cd6;border-radius:10px;padding:14px;margin-bottom:14px;max-width:1400px">
     <div style="font-size:13px;font-weight:800;color:#7c5cd6;margin-bottom:8px">New planner work order — numbered automatically (P-…), identified in purple, follows the full workflow (board → cutting lists → delivery → driver), never altered or removed by Cienapps imports.</div>
@@ -2589,16 +2588,6 @@ function renderBoard(app){
   });
   dmBindChips(app); /*dates: due date → Change dates; moved N× → history; check-week chip*/
   const sn=document.getElementById('btn-snap');if(sn)sn.onclick=exportSnapshot;
-  const ca=document.getElementById('btn-clearall');
-  if(ca)ca.onclick=async()=>{
-    const typed=prompt('This deletes ALL '+DB.orders.length+' orders from the planner. A safety backup is saved to the database first.\n\nType DELETE to confirm:');
-    if(typed!=='DELETE'){if(typed!==null)toast('Not deleted — you must type DELETE');return;}
-    if(!await backupFirst('Clear all orders'))return;
-    DB.orders=[];DB.grps={};grpSel.clear();
-    if(V2())lists().forEach(l=>(l.wos||[]).forEach(w=>listTag(l,w,false)));else lists().forEach(l=>{l.wos=[];});
-    Object.keys(orig).forEach(k=>delete orig[k]);Object.keys(origStep).forEach(k=>delete origStep[k]);
-    sched();render();toast('All orders cleared');
-  };
   document.querySelectorAll('[data-s]').forEach(th=>th.onclick=()=>{const s=th.dataset.s;if(sortCol===s)sortDir*=-1;else{sortCol=s;sortDir=1;}render();});
   // Every board edit is stamped with the person at this machine (asked once per tab)
   document.querySelectorAll('[data-wsel]').forEach(sel=>sel.onchange=function(){const o=DB.orders.find(x=>x.wo===this.dataset.wsel);const v=this.value;if(o)officeWho(by=>{const was=o.plannedWeek||'';o.plannedWeek=v;if(o.dueMv&&!o.dueMv.prog&&!o.dueMv.loaded)delete o.dueMv;/*dates: week checked by hand (programmed / loaded chips stay until tapped)*/logEdit(o,'Build week '+(was?wkLbl(was):'unscheduled')+' → '+(v?wkLbl(v):'unscheduled'),by);sched();render();},()=>render());});
