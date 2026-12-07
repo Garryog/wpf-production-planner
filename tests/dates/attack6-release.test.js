@@ -413,14 +413,21 @@ const setPrompt = (p, v) => p.evaluate(v => { window.prompt = () => v; }, v);
       const S = makeServer(row);
       const OL = await openOld(browser, S, { now: NOW, ref: LIVE });
       await setPrompt(OL.page, 'DELETE');
-      await OL.page.evaluate(async () => { showTab('b'); await new Promise(r => setTimeout(r, 120)); const b = document.getElementById('btn-clearall'); if (b) await b.onclick(); await new Promise(r => setTimeout(r, 400)); });
+      /* re-pointed (Tester, 7 Dec 2026): "Clear All Orders" is removed on health/2026-12-07-remove-clear-all. While LIVE still has the
+         button it is used as before; once it is gone (after merge) the plan is emptied directly the way the button did, with a safety
+         backup first — so G passes before and after the merge. */
+      await OL.page.evaluate(async () => { showTab('b'); await new Promise(r => setTimeout(r, 120)); const b = document.getElementById('btn-clearall');
+        if (b) await b.onclick();
+        else { if (await backupFirst('Clear all orders (test set-up)')) { DB.orders = []; DB.grps = {}; grpSel.clear(); if (V2()) lists().forEach(l => (l.wos || []).slice().forEach(w => listTag(l, w, false))); else lists().forEach(l => { l.wos = []; });
+          Object.keys(orig).forEach(k => delete orig[k]); Object.keys(origStep).forEach(k => delete origStep[k]); sched(); render(); } }
+        await new Promise(r => setTimeout(r, 400)); });
       await save(OL.page);
       const cleared = S.row.orders.length;
       await setPrompt(OL.page, 'Tester');
       await H.importAoa(OL.page, aoa);
       await OL.page.evaluate(async () => { const b = document.getElementById('imp-apply'); if (b) await b.onclick(); }); await w(300);
       await save(OL.page);
-      rec('G0' + tag + ' set-up on the live code: Clear All Orders emptied the plan, a safety backup was taken, the new import brought 5 jobs', cleared === 0 && S.backups.length >= 1 && S.row.orders.length === 5, j({ cleared, bk: S.backups.length, n: S.row.orders.length }));
+      rec('G0' + tag + ' set-up on the live code: Clear All Orders (or, once removed, the same emptying done directly) emptied the plan, a safety backup was taken, the new import brought 5 jobs', cleared === 0 && S.backups.length >= 1 && S.row.orders.length === 5, j({ cleared, bk: S.backups.length, n: S.row.orders.length }));
       await OL.close();
       // go-live: the release opens that database
       const N = await open(browser, S, { now: '2026-11-16T09:00:00Z' });

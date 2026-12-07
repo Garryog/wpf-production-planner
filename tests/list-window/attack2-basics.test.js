@@ -139,6 +139,11 @@ function row() {
       const a = await shot(mainHtml, role, tabs), b = await shot(brHtml, role, tabs);
       // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
       Object.keys(b).forEach(k => { if (typeof b[k] === 'string') b[k] = b[k].split('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.').join('and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.'); });
+      // re-pointed (Tester, 7 Dec 2026 — named allowed difference NO_CLEARALL): the board's "Clear All Orders" button was removed on
+      // purpose (Garry: not needed going forward). Only when the branch has no such button: take that one button's text out of main's
+      // board text; everything else on the board must still read the same as main.
+      const NO_CLEARALL = role === 'office' && typeof a.b === 'string' && typeof b.b === 'string' && !/Clear All Orders/.test(b.b) && /📸 Offline Snapshot Clear All Orders/.test(a.b);
+      if (NO_CLEARALL) { a.b = a.b.replace('📸 Offline Snapshot Clear All Orders', '📸 Offline Snapshot'); rec('(NO_CLEARALL, allowed difference: Clear All Orders button removed) office / b — main\'s button text taken out before comparing; branch still shows ＋ New Work Order and 📸 Offline Snapshot', /＋ New Work Order/.test(b.b) && /📸 Offline Snapshot/.test(b.b)); }
       for (const k of Object.keys(a)) {
         if (k === 'errors') continue;
         // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): the 🚚 Deliveries page is one line per work order on purpose
