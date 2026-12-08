@@ -60,7 +60,7 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
       await p.evaluate(() => sessionStorage.setItem('wpfWho', 'Mary'));
       await M.go(p, role, role === 'prod' ? "prodTab='deliv';delTab='0'" : "tab='d';delTab='0'", 700);
       const pool = await p.evaluate(() => [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw));
-      rec(role + ': pool this week, inside the customer, earliest due first (WO-M0 21 Oct, WO-1/WO-2 22 Oct, WO-M1 23 Oct)', pool.join() === 'WO-M0,WO-1,WO-2,WO-M1', pool.join());
+      rec(role + ': pool this week, inside the customer, by project sequence number (re-pointed 8 Dec, Garry 7 Dec: WO-1 row #3, WO-2 row #4, then not placed WO-M0 #6, WO-M1 #7 — was due-date order)', pool.join() === 'WO-1,WO-2,WO-M0,WO-M1', pool.join());
       const bdg = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.dchip[data-dw]')].map(c => { delCardDlg(c.dataset.dw); const d = document.getElementById('dcard-dlg'); const t = d ? (d.querySelector('.dl-st') || {}).innerText || '' : ''; if (d) d.remove(); return [c.dataset.dw, t]; }))); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
       rec(role + ': badges — WO-1 and WO-2 "LIST ADDED", WO-M1 "NO LIST YET" with ＋ List + No list needed', /LIST ADDED/.test(bdg['WO-1']) && /LIST ADDED/.test(bdg['WO-2']) && /NO LIST YET/.test(bdg['WO-M1']) && await p.evaluate(() => { delCardDlg('WO-M1'); const d = document.getElementById('dcard-dlg'); const r = !!d && !!d.querySelector('[data-dladd]') && !!d.querySelector('[data-dlna]'); if (d) d.remove(); return r && !!document.querySelector('.dchip[data-dw="WO-M1"] [data-dladd]'); }), JSON.stringify(bdg));
       // tick two and book
