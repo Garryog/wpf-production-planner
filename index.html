@@ -5074,6 +5074,8 @@ function seqNoTip(x){return 'Project sequence '+x.n+' of '+x.of+(x.project?' · 
 // the navy "#7" pill, straight after the WO number (never in exports, search text, copy buttons or data-* values)
 function seqBadge(w){const x=seqNoOf(w);return x?`<span class="seq-no" title="${escA(seqNoTip(x))}">#${x.n}</span>`:'';}
 function seqNoTxt(w){const x=seqNoOf(w);return x?'#'+x.n:'';} // prints
+// a sequence row's number as shown in the PM table ("#4"), or why it has none (round 2 M2: toasts / previews say the # shown, not raw positions)
+function seqRowNoTxt(id){const x=seqNoMap().row.get(id)||{};return x.n?'#'+x.n:x.st==='hold'?'(on hold — not numbered)':x.st==='shipped'?'(shipped — not numbered)':'';}
 // prints (Garry 7 Dec): a WO with its number ("WO-12 #3"), and "Printed Mon 7 Dec 2026 14:05 by Ann" — only while the sequence is on
 function prWo(w,E){const n=seqNoTxt(w);return E(woPTxt(w))+(n?' <b>'+n+'</b>':'');}
 function prAt(){if(!seqVis())return'';const d=new Date();return 'Printed '+d.toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' '+hhmm(d.toISOString())+' by '+lqBy('');}
@@ -5162,7 +5164,9 @@ function seqBind(root,pid,redraw){
   root.querySelectorAll('[data-sequp]').forEach(b=>b.onclick=()=>seqMoveReq(pid,b.dataset.sequp,{up:1},redraw));
   root.querySelectorAll('[data-seqdn]').forEach(b=>b.onclick=()=>seqMoveReq(pid,b.dataset.seqdn,{down:1},redraw));
   root.querySelectorAll('[data-seqto]').forEach(b=>b.onclick=()=>{const n=seqRows(pid).filter(r=>(seqNoMap().row.get(r.id)||{}).n).length||1,v=prompt('Move to which position? (1 = top, '+n+' = bottom)','1');if(v===null)return;
-    const k=String(v).trim();if(!/^\d+$/.test(k)||+k<1)return toast('Type a position number from 1 to '+n);seqMoveReq(pid,b.dataset.seqto,{no:Math.min(+k,n)},redraw);});
+    const k=String(v).trim();if(!/^\d+$/.test(k)||+k<1)return toast('Type a position number from 1 to '+n);
+    const np=+k>n&&+k<=(seqNoMap().of.get(pid)||0)?+k:0; // round 2 L2: a grey "not placed yet" job's number → say so
+    seqMoveReq(pid,b.dataset.seqto,{no:Math.min(+k,n),np},redraw);});
   // PC: HTML5 drag (phones use ▲ ▼ / Move to)
   root.querySelectorAll('tr[data-seqr][draggable]').forEach(tr=>{
     tr.addEventListener('dragstart',e=>{SEQV.drag=tr.dataset.seqr;tr.classList.add('seq-drag');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',tr.dataset.seqr);}catch(x){}});
@@ -5182,10 +5186,11 @@ function seqHouseOf(r){const o=seqJob(r),f=seqKey(r.floor||(o&&o.floor)),u=seqKe
 function seqMoveReq(pid,id,how,redraw){
   if(!seqCanEdit(pid))return toast('Read-only — only the project\'s PM, the office or the Production Manager change the sequence');
   const rows=seqRows(pid),me=rows.find(r=>r.id===id);if(!me)return;
-  const hk=SEQV.house?seqHouseOf(me):'',ids=(hk?rows.filter(r=>seqHouseOf(r)===hk):[me]).map(r=>r.id);
+  const NM=seqNoMap(),hid=r=>seqShipHid(pid,r),isN=r=>!!(NM.row.get(r.id)||{}).n,done=r=>!!r&&(NM.row.get(r.id)||{}).st==='shipped';
+  // round 2 H2: Whole house never drags a house-mate hidden behind "Show shipped"
+  const hk=SEQV.house?seqHouseOf(me):'',ids=(hk?rows.filter(r=>seqHouseOf(r)===hk&&(r===me||!hid(r))):[me]).map(r=>r.id);
   const rest=rows.filter(r=>!ids.includes(r.id)),i0=rows.findIndex(r=>ids.includes(r.id)),iL=rows.map(r=>ids.includes(r.id)).lastIndexOf(true);
   let k;const ti0=rows.indexOf(me); // ▲ ▼ move the block one place relative to the row tapped (house-mates may be elsewhere)
-  const hid=r=>seqShipHid(pid,r),isN=r=>!!(seqNoMap().row.get(r.id)||{}).n;
   if(how.up){let j=ti0-1;while(j>=0&&(ids.includes(rows[j].id)||hid(rows[j])))j--;if(j<0)return toast('Already at the top');k=rest.indexOf(rows[j]);}
   else if(how.down){let j=ti0+1;while(j<rows.length&&(ids.includes(rows[j].id)||hid(rows[j])))j++;if(j>=rows.length)return toast('Already at the bottom');k=rest.indexOf(rows[j])+1;}
   else if(how.to)k=Math.max(0,Math.min(how.to-1,rest.length));
@@ -5193,30 +5198,34 @@ function seqMoveReq(pid,id,how,redraw){
   else if(how.onto){if(ids.includes(how.onto))return;const ti=rows.findIndex(r=>r.id===how.onto);if(ti<0)return;k=rest.indexOf(rows[ti])+(ti>i0?1:0);}
   else return;
   const now=rows.map(r=>r.id).join(),then=rest.slice(0,k).concat(ids.map(x=>rows.find(r=>r.id===x)),rest.slice(k)).map(r=>r.id).join();
-  if(now===then)return toast('Already there');
-  const after=k===0?null:rest[k-1].id,fx=x=>seqFixedAt(seqJob(rows.find(r=>r.id===x))),fixed=ids.filter(fx);
+  if(now===then)return toast(how.np?'#'+how.np+' is not placed yet — this row is already the last placed row':'Already there');
+  // round 2 H2: a finished (shipped / delivered) row is never "fixed" — its past dates don't lock the order, shown or hidden
+  const after=k===0?null:rest[k-1].id,fx=x=>{const r=rows.find(y=>y.id===x);return !done(r)&&seqFixedAt(seqJob(r));},fixed=ids.filter(fx);
   // plan rule 6: putting a row ABOVE a 🔒 fixed row it was below also changes the fixed window's order
   const nw=then.split(','),jumped=rows.filter(r=>!ids.includes(r.id)&&fx(r.id)&&ids.some(m=>rows.indexOf(r)<rows.findIndex(x=>x.id===m)&&nw.indexOf(r.id)>nw.indexOf(m))).map(r=>r.id);
   const wos=a=>a.map(x=>(rows.find(r=>r.id===x)||{}).wo||'').filter(Boolean).join(', ');
   const aff=[...new Set(ids.concat(jumped))],nm=x=>{const r=rows.find(y=>y.id===x)||{};return r.wo||[r.floor,r.unit,r.name||r.descr].filter(Boolean).join(' ')||'a row';};
-  const line=ids.map(nm).join(', ')+' from #'+(i0+1)+' to #'+(k+1)+(jumped.length?' (above '+wos(jumped)+')':'');
-  const go=why=>seqMoveDo(pid,ids,after,why,k+1,redraw).then(ok=>{ /*B7: fixed rows moved directly are counted*/
+  // round 2 M2: the numbers the user reads = the # shown in the table (shipped / on-hold rows not counted), not raw positions
+  const nId=ids.find(x=>isN(rows.find(r=>r.id===x))),noAt=x=>nw.slice(0,nw.indexOf(x)+1).filter(y=>isN(rows.find(r=>r.id===y))).length;
+  const fromN=nId?NM.row.get(nId).n:0,toN=nId?noAt(nId):0;
+  const line=ids.map(nm).join(', ')+(nId?' from #'+fromN+' to #'+toN:after?' below '+nm(after):' to the top')+(jumped.length?' (above '+wos(jumped)+')':'');
+  const go=why=>seqMoveDo(pid,ids,after,why,k+1,redraw,how.np?'#'+how.np+' is not placed yet — ':'').then(ok=>{ /*B7: fixed rows moved directly are counted*/
     if(ok&&why&&(fixed.length||jumped.length))seqReqDirect(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(r=>r.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line},why,by:lqBy('')});});
   if(!fixed.length&&!jumped.length)return go(null);
   // fixed rows (inside the window): a PM asks the Production Manager (B7 'move' request); the office / Production Manager move them with a reason
   if(ROLE==='pm'){const bz=aff.map(seqReqOfRow).find(Boolean);
     if(bz)return toast('✋ Already waiting for the Production Manager ('+seqReqSum(bz)+') — withdraw that request first',true);
     return pickReason('Ask the Production Manager?',(fixed.length?'<b>'+escA(wos(fixed))+'</b> '+(fixed.length===1?'is':'are')+' inside the next '+seqFixedDays()+' days':'This puts it above <b>'+escA(wos(jumped))+'</b> (inside the next '+seqFixedDays()+' days)')+'. A change request goes to the Production Manager — nothing moves until he approves.<br><b>'+escA(line)+'</b><br>Why?',
-      why=>seqBy(async by=>{const r=await seqReqMake(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(y=>y.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line,from:i0+1,to:k+1},why,by});
+      why=>seqBy(async by=>{const r=await seqReqMake(pid,'move',{ids:aff,wos:aff.map(x=>(rows.find(y=>y.id===x)||{}).wo),change:{ids,after,to:k+1},preview:{line,from:fromN||null,to:toN||null},why,by});
         toast(r.ok?'✋ Change request sent to the Production Manager — '+line:'Request NOT sent — '+r.err,!r.ok);if(redraw)redraw();}),null,DATE_WHY);}
   pickReason('Change the order of fixed jobs?',fixed.length?'<b>'+escA(wos(fixed))+'</b> '+(fixed.length===1?'is':'are')+' inside the next '+seqFixedDays()+' days. Why is the order changing?':'This puts it above <b>'+escA(wos(jumped))+'</b> (inside the next '+seqFixedDays()+' days). Why is the order changing?',why=>go(why),null,DATE_WHY);
 }
-async function seqMoveDo(pid,ids,after,why,to,redraw){ // → true when the database moved it
+async function seqMoveDo(pid,ids,after,why,to,redraw,pre){ // → true when the database moved it; pre = words in front of the toast (L2)
   let moved=false;const exp=ids.map(x=>+((LST.sq.get(x)||{}).version)||1),av=after?(+((LST.sq.get(after)||{}).version)||1):null;SEQ_DLG.busy=true;
-  const at=()=>seqRows(pid).findIndex(r=>r.id===ids[0])+1; // the real position, as the database has it now
+  const at=()=>{const M=seqNoMap(),x=ids.map(i=>M.row.get(i)).find(v=>v&&v.n);return x?'#'+x.n:'';}; // round 2 M2: the # shown, as the database has it now
   try{const r=await lsRpc('seq_move',{p_ids:ids,p_after:after,p_expect:exp,p_after_ver:av,p_by:lqBy(''),p_why:why||null}); // the anchor's version too: another PC moving it = stale
     await seqFresh(pid);
-    if(r&&r.ok){toast((ids.length>1?ids.length+' rows':'Row')+' moved to #'+at()+(why?' — '+why:''));moved=true;}
+    if(r&&r.ok){const n=at();toast((pre||'')+(pre?'moved to the bottom of the placed rows'+(n?' ('+n+')':''):(ids.length>1?ids.length+' rows':'Row')+' moved'+(n?' to '+n:''))+(why?' — '+why:''));moved=true;}
     else if(r&&r.err==='stale')toast('Someone else just changed this list — reloaded. Check it and move again.',true);
     else toast('Not moved — '+((r&&r.err)||'no answer'),true);
   }catch(e){
@@ -5224,7 +5233,7 @@ async function seqMoveDo(pid,ids,after,why,to,redraw){ // → true when the data
     if(e&&e.status){toast('Not moved — '+e.message,true);} // the database answered: it refused
     else{ // no answer (network): it may have landed — look at the list as the database has it now
       const rs=seqRows(pid),i=rs.findIndex(r=>r.id===ids[0]),inPlace=fresh&&i>=0&&ids.every((x,j)=>rs[i+j]&&rs[i+j].id===x)&&(after?(i>0&&rs[i-1].id===after):i===0);
-      toast(inPlace?'Moved (#'+(i+1)+')':'Not sure it saved — check the list',!inPlace);moved=inPlace;}
+      toast(inPlace?'Moved'+(at()?' ('+at()+')':''):'Not sure it saved — check the list',!inPlace);moved=inPlace;}
   }
   finally{SEQ_DLG.busy=false;if(redraw)redraw();}
   return moved;
@@ -5718,7 +5727,7 @@ async function seqHistDlg(pid){
     const lbl=e=>{const r=LST.sq.get(e.entity_id),n=e.new||{},o=e.old||{};const wo=n.wo||o.wo||(r&&r.wo);return wo||[n.floor||o.floor||(r&&r.floor),n.unit||o.unit||(r&&r.unit),n.name||o.name||(r&&(r.name||r.descr))].filter(Boolean).join(' ')||e.entity_id;};
     const pos=e=>{const n=e.new||{},o=e.old||{};return o.pos!=null&&n.pos!=null&&+o.pos!==+n.pos?'#'+(+o.pos)+' → #'+(+n.pos):n.pos!=null&&e.act==='add'?'#'+(+n.pos):'';};
     const b=ov.querySelector('#seq-hb');if(!b)return;
-    b.innerHTML=ev.length?`<table class="lst-tbl seq-htbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Row</th><th>Position</th><th>Why</th></tr></thead><tbody>${ev.map(e=>`<tr><td data-l="When">${escA(e.at?new Date(e.at).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td><td data-l="Who">${escA(e.by||'')}</td><td data-l="What">${escA(ACT[e.act]||e.act||'')}</td><td data-l="Row">${escA(lbl(e))}</td><td data-l="Position">${escA(pos(e))}</td><td data-l="Why">${escA((e.new&&e.new.why)||'')}</td></tr>`).join('')}</tbody></table>${ev.length>=300?'<div style="color:var(--t3);font-size:12px">Newest 300 shown.</div>':''}`:'<div style="color:var(--t3)">Nothing yet.</div>';
+    b.innerHTML=ev.length?`<table class="lst-tbl seq-htbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Row</th><th title="Place in the full list, counting shipped and on-hold rows — it can differ from the # shown on the page">Row position</th><th>Why</th></tr></thead><tbody>${ev.map(e=>`<tr><td data-l="When">${escA(e.at?new Date(e.at).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td><td data-l="Who">${escA(e.by||'')}</td><td data-l="What">${escA(ACT[e.act]||e.act||'')}</td><td data-l="Row">${escA(lbl(e))}</td><td data-l="Row position">${escA(pos(e))}</td><td data-l="Why">${escA((e.new&&e.new.why)||'')}</td></tr>`).join('')}</tbody></table><div style="color:var(--t3);font-size:12px">Row position = the place in the full list as the database records it (shipped and on-hold rows counted) — it can differ from the # shown on the page.${ev.length>=300?' Newest 300 shown.':''}</div>`:'<div style="color:var(--t3)">Nothing yet.</div>';
   }catch(e){const b=ov.querySelector('#seq-hb');if(b)b.textContent='Could not load the history — '+e.message;}
 }
 function seqStartRows(jobs){return jobs.map((o,i)=>({id:uid('Q'),wo:o.wo,floor:o.floor||null,unit:o.unit||null,descr:o.title||null,kind:seqKind(o.title),src:'start',match_how:'start',line_no:i+1}));}
@@ -5854,7 +5863,7 @@ function seqUpPreview(pid,fname,res,redraw){
   const st={start:!!jobs.length,force:new Set(),busy:false};
   const ov=lsDlg(`<div id="squ"></div>`,720);ov.classList.add('squ-dlg');const $=s=>ov.querySelector(s);
   const lst=(a,f)=>a.slice(0,SEQ_UP_MAX).map(f).join('')+(a.length>SEQ_UP_MAX?`<div class="squ-l squ-more">…and ${a.length-SEQ_UP_MAX} more</div>`:'');
-  const rowLbl=r=>{const i=seqRows(pid).findIndex(x=>x.id===r.id);return (i>=0?'row #'+(i+1):'a Start row')+' '+(r.wo?r.wo:'⏳ no WO yet')+(r.wo?'':' · '+seqLineLbl(r));};
+  const rowLbl=r=>{const i=seqRows(pid).findIndex(x=>x.id===r.id);return (i>=0?'row '+(seqRowNoTxt(r.id)||'(no number)'):'a Start row')+' '+(r.wo?r.wo:'⏳ no WO yet')+(r.wo?'':' · '+seqLineLbl(r));};
   const draw=()=>{
     const v=seqClaimPreview(pid,res.lines,st.start?seqStartRows(jobs):null),send=v.add.length+v.unsure.filter(u=>st.force.has(u.L)).length,cur=seqRows(pid);
     const ln=L=>`<span class="squ-n">line ${+L.line_no}</span> <b>${escA(seqLineLbl(L))}</b>${L.descr&&L.name?` <span class="seq-grey">${escA(L.descr)}</span>`:''}${L.children&&L.children.length?` <span class="squ-ch" title="${escA(L.children.map(c=>[c.qty,c.product,c.name].filter(x=>x!=null&&x!=='').join(' ')).join(' · '))}">+ ${L.children.length} child item${L.children.length!==1?'s':''} (info)</span>`:''}${(L.warn||[]).map(w=>`<div class="squ-w">⚠ ${escA(w)}</div>`).join('')}`;
@@ -6094,7 +6103,7 @@ async function seqCfDo(pid,redraw,fn){
 }
 function seqCfMatch(pid,id,wo,redraw){return seqCfDo(pid,redraw,async()=>{const r=LST.sq.get(id);if(!r)return toast('That row is gone — look again',true);
   const a=await lsRpc('seq_match',{p_id:id,p_wo:wo,p_expect:+r.version||1,p_how:'confirmed',p_by:lqBy('')});
-  if(a&&a.ok)toast(wo+' → row #'+(seqRows(pid).findIndex(x=>x.id===id)+1)+' ✓');else toast('Not matched — '+(SEQ_CF_ERR[a&&a.err]||(a&&a.err)||'no answer'),true);});}
+  if(a&&a.ok){seqMapsDrop();toast(wo+' → row '+(seqRowNoTxt(id)||'(no number)')+' ✓');}else toast('Not matched — '+(SEQ_CF_ERR[a&&a.err]||(a&&a.err)||'no answer'),true);});}
 function seqCfAdd(pid,wos,redraw){return seqCfDo(pid,redraw,async()=>{
   const js=wos.map(w=>DB.orders.find(o=>woKey(o.wo)===woKey(w))).filter(o=>o&&!seqWoRow(o.wo));if(!js.length)return toast('Already in the sequence');
   const a=await lsRpc('seq_insert',{p_project:pid,p_rows:js.map(o=>({id:uid('Q'),wo:o.wo,floor:fuF(o)||null,unit:fuU(o)||null,descr:o.title||null,kind:seqKind(o.title),is_new:true,src:'manual',match_how:'confirmed'})),p_after:null,p_by:lqBy('')});
