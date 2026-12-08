@@ -1964,6 +1964,7 @@ function rolePicker(pinFor){
 }
 
 function render(){
+  seqMapsDrop(); // round 2 L4: every full redraw works the sequence numbers out afresh (a change made in the same task shows at once)
   lpfPage=false; // the Project filter is only in force on the Cutting Lists page (renderLists / lsHomePage switch it on)
   const app=document.getElementById('app');
   const tabsBar=document.querySelector('.tabs');
