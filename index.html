@@ -5061,7 +5061,7 @@ function seqNoMap(){
       n++;m.row.set(r.id,{n,st:''});if(o&&!m.wo.has(k))m.wo.set(k,{n,pid,placed:true});});
     cnt.set(pid,n);});
   const rowK=seqMaps().rows,np=new Map(),pc=new Map(),kp=o=>{if(o.pid)return String(o.pid);const c=String(o.customer||'');if(!pc.has(c))pc.set(c,keyProj({customer:c}));return pc.get(c);}; // one project look-up per customer, not per job
-  DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o)||isShipped(o)||o.delDone||dStage(o)==='deliv')return;
+  DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o))return; // round 2 M3: brought back to the board (shipBack) = live again
     const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const p=kp(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;
     if(!np.has(p))np.set(p,new Map());if(!np.get(p).has(k))np.get(p).set(k,o);});
   np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const a=[...js.values()].sort(woCmp);
@@ -5099,8 +5099,8 @@ function seqProgress(o,r){if(!o)return[];const n=stepNo(o.step),dl=dStage(o)==='
   return[['list',lst],['processed',(n!=null&&n>=5&&n<=11)||!!(pre&&pre.processed)],['cut',woCut(o)],['assembled',n!=null&&n>=7&&n<=11],
     ['in store',stepForDelivery(o.step)&&!o.delDay&&!isShipped(o)&&!dl],['on a van',!!o.delDay&&!dl],['delivered',dl]];}
 function seqProgHTML(o,r){const p=seqProgress(o,r);if(!p.length)return'';return p.map(([l,ok])=>`<span class="seq-pg${ok?' ok':''}">${escA(l)} ${ok?'✓':'—'}</span>`).join('');}
-// round 2 M1: the same project as the numbers (keyProj — the job's own pid first, then its customer's project)
-function seqJobsToStart(pid){return DB.orders.filter(o=>!o.manual&&o.wo&&!isShipped(o)&&!o.delDone&&dStage(o)!=='deliv'&&keyProj(o)===pid&&!seqWoRow(o.wo))
+// round 2 M1 / M3: the same project (keyProj — the job's own pid first) and the same "finished" test (woFinished) as the numbers
+function seqJobsToStart(pid){return DB.orders.filter(o=>!o.manual&&o.wo&&!woFinished(o)&&keyProj(o)===pid&&!seqWoRow(o.wo))
   .sort(woCmp);} // WO-number order (Garry 7 Dec): starting keeps the numbers the jobs already show
 // a shipped row is behind "Show shipped (n)" (Garry 26 Nov) — hidden rows are left out of the tick tools and ▲ ▼
 const seqShipHid=(pid,r)=>SEQV.ship!==pid&&(seqNoMap().row.get(r.id)||{}).st==='shipped';
