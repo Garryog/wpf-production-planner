@@ -527,6 +527,16 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 - **(Garry 4 Dec)** "work order number needs to be with all jobs on delivery page" → the WO number is first after the tick on every
   Deliveries row (van rows too; van day columns about 320 px, grid scrolls sideways inside its panel). Confirmed: office and the
   Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.
+- **(Garry 7 Dec)** "all these jobs shipped should not appear on the deliveries page" → a shipped / delivered job that is NOT on a van
+  (no day booked) never shows on 🚚 Deliveries, whatever its loaded / on-the-road / delivered ticks (display only — nothing wiped).
+  Jobs on a van are unchanged: they stay on that van until 🔒 Close week. (Before: a job ticked delivered in To plan stayed there for ever.)
+- **(Garry 7 Dec, follow-up)** "if it is ticked on planner as delivered we need to see it on the export changes so we can update
+  cienapps. we should be able to place a job back on the delivery board if a mistake is made" → Export Changes has a new list
+  "✓ Delivered in the planner — set 9. JOB SHIPPED in Cienapps" (every Cienapps job ticked delivered — driver or office — while
+  Cienapps is below 9; drops off by itself when an import brings 9+, or when the job is brought back; own sheet "Delivered" in the
+  Changes Excel). Ticking DELIVERED on a job not on a van: the toast says it is off Deliveries and on the 📦 Shipped tab, with a 10 s
+  ↩ Undo. The 📦 Shipped tab lists it under "✓ Delivered — not yet shipped in Cienapps" with ↩ Back to Deliveries (back in To plan,
+  marked "brought back — rebook"). Before (and on main): a delivered tick never showed on Export Changes.
 
 ### Project sequence number on every page (Garry 7 Dec 2026) — plan docs/PLAN-seq-number-everywhere.md, branch feature/seq-number-everywhere
 Garry (7 Dec): "i need the project sequence number prominent on all pages - capacity, deliveries and cutting list". His answers:
@@ -546,3 +556,13 @@ Decisions as built:
 - **Replaces the 24 Nov due-date-first rule in To plan** (d24): inside each customer, by project, then the number; jobs with no number
   after them by due date, then WO number. Later and the rebook group unchanged. With the sequence off (lists off / tables missing) it is d24 as before.
 - Never in Cienapps exports, search text, copy buttons or saved values. Sequence off = no number anywhere, prints exactly as before.
+- **(Garry 8 Dec) Pill colour** — "yes" to a different colour so it stands out from the navy Unit badge. Chosen: **teal #0f766e**
+  with white bold text (5.5 : 1, passes WCAG AA) and a thin white ring so it still shows on red late rows and the dark navy bars.
+  Not used for any other meaning (navy = Unit, blue = Floor / filters, purple = P-numbers, red = late, green = done, amber / gold =
+  guess / due, grey = none; the 🏬 In store tab is a brighter cyan #0e7490). The PM table # column is teal too; "not placed yet" stays grey.
+  Printed from the browser: black outline, black "#7". The print sheets (run sheets, dockets, labels, lists) print "#7" in bold black as before.
+- **(Garry 8 Dec) Go-live order:** **"Deliveries 1st, sequence second and clear all last"** — this branch sits on top of the
+  Deliveries branch (health/2026-12-07-delivered-off-deliveries) and goes live after it; the Clear All removal goes last.
+- **(Garry 8 Dec) Cutting Lists count:** **"need to count every work order that needs a list. as the jobs are shipped the requirement
+  for list drops off also"** — the count stays as it is: every live job without a list; shipped jobs already drop off. No change.
+

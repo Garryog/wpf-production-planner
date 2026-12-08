@@ -23,7 +23,7 @@ const addJob = (p, wo, title) => p.evaluate(async ({ wo, title }) => { showTab('
   try {
     // ---------- 1. Book N skip
     {
-      const S = makeServer({ id: 'main', version: 1, nid: 9, settings: {}, orders: [O('WO-2711-1'), O('WO-2712-1', { delDone: true, delDelivAt: '2026-11-11T09:00:00Z' }),
+      const S = makeServer({ id: 'main', version: 1, nid: 9, settings: {}, orders: [O('WO-2711-1'), O('WO-2712-1', { delVeh: 'IVECO', delDay: 'Thu', delWk: W0, delDone: true, delDelivAt: '2026-11-11T09:00:00Z' }), /* re-pointed (H1, 7 Dec): a delivered job NOT on a van is hidden from Deliveries now, so it can't be ticked — the delivered job is on a van instead */
         O('WO-2713-1', { delVeh: 'IVECO', delDay: 'Tue', delWk: W0, delLoadedAt: '2026-11-10T07:00:00Z' }), O('WO-2714-1'), O('WO-2715-1', { delVeh: 'IVECO', delDay: 'Wed', delWk: W0, delDispAt: '2026-11-11T07:00:00Z' })] });
       const A = await openRef(browser, S, ''); const p = A.page;
       await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 120)); });
