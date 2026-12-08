@@ -2,7 +2,7 @@
 // update cienapps. we should be able to place a job back on the delivery board if a mistake is made". Fake Supabase only (tests/stage1/srv.js).
 //  A. Export Changes "✓ Delivered in the planner" panel: driver single tick, Run complete, office tick in pool / on a van, cienStep blank,
 //     P-number / hand job / on-hold excluded, hand-set 9 + delivered (double listing), before/after Close week, import 9/10/11 clears,
-//     import 7/8 does not, Mark as applied unaffected
+//     import 7/8 does not; round 3: hand-set 9 + delivered is held off Delivered until "Mark as applied", then listed
 //  B. Changes Excel: "Delivered" sheet; every EXISTING sheet identical cell-for-cell to main (7c2fbd7, MAIN_REF=<ref>) for the same data
 //  C. ↩ Undo: exact prior state (old delLoadedAt kept), two lines independent, other PC changed it, gone after 10 s
 //  D. ↩ Back to Deliveries from the new Shipped section: live again, board, export line gone, badge, log, PM cannot, re-tick, import 9
@@ -32,7 +32,7 @@ const tick = async (p, wo, by) => {
 };
 // Export Changes panel
 const exp = p => p.evaluate(async () => { showTab('x'); render(); await new Promise(r => setTimeout(r, 120)); const el = document.getElementById('dlv-exp');
-  return { wos: el ? [...el.querySelectorAll('tbody tr')].map(r => r.cells[0].innerText.trim()).sort() : [], txt: el ? el.innerText : '', rows: delivCienRows().map(o => o.wo).sort(),
+  return { wos: el ? [...el.querySelectorAll('tbody tr')].map(r => r.cells[0].innerText.trim()).sort() : [], lines: el ? Object.fromEntries([...el.querySelectorAll('tbody tr')].map(r => [r.cells[0].innerText.trim(), r.innerText])) : {}, txt: el ? el.innerText : '', rows: delivCienRows().map(o => o.wo).sort(),
     head: el ? el.querySelector('div').innerText : '', html: el ? el.innerHTML : '' }; });
 // 📦 Shipped tab section
 const shp = p => p.evaluate(async () => { showTab('h'); render(); await new Promise(r => setTimeout(r, 120)); const el = document.getElementById('sh-dlv');
@@ -97,18 +97,21 @@ const errs = S => (S.errors || []).filter(e => !/^OLD: /.test(e));
       const inChanges = ch && ch.aoa.Changes ? ch.aoa.Changes.filter(r => r[0] === 'WO-A10').map(r => r.join(' | ')) : [];
       const inDel = ch && ch.aoa.Delivered ? ch.aoa.Delivered.filter(r => r[0] === 'WO-A10').map(r => r.join(' | ')) : [];
       const steps = await p.evaluate(() => (document.body.innerText.match(/WO-A10[^\n]*/g) || []).slice(0, 6));
-      rec('FINDING A: job set to 9 by hand AND delivered is listed twice for Cienapps (step change + Delivered) — office sees', !(inChanges.length && inDel.length), JSON.stringify({ changes: inChanges, delivered: inDel, sheets: ch && ch.names, page: steps }));
+      rec('A (round 3): job set to 9 by hand AND delivered is listed ONCE — on the Changes sheet, not on Delivered (panel, rows, Excel) until "Mark as applied"', inChanges.length === 1 && !inDel.length && !e1.wos.includes('WO-A10') && !e1.rows.includes('WO-A10'), JSON.stringify({ changes: inChanges, delivered: inDel, panel: e1.wos, sheets: ch && ch.names, page: steps }));
       // Mark as applied
       await p.evaluate(() => { showTab('x'); render(); }); await w(100);
       await p.evaluate(() => { const b = document.getElementById('btn-mark'); b && b.click(); }); await w(150);
       const e2 = await exp(p);
-      rec('A: "Mark as applied" does not clear the Delivered list (worked out live)', e2.wos.join() === e1.wos.join(), JSON.stringify(e2.wos));
+      const a10 = await st(p, 'WO-A10');
+      rec('A (round 3): after "Mark as applied" the hand-set-9 job (Cienapps still 8) IS on the Delivered list', e2.wos.includes('WO-A10') && e2.rows.includes('WO-A10') && /^8/.test(a10.cienStep), JSON.stringify({ wos: e2.wos, cs: a10.cienStep, step: a10.step }));
+      const others = e2.wos.filter(x => x !== 'WO-A10');
+      rec('A (round 3): every other Delivered line is identical before / after "Mark as applied" (same jobs, same text)', others.join() === e1.wos.join() && others.every(x => e2.lines[x] === e1.lines[x]), JSON.stringify({ before: e1.wos, after: e2.wos, diff: others.filter(x => e2.lines[x] !== e1.lines[x]) }));
       // Close week this week → still listed (stamps partly cleared by close)
       await save(p); await closeWk(p, W0);
       const e3 = await exp(p);
       rec('A: after Close week the same jobs are still listed', e1.wos.every(x => e3.wos.includes(x)), JSON.stringify({ before: e1.wos, after: e3.wos }));
       const byWhen = await p.evaluate(() => delivCienRows().map(o => ({ wo: o.wo, by: o.delivBy || '', at: o.delDelivAt || '' })));
-      rec('FINDING A: after Close week the "Delivered by" and "When" columns are blank (Close week deletes delivBy / delDelivAt; only delDone stays)', byWhen.every(x => x.by && x.at), JSON.stringify(byWhen));
+      rec('A (round 3, was FINDING): after Close week the "Delivered by" and "When" columns are blank (Close week deletes delivBy / delDelivAt; only delDone stays)', byWhen.every(x => x.by && x.at), JSON.stringify(byWhen));
       const s3 = await shp(p);
       rec('INFO A: 📦 Shipped "✓ Delivered — not yet shipped" section after Close week', true, JSON.stringify(s3));
       // import: A1→9, A2→10, A3→11, A4→7, A5→8 (A6, A7, A12 not in file)
@@ -190,7 +193,7 @@ const errs = S => (S.errors || []).filter(e => !/^OLD: /.test(e));
       const t4 = await undoOf('WO-C4'); const c4 = await st(p, 'WO-C4');
       rec('C: other PC re-ticked it (new stamp) → "changed since — left as it is", Eoin\'s tick kept', /changed since/.test(t4) && c4.delivBy === 'Eoin', JSON.stringify({ t4, by: c4.delivBy }));
       const t5 = await undoOf('WO-C5'); const c5 = await st(p, 'WO-C5');
-      rec('FINDING C (Low): other PC booked the delivered job on a van → Undo should say changed since and leave it (booking + tick kept)', /changed since/.test(t5) && c5.delDay === 'Thu' && c5.delDone === true,
+      rec('C (round 3, was FINDING Low): other PC booked the delivered job on a van → Undo should say changed since and leave it (booking + tick kept)', /changed since/.test(t5) && c5.delDay === 'Thu' && c5.delDone === true,
         JSON.stringify({ toast: t5, srvBefore: { day: c5srv.delDay, veh: c5srv.delVeh, done: c5srv.delDone }, after: { day: c5.delDay, veh: c5.delVeh, done: c5.delDone, dl: c5.delDelivAt } }));
       await save(p); await w(200);
       const c5s = S.row.orders.find(o => o.wo === 'WO-C5');
@@ -243,7 +246,7 @@ const errs = S => (S.errors || []).filter(e => !/^OLD: /.test(e));
       const pmAny = await P.page.evaluate(() => document.querySelectorAll('[data-shd]').length);
       rec('D: PM cannot bring it back — PM screen has no 📦 Shipped section and no ↩ Back to Deliveries button anywhere', !sp.back.length && !pmAny, JSON.stringify({ sp, pmAny }));
       const forced = await P.page.evaluate(() => { try { delBackAsk(DB.orders.find(o => o.wo === 'WO-D3')); } catch (e) { return 'ERR ' + e; } return !!document.querySelector('.pod-ovl, #pick-other'); });
-      rec('INFO D: calling delBackAsk directly as PM (no button) opens a picker?', true, String(forced));
+      rec('D (round 3): calling delBackAsk directly as PM (no button) opens no picker', forced === false, String(forced));
       await P.close();
     }
     // ================= E. escaping
