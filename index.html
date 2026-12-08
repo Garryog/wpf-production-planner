@@ -5039,7 +5039,10 @@ const seqWoK=w=>String(w||'').normalize('NFKC').trim().toUpperCase();
 // (Manager condition 3) one WO → job map and one WO → live row map per redraw: built on first use, dropped at the end of the
 // current task, so a page of 300 rows never scans every job per row
 const SEQ_M={jobs:null,rows:null};
-function seqMaps(){if(!SEQ_M.jobs){SEQ_M.jobs=new Map();DB.orders.forEach(o=>{const k=seqWoK(o.wo);if(k&&!SEQ_M.jobs.has(k))SEQ_M.jobs.set(k,o);});
+// round 2 L3: two job records whose WO differs only by case / spaces (merge leftovers) → the same one on every PC, whatever the
+// load order: a live one before a finished / on-hold one, then the smaller WO text (stored data is not changed)
+function seqJobPick(a,b){const r=o=>(woFinished(o)?2:0)+(isOnHold(o)?1:0),x=r(a),y=r(b);if(x!==y)return x<y;const s=String(a.wo),t=String(b.wo);return s<t;}
+function seqMaps(){if(!SEQ_M.jobs){SEQ_M.jobs=new Map();DB.orders.forEach(o=>{const k=seqWoK(o.wo);if(!k)return;const x=SEQ_M.jobs.get(k);if(!x||seqJobPick(o,x))SEQ_M.jobs.set(k,o);});
   SEQ_M.rows=new Map();LST.sq.forEach(r=>{if(r.state!=='removed'&&r.wo)SEQ_M.rows.set(seqWoK(r.wo),r);});setTimeout(()=>{SEQ_M.jobs=SEQ_M.rows=null;},0);}return SEQ_M;}
 function seqMapsDrop(){SEQ_M.jobs=SEQ_M.rows=null;SEQ_NR=null;SEQ_NO.m=null;} // after this screen changed jobs or rows itself
 /* Project sequence NUMBER (Garry 7 Dec, docs/PLAN-seq-number-everywhere.md): "#7" beside the WO on every page. Worked out on
@@ -5061,9 +5064,9 @@ function seqNoMap(){
       n++;m.row.set(r.id,{n,st:''});if(o&&!m.wo.has(k))m.wo.set(k,{n,pid,placed:true});});
     cnt.set(pid,n);});
   const rowK=seqMaps().rows,np=new Map(),pc=new Map(),kp=o=>{if(o.pid)return String(o.pid);const c=String(o.customer||'');if(!pc.has(c))pc.set(c,keyProj({customer:c}));return pc.get(c);}; // one project look-up per customer, not per job
-  DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o))return; // round 2 M3: brought back to the board (shipBack) = live again
-    const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const p=kp(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;
-    if(!np.has(p))np.set(p,new Map());if(!np.get(p).has(k))np.get(p).set(k,o);});
+  const best=new Map();DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o))return; // round 2 M3: brought back to the board (shipBack) = live again
+    const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const y=best.get(k);if(!y||seqJobPick(o,y))best.set(k,o);}); // L3: one record per WO, same on every PC
+  best.forEach((o,k)=>{const p=kp(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;if(!np.has(p))np.set(p,new Map());np.get(p).set(k,o);});
   np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const a=[...js.values()].sort(woCmp);
     a.forEach(o=>{n++;m.wo.set(seqWoK(o.wo),{n,pid,placed:false});});cnt.set(pid,n);m.np.set(pid,a);});
   m.of=cnt;return m;}
