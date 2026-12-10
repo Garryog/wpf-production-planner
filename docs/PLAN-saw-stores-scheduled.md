@@ -158,3 +158,25 @@ PR #28 (shipped jobs off Saw / Stores). How the two rules meet:
   keeps PR #28's rule (a shipped list's waiting rows don't count). PR #23's "office holds view unchanged" check is re-pointed.
 - Snag lists keep their old rule even when tagged to a shipped house (PR #23's decision, still open for Garry) — PR #28 alone
   took them off; the Capacity Board / Lists page still ignore their waiting rows (PR #28).
+
+## As merged — Tester round 1 on the merged branch, fixes (10 Dec)
+- **Cut-by = the WORKING day before the van day** (ROADMAP 10 Dec). `listDeadline(l, true)` for a booked list (no deliver-by) =
+  `prevWorkDay(listBookDay(l))`: Monday van → Friday; weekends, bank holidays and Christmas (`IE_BANK_HOLS`) skipped. Replaces
+  "cut-by stays the calendar day before" above, for booked lists only. One function for the card, Print today / Next 3 days,
+  the sheets panel, the queue split (`dueToday`), `lsLocked` and the Management tiles. What the saw cuts on which day does not
+  move (`lsSawDay` / `cutTodayEnd` already did this for the queue); only the printed / shown date and "⚠ OVERDUE" on a weekend /
+  bank-holiday morning follow it. Unbooked lists on the bench (sent, rebook, started) and every non-bench screen (Lists page,
+  "lists to issue", photo-list dates without a booking) keep the calendar day before.
+- **"Make new list from this"** on a list that was on Saw / Stores because it was SENT or work had started (not booked, not a
+  snag list, not all shipped — `lsReplCarry`): the database's save (`save_list_revision`) cannot stamp `sent_at`, so right after
+  the save archives the old list, the new list is sent with the same queued call as ➜ Send (`list_set_done` 'send'). Toast adds
+  "The new list is sent to the saw and stores in its place." The saw shows the existing "🆕 NEW LIST ISSUED – … replaces …" line.
+  The save itself needs a connection (nothing saved offline, as before); if the Send call fails after the save it stays in the
+  device's queue and is retried (save bar shows it); a refusal says "Not saved — the database refused it" and the list shows
+  "Not on saw/stores yet — not booked" with its ➜ Send button. Until the Send lands (normally seconds) the saw does not show it.
+  Only when the old list was archived by this save (not "left with the saw").
+- **On-hold job:** no ➜ Send button on a list whose job(s) are all on hold (chip "Not on saw/stores — job on hold" only). A stale
+  page that still sends it is told "the job is on hold: it shows on Saw and Stores when it comes off hold."
+- **Rebook wording** (saw card and Lists chip): back from hold → "⏸ back from hold — to be rebooked"; not delivered at Close week →
+  "🚚 not delivered — to be rebooked"; Cienapps date change → "🚚 taken off the van — to be rebooked" (unchanged).
+- Left as is for Garry: a snag list on a shipped house stays on the saw; lists with trial ticks stay as "work started".
