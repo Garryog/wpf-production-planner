@@ -8967,6 +8967,9 @@ function listCust(l){for(const w of (l.wos||[])){const o=DB.orders.find(x=>x.wo=
 // The factory rule: cutting and fittings must be finished THE DAY BEFORE delivery.
 function todayLocal(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function listDeadline(l,bench){ // calendar day before delivery — local-date arithmetic (UTC ms slipped a day when the clocks change)
+  // Saw / Stores, list booked on a van: the WORKING day before the earliest van day (Garry 10 Dec — Monday van → Friday;
+  // weekends, bank holidays, Christmas skipped). One date for the card, prints, sheets panel, queue (dueToday) and tiles.
+  if(bench&&!l.deliverBy){const bk=listBookDay(l);if(bk)return prevWorkDay(bk);}
   const d=listDueKey(l,bench);if(!d)return'';
   const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
   const t=m?new Date(+m[1],+m[2]-1,+m[3],12):new Date(d);if(isNaN(t))return'';
