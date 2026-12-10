@@ -12324,7 +12324,8 @@ function analyzeImport(input,source){
       if(!set.delv&&!ex.delv&&!ex.shippedAt&&!isHoldC&&!isOnHold(ex)&&stepAutoDeliv(set.step||ps)&&!ovrHolds(ex.delvOverride,set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM){set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery (already at '+sh(set.step||ps)+')');}
       /*health 10 Dec (Garry: "To plan"): released from ON HOLD by THIS import — the job is judged as it is after the import (no longer held):
         back on 🚚 Deliveries in To plan when its step auto-ticks (6/7/8) or it was tagged when it went on hold. The old van / day is never restored.*/
-      else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
+      else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!(isShipC&&!(ex.shipBack&&ex.shipBack.cs===cs))&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
+        /*round 5: not when this same import ships it (9/10/11) — it goes to Shipped, no To plan tick and no rebook note*/
         set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
       if(cs&&!isHoldC&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag (12 ON HOLD is not progress: the untag waits for the release step)
