@@ -5028,6 +5028,26 @@ function delivWho(o,m){if(o.delDelivAt||o.delivBy||dStage(o)!=='deliv')return{de
 function delivSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Delivered By','When'],
   ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||o.step||'','9. JOB SHIPPED',o.delivBy||'',o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE'):''])]);
   ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:16},{wch:14},{wch:18}];return ws;}
+/* health 10 Dec (Garry: a shipment reversed in Cienapps stays shipped in the planner and is listed on Export Changes as a mismatch):
+   every job whose planner step is further on than the step the last Cienapps import brought (cienStep) — set by hand, or
+   Cienapps went backwards (8 → 6, 9 → 7). Worked out live, nothing stored: a line drops off by itself when an import brings
+   the same step or later, or the planner step is changed back. Not repeated here when the step is already a line on
+   "Changes This Session" (step was ≠ step now) or the job is on the Delivered list. P-numbers, hand jobs, on-hold jobs and
+   jobs with no Cienapps step are left out. */
+function aheadRows(){const dl=new Set(delivCienRows().map(o=>o.wo));
+  return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dl.has(o.wo))return false;
+    if(origStep[o.wo]!==undefined&&origStep[o.wo]!==(o.step||''))return false;
+    const a=stepRank(String(o.step||'').trim()),b=stepRank(String(o.cienStep||'').trim());
+    return a!=null&&b!=null&&a>b;}).sort(woCmp).map(o=>Object.assign({},o,aheadWho(o)));}
+/* who / when the planner got its step: the hand step (stepHand), else the newest history line that set it, else when it was shipped */
+function aheadWho(o){const s=String(o.step||'').trim(),ss=s.replace(/^\d+\.\s*/,''),h=o.stepHand;
+  if(h&&h.to===s)return{aBy:h.by||'',aAt:h.at||''};
+  const l=(o.log||[]).slice().reverse().find(x=>x&&/step/i.test(String(x.what||''))&&(String(x.what).includes('→ '+s)||String(x.what).includes('→ '+ss)));
+  if(l)return{aBy:l.by==='(import)'?'Cienapps import':(l.by||''),aAt:l.at||''};
+  return{aBy:'',aAt:o.shippedAt||''};}
+function aheadSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To (planner step)','Planner Step Set By','When'],
+  ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||'',o.step||'',o.aBy||'',o.aAt?new Date(o.aAt).toLocaleString('en-IE'):''])]);
+  ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:24},{wch:16},{wch:18}];return ws;}
 /* ---------- The sequence page (B6): one list per project, every work order in the order the site needs them. ----------
    Rows live in project_seq; a matched row's dates are the JOB's (o.delivDate / o.dueDate in the planner record, moved only
    by moveDates) — the table never holds a second copy. Waiting rows (no WO yet) carry their own req_date. */
@@ -12294,7 +12314,8 @@ function analyzeImport(input,source){
           if(stepAutoDeliv(cs)&&!ex.delv&&!ex.shippedAt){
             if(ovrHolds(ex.delvOverride,cs))flags.push('untagged from delivery by hand at '+sh(ex.delvOverride)+' — not auto-tagged');
             else{set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery');}}} // never untags
-        else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — stays on the Export Changes list for Cienapps'});}
+        else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — nothing moves back; listed on Export Changes until Cienapps catches up'}); /*health 10 Dec: now true (aheadRows)*/
+          if((isShipped(ex)||stepIsShipped(ps))&&!stepIsShipped(cs))flags.push('shipment reversed in Cienapps ('+sh(cs)+') — the planner keeps it '+sh(ps)+' (Garry 10 Dec); listed on Export Changes as a mismatch');}
         else stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'same stage, different wording — nothing moved'});
       }else if(cs&&cs===ps&&origStep[ex.wo]!==undefined&&origStep[ex.wo]!==cs)synced.push({wo:ex.wo,key:r.key,step:cs}); // Cienapps has caught up
       // s26: a job ALREADY at Job Cut / Assembly Complete / Palleted and never ticked is ticked at this import (same cut-off as the catch-up: due from 1 Nov 2026 — older ones are long delivered); a hand-untick is respected
@@ -12781,6 +12802,12 @@ function renderExport(app){
     <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Delivered by</th><th>When</th></tr></thead>
       <tbody>${dl.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||o.step||'—')}</td><td>${escA(o.delivBy||'')}</td><td style="font-size:12px">${escA(o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
     <button class="btn btn-g" id="btn-xdlv">Download Delivered Excel</button></div>`:'')(delivCienRows())}
+  ${(ah=>ah.length?`<div class="exp-panel" id="ahd-exp">
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">⬆ Planner is ahead of Cienapps — set these steps in Cienapps (${ah.length})</div>
+    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">The planner's step is further on than the last Cienapps import (set in the planner, or Cienapps went back — e.g. a shipment reversed). The planner keeps its step. Each line drops off by itself when an import brings the same step or later, or if the planner step is changed. Jobs already on Changes This Session or on the Delivered list are not repeated here.</p>
+    <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Planner step</th><th>Set by</th><th>When</th></tr></thead>
+      <tbody>${ah.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||'—')}</td><td style="font-size:12px;font-weight:700;color:#14335c">${escA(o.step||'—')}</td><td>${escA(o.aBy||'')}</td><td style="font-size:12px">${escA(o.aAt?new Date(o.aAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
+    <button class="btn btn-g" id="btn-xahd">Download Ahead Excel</button></div>`:'')(aheadRows())}
   <div class="exp-panel">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">Full Schedule Export</div>
     <p style="font-size:12px;color:var(--t3);margin-bottom:12px">All work orders with current planned weeks and 8-week summary.</p>
@@ -12805,6 +12832,7 @@ function renderExport(app){
     if(povList().length)XLSX.utils.book_append_sheet(wb,povSheet(),'Job details');
     {const pr=preCienRows();if(pr.length)XLSX.utils.book_append_sheet(wb,preSheet(pr),'Processed');} /*B9b*/
     {const dl=delivCienRows();if(dl.length)XLSX.utils.book_append_sheet(wb,delivSheet(dl),'Delivered');} /*Garry 7 Dec*/
+    {const ah=aheadRows();if(ah.length)XLSX.utils.book_append_sheet(wb,aheadSheet(ah),'Ahead of Cienapps');} /*health 10 Dec*/
     XLSX.writeFile(wb,'WPF_Changes_'+new Date().toISOString().split('T')[0]+'.xlsx');
     toast('Changes exported ✓');
   };
@@ -12813,6 +12841,7 @@ function renderExport(app){
   document.getElementById('btn-xpov')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,povSheet(),'Job details');XLSX.writeFile(wb,'WPF_Job_details_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Job details exported ✓');});
   document.getElementById('btn-xpre')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,preSheet(preCienRows()),'Processed');XLSX.writeFile(wb,'WPF_Processed_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Processed list exported ✓');}); /*B9b*/
   document.getElementById('btn-xdlv')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,delivSheet(delivCienRows()),'Delivered');XLSX.writeFile(wb,'WPF_Delivered_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Delivered list exported ✓');}); /*Garry 7 Dec*/
+  document.getElementById('btn-xahd')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,aheadSheet(aheadRows()),'Ahead of Cienapps');XLSX.writeFile(wb,'WPF_Ahead_of_Cienapps_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Ahead of Cienapps list exported ✓');}); /*health 10 Dec*/
   document.getElementById('btn-mark')?.addEventListener('click',()=>{DB.orders.forEach(o=>{orig[o.wo]=o.plannedWeek||'';origStep[o.wo]=o.step||'';});sched();toast('Change tracker reset');render();});
   document.getElementById('btn-xfull')?.addEventListener('click',()=>{
     const weeks=get8Wks();
