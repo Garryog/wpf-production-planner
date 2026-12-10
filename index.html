@@ -1761,10 +1761,10 @@ function updSaveBar(){
   const lq=LQ.q.length>0&&(LQ.memOnly||!!LQ.err); // line queue can't keep / can't send / can't place (only ever non-empty after the switch was on)
   const on=!!(DB.saveFailed||DB.remoteBroken||lq);
   b.hidden=!on;
-  if(on&&lq&&!DB.saveFailed&&!DB.remoteBroken){b.textContent=LQ.memOnly
-    ?'⚠ NOT KEPT ON THIS DEVICE — storage is full or blocked, so '+LQ.q.length+' tick'+(LQ.q.length!==1?'s are':' is')+' only on this open page. Keep this page open and in signal until this bar goes.'
-    :/switched back/.test(LQ.err)?'⚠ THE LISTS ARE BEING SWITCHED BACK — '+LQ.q.length+' tick'+(LQ.q.length!==1?'s are':' is')+' held on this device and will go into the lists automatically when it finishes. Keep this page open.'
-    :'⚠ NOT SENT YET — '+LQ.q.length+' tick'+(LQ.q.length!==1?'s':'')+' waiting for signal. '+(LQ.q.length!==1?'They are':'It is')+' kept on this device and will be sent automatically. Keep this page open.';return;}
+  if(on&&lq&&!DB.saveFailed&&!DB.remoteBroken){const tk=LQ.q.every(y=>y.t==='line')?' tick':' change';b.textContent=LQ.memOnly
+    ?'⚠ NOT KEPT ON THIS DEVICE — storage is full or blocked, so '+LQ.q.length+tk+(LQ.q.length!==1?'s are':' is')+' only on this open page. Keep this page open and in signal until this bar goes.'
+    :/switched back/.test(LQ.err)?'⚠ THE LISTS ARE BEING SWITCHED BACK — '+LQ.q.length+tk+(LQ.q.length!==1?'s are':' is')+' held on this device and will go into the lists automatically when it finishes. Keep this page open.'
+    :'⚠ NOT SENT YET — '+LQ.q.length+tk+(LQ.q.length!==1?'s':'')+' waiting for signal. '+(LQ.q.length!==1?'They are':'It is')+' kept on this device and will be sent automatically. Keep this page open.';return;}
   const kept=DB.pendFail?'This device could NOT keep a copy of your changes ('+(DB.pendWhy==='full'?'its storage for the planner is full — fix: Settings → Storage on this device':DB.pendWhy==='blocked'?'this browser is blocking storage — use a normal Chrome window':'storage full or blocked')+') — keep this page open and in signal until this bar goes.':'Your changes are kept on this device';
   if(on)b.textContent=DB.remoteBroken
     ?'⚠ NOT SAVING — the planner database came back empty or damaged ('+DB.remoteBroken+'). Nothing is being written over it. '+kept+(DB.pendFail?'':'. Tell the office.')
@@ -9054,7 +9054,7 @@ function listBenchWhy(l,mode){
 function listOnBench(l,mode){const w=listBenchWhy(l,mode);return !!w&&w!=='fin';}
 // "Make new list from this": the old list is on the bench for a reason its replacement would not have — sent, or work started
 // (a booking, a date change or a snag date belong to the job / list type and carry over by themselves). Shipped: nothing to carry.
-function lsReplCarry(o){if(!o||o.archived||o.tpl||o.deliverBy)return false;const w=listBenchWhy(o);return w!=='fin'&&!!w&&(!!o.sentAt||listStarted(o,'saw')||listStarted(o,'fit'));}
+function lsReplCarry(o){if(!o||o.archived||o.tpl||o.deliverBy)return false;const w=listBenchWhy(o);return w!=='fin'&&w!=='booked'&&!!w&&(!!o.sentAt||listStarted(o,'saw')||listStarted(o,'fit'));}
 let lstShowFin=false; // library: completed lists hidden unless asked for
 function listsNeeded(soon){ // WOs with NO cutting list tagged. soon = true: only those the floor is waiting on (on the delivery board, due inside the lead time, or at steps 5-8) — the saw / stores line and the Today / Management tiles; default: every live job (s26)
   const tagged=new Set();lists().forEach(l=>(l.wos||[]).forEach(w=>tagged.add(w)));
