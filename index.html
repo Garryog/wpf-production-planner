@@ -1219,7 +1219,8 @@ function mDel(b,m,t,path,N,o,u){
     coming back restores none of it). Loaded / on the road / delivered is never touched.*/
   if(r.holdDel&&(m.cienHold||t.cienHold)&&!ts(r)&&(r.delv||r.delVeh||r.delDay||r.delRebook)){
     const was=desc(r);r.delv=false;r.delVeh='';r.delDay='';delete r.delWk;delete r.delRebook;
-    N.push({path:path.concat('delivery'),kept:'went on hold on another screen — booking cleared',lost:was});}
+    const hNow=!!m.cienHold===!!(b&&b.cienHold)?!!t.cienHold:!!m.cienHold; // round 5: wording only — is it still on hold after this merge?
+    N.push({path:path.concat('delivery'),kept:hNow?'went on hold on another screen — booking cleared':'back from hold, but another screen still had it on hold — booking cleared, check Deliveries',lost:was});}
   if(!r.delv&&(r.delVeh||r.delDay||r.delRebook)){r.delv=true;
     N.push({path:path.concat('delivery'),kept:desc(r)+' (kept on Deliveries)',lost:'taken off the board on another screen — kept booked, check'});}
   return r;
