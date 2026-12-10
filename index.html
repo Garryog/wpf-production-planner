@@ -9054,7 +9054,9 @@ function listBenchWhy(l,mode){
 function listOnBench(l,mode){const w=listBenchWhy(l,mode);return !!w&&w!=='fin';}
 // "Make new list from this": the old list is on the bench for a reason its replacement would not have — sent, or work started
 // (a booking, a date change or a snag date belong to the job / list type and carry over by themselves). Shipped: nothing to carry.
-function lsReplCarry(o){if(!o||o.archived||o.tpl||o.deliverBy)return false;const w=listBenchWhy(o);return w!=='fin'&&w!=='booked'&&!!w&&(!!o.sentAt||listStarted(o,'saw')||listStarted(o,'fit'));}
+// Really SENT carries even when booked (Tester vs2 E1b: dragged off the van by hand the old sent list stays on, so must the new);
+// booked and never sent: not marked sent (A5) — the booking carries over by itself.
+function lsReplCarry(o){if(!o||o.archived||o.tpl||o.deliverBy)return false;const w=listBenchWhy(o);if(!w||w==='fin')return false;return !!o.sentAt||(w!=='booked'&&(listStarted(o,'saw')||listStarted(o,'fit')));}
 let lstShowFin=false; // library: completed lists hidden unless asked for
 function listsNeeded(soon){ // WOs with NO cutting list tagged. soon = true: only those the floor is waiting on (on the delivery board, due inside the lead time, or at steps 5-8) — the saw / stores line and the Today / Management tiles; default: every live job (s26)
   const tagged=new Set();lists().forEach(l=>(l.wos||[]).forEach(w=>tagged.add(w)));
