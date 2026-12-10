@@ -9729,7 +9729,7 @@ function renderWorkList(app,mode){
     ${lsRevBannerBoth(l)}${lsRevBanner(l,mode)}${V2()?((t,sc)=>t.length||sc||lsIssuedHTML(l)?`<div class="chk-bar">${lsIssuedHTML(l)}${sc}${lsTbcChip(t,true)}</div>`:'')(lsTbc(lsView(l.id).rows),specChip(l.pid,true)):''}
     ${nh?`<div class="hold-note">⏸ ${nh} row${nh!==1?'s':''} waiting on ${mode==='saw'?'material':'stock'} — ${mode==='saw'?'cut':'pick'} the rest and tap ${cfg.done}; the waiting rows come back when released.</div>`:''}
     ${listTableHTML(l,mode,{relOnly,tick:!isDone})}
-    <div class="wl-act">${isDone?`<span class="wl-donelbl">${cfg.done} — ${new Date(dn.at).toLocaleDateString('en-IE')} ${hhmm(dn.at)}${dn.by?' by '+escA(dn.by):''}</span><button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`
+    <div class="wl-act">${isDone?`<span class="wl-donelbl">${cfg.done} — ${new Date(dn.at).toLocaleDateString('en-IE')} ${hhmm(dn.at)}${dn.by?' by '+escA(dn.by):''}</span>${listShipOff(l)?`<span style="font-size:12px;color:var(--t3)" title="Every job on this list has shipped — Undo would take it off every tab and clear its ticks">📦 job shipped</span>`:`<button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`}`
       :`<span style="font-size:12px;color:var(--t3)">${(n=>n.filter(r=>rowTicked(l.id,rowKey(r))).length)(tickableRows(l,mode))} of ${tickableRows(l,mode).length} ticked</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="wl-undo" data-wlhold="${escA(l.id)}" title="Material or stock not in — park these rows until it arrives">⏸ ${mode==='saw'?'Material':'Stock'} not in</button><button class="wl-undo" data-wllbl="${escA(l.id)}" title="Print a label for every pack and item, marked with this house">🏷 Labels</button><button class="wl-btn" data-wldone="${escA(l.id)}">${cfg.done}</button></span>`}</div>
   </div>`;};
   // DONE screen: everything signed off, newest first, grouped under its date stamp
@@ -9746,7 +9746,7 @@ function renderWorkList(app,mode){
       byDay[k].push(l);
     });
     return order.map(k=>`<div class="wl-dday">${k===new Date().toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'short'})?'TODAY — '+escA(k):escA(k)}</div>`+
-      byDay[k].map(l=>{const dn=listDone(l.id)[mode];return `<div class="wl-drow"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="wl-donelbl" style="font-size:13px">✓ ${hhmm(dn.at)}${dn.by?' · '+escA(dn.by):''}</span><button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button></div>`;}).join('')).join('');
+      byDay[k].map(l=>{const dn=listDone(l.id)[mode];return `<div class="wl-drow"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="wl-donelbl" style="font-size:13px">✓ ${hhmm(dn.at)}${dn.by?' · '+escA(dn.by):''}</span>${listShipOff(l)?`<span style="font-size:12px;color:var(--t3)" title="Every job on this list has shipped — Undo would take it off every tab and clear its ticks">📦 job shipped</span>`:`<button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`}</div>`;}).join('')).join('');
   };
   app.innerHTML=`<div class="wl"><h1>${cfg.icon} ${cfg.title}<span>today + anything not cleared · updates automatically</span></h1>
     ${mode==='fit'?dkBarHTML():''}<div class="wl-tabs">
