@@ -6188,7 +6188,7 @@ function lsBenchChip(l){
   if(w==='sent')return ch('On saw/stores: sent','#e3f6ec','#0d6e46');
   if(w==='snag')return ch('On saw/stores: snag list, deliver by '+fmt(l.deliverBy),'#e3f6ec','#0d6e46');
   if(w==='started'){const s=['saw','fit'].filter(m=>listStarted(l,m));return ch('On '+(s.length>1?'saw and stores':s[0]==='saw'?'saw':'stores')+': work started','#e3f6ec','#0d6e46');}
-  if(w==='rebook')return ch('On saw/stores: taken off the van — to be rebooked','#fdecea','#a31515');
+  if(w==='rebook')return ch('On saw/stores: '+listRebookTxt(l).replace(/^🚚 /,''),'#fdecea','#a31515');
   return ch('Not on saw/stores yet — not booked','#fff4d6','#7a5200');
 }
 function lsState(l){if(l.archived)return'archived';if(listFinished(l))return'done';return lsLocked(l)?'live':'draft';}
@@ -9035,6 +9035,9 @@ function listSideTouched(l,mode){
 }
 // a job a Cienapps date change took off the van (or not delivered) and still waiting to be rebooked: still the bench's work (tS1 3b)
 function woRebook(o){return !!(o&&o.delv&&o.delRebook&&!o.delRebook.back&&!o.delDay&&!delHoldOff(o));}
+// why it waits to be rebooked, in the saw's words (Garry: hold / not delivered / date change read differently)
+function woRebookTxt(o){const r=(o&&o.delRebook)||{};return r.hold?'⏸ back from hold — to be rebooked':r.nd?'🚚 not delivered — to be rebooked':'🚚 taken off the van — to be rebooked';}
+function listRebookTxt(l){const o=listWoObjs(l).find(x=>x&&!woFinished(x)&&woRebook(x));return o?woRebookTxt(o):'';}
 // why a list is (or is not) on the Saw / Stores: 'snag' | 'fin' | 'booked' | 'rebook' | 'sent' | 'started' | '' (not on)
 function listBenchWhy(l,mode){
   if(l.deliverBy)return'snag';                 // (c) snag list with a deliver-by date — exactly as before
@@ -9802,7 +9805,7 @@ function renderWorkList(app,mode){
   const woChips=l=>(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wl-wo">${woChip(w)}${o&&woFinished(o)?'<span class="lst-chip wl-shp" style="background:#e5e7eb;color:#4b5563" title="This house has shipped — nothing to do for it">SHIPPED</span>':''}${o&&fuLbl(o)?fuHTML(o,'lst-chip'):''}${o&&o.title?`<div class="wl-wt">${escA(o.title)}</div>`:''}</div>`;}).join('');
   const card=(l,isDone)=>{const dn=listDone(l.id)[mode];const due=listDueKey(l,true),bk=listBookWo(l);const relOnly=!isDone&&!!dn&&relOpen(l,mode);const nh=listHoldRows(l,mode,'hold').length;return `<div class="wl-card${isDone?' cdone':''}">
     <div class="wl-h"><div style="display:flex;gap:10px;align-items:flex-start">${!isDone?`<button class="wl-chk${wlSel.has(l.id)?' on':''}" data-wlsel="${escA(l.id)}" title="Select for batch cutting across houses">${wlSel.has(l.id)?'✓':''}</button>`:''}<div><span class="wn">${escA(l.name)}</span> <span class="wd">${escA(l.project||'')}${(c=>c&&c!==l.project?' · '+escA(c):'')(listCust(l))}</span><div>${woChips(l)}</div></div></div>
-    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l,true))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l,true)):'<span class="wd">no delivery date yet</span>'}${bk?`<span class="wl-bk">🚚 ${escA(slotLblO(bk))}</span>`:listWoObjs(l).some(o=>o&&!woFinished(o)&&woRebook(o))?'<span class="wl-bk wl-rebook" style="background:#c0392b;color:#fff">🚚 taken off the van — to be rebooked</span>':l.sentAt&&!l.deliverBy?'<span class="wl-bk wl-sent">➜ sent to the saw — not booked on a van yet</span>':''}</div>
+    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l,true))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l,true)):'<span class="wd">no delivery date yet</span>'}${bk?`<span class="wl-bk">🚚 ${escA(slotLblO(bk))}</span>`:listRebookTxt(l)?'<span class="wl-bk wl-rebook" style="background:#c0392b;color:#fff">'+escA(listRebookTxt(l))+'</span>':l.sentAt&&!l.deliverBy?'<span class="wl-bk wl-sent">➜ sent to the saw — not booked on a van yet</span>':''}</div>
     ${pTwinWarn(l.wos)}${movedBanners(l.wos)}${relOnly?`<div class="rel-note">▶ MATERIAL HAS ARRIVED — ${relRows(l)} row${relRows(l)!==1?'s':''} released from the waiting list. The rest of this house was done ${new Date(dn.at).toLocaleDateString('en-IE')}${dn.by?' by '+escA(dn.by):''}.</div>`:''}
     ${lsRevBannerBoth(l)}${lsRevBanner(l,mode)}${V2()?((t,sc)=>t.length||sc||lsIssuedHTML(l)?`<div class="chk-bar">${lsIssuedHTML(l)}${sc}${lsTbcChip(t,true)}</div>`:'')(lsTbc(lsView(l.id).rows),specChip(l.pid,true)):''}
     ${nh?`<div class="hold-note">⏸ ${nh} row${nh!==1?'s':''} waiting on ${mode==='saw'?'material':'stock'} — ${mode==='saw'?'cut':'pick'} the rest and tap ${cfg.done}; the waiting rows come back when released.</div>`:''}
