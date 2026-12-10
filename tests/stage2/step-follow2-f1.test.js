@@ -43,9 +43,14 @@ const lstate = (S, id) => JSON.stringify({ l: D.find(S.db, 'lists', id), ln: S.d
   try {
     const r0 = X.v2Row();
     for (let i = 1; i <= 12; i++) r0.orders.push(H.order({ wo: WO(i), customer: 'Aderrig Homes', title: 'House ' + i, floor: 'GF', unit: String(i), dueDate: '2026-12-11', origDueDate: '2026-12-11', plannedWeek: '2026-12-07', step: '6. JOB CUT COMPLETE', cienStep: '6. JOB CUT COMPLETE' }));
+    // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec, Garry: "saw/store only see when on a van or when straight to saw button is
+    // used"): WO-8101…8108 are booked on a van ON THEIR DUE DATE (Fri 11 Dec — tests/sawstores/book-due.js, so every cut-by date is
+    // unchanged) and List GH (its WO is not in the planner — nothing to book) is SENT. Everything this file checks about SHIPPED is unchanged.
+    const { bookDue } = require('../sawstores/book-due.js');
+    r0.orders.filter(o => +o.wo.slice(5, 7) <= 8).forEach(o => bookDue(o));
     const S = X.makeServer(r0);
     const L = { A: [1], B: [2, 3], C: [4], E: [5], F: [6], G: [7], H: [8], NW: [], GH: ['WO-9999-9'] };
-    Object.entries(L).forEach(([id, ns]) => F3.seedList(S, 'L' + id, { wos: ns.map(n => typeof n === 'number' ? WO(n) : n), name: 'List ' + id, lines: LN }));
+    Object.entries(L).forEach(([id, ns]) => F3.seedList(S, 'L' + id, Object.assign({ wos: ns.map(n => typeof n === 'number' ? WO(n) : n), name: 'List ' + id, lines: LN }, id === 'GH' ? { list: { sent_at: '2026-12-01T08:00:00Z', locked: true } } : {})));
     const t = await X.dev(browser, S, 'office', { now: NOW }), p = t.page;
     const sawPh = await X.dev(browser, S, 'saw', { now: NOW, viewport: { width: 390, height: 800 } });
     const stoPh = await X.dev(browser, S, 'stores', { now: NOW, viewport: { width: 390, height: 800 } });

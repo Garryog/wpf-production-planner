@@ -3,6 +3,7 @@
 // Fake Supabase only. Run: node tests/stage3/attack5-q7ctl.test.js
 const A = require('./atk.js');
 const { F, S3, H, rec, k } = A;
+F.makeServer = (mk => (row, ...a) => mk(require('../sawstores/book-due').bookRow(row), ...a))(F.makeServer); // (2 Dec) Saw / Stores show booked work only: every job in this file's fixtures is booked on a van on its due date (dates unchanged)
 const SIDE = { k: 'saw', item: 'Side', qty: 2, L: 720, W: 560, mat: 'MFC White', note: '' };
 const TOP = { k: 'saw', item: 'Top', qty: 1, L: 1200, W: 560, mat: 'MFC White', note: '' };
 const row = () => ({ id: 'main', version: 1, nid: 5, orders: [H.order({ wo: 'WO-1', customer: 'Aderrig Homes', dueDate: '2026-10-22', origDueDate: '2026-10-22' })],
