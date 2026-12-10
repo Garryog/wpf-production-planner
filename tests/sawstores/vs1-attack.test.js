@@ -174,7 +174,7 @@ const chips = p => p.evaluate(() => { showTab('l'); render(); const o = {}; docu
     await off.page.evaluate(async () => { Object.assign(DB.orders.find(o => o.wo === 'WO-4'), { delDay: 'Tue', delWk: '2026-10-26' }); clearTimeout(saveT); await saveDB(); });
     await poll(saw.page);
     const c4 = await saw.page.evaluate(() => { wlShowUpcoming = true; render(); const b = document.querySelector('[data-wldone="L4"]'); const t = b ? b.closest('.wl-card').innerText : ''; wlShowUpcoming = false; render(); return t; });
-    rec('2f WO-4 moved Fri 23 → Tue 27 Oct: saw card follows (CUT BY 26 Oct, 🚚 Volvo Tue 27 Oct)', /CUT BY 26 Oct/.test(c4) && /Tue 27 Oct/.test(c4), c4.slice(0, 160));
+    rec('2f WO-4 moved Fri 23 → Tue 27 Oct: saw card follows (CUT BY 23 Oct — Mon 26 Oct is the October bank holiday; 🚚 Volvo Tue 27 Oct)', /CUT BY 23 Oct/.test(c4) && /Tue 27 Oct/.test(c4), c4.slice(0, 160));
     // ---- Send pressed twice / on two PCs
     await off.page.evaluate(() => { window.confirm = () => true; showTab('l'); render(); });
     await off2.page.evaluate(() => { window.confirm = () => true; showTab('l'); render(); });
