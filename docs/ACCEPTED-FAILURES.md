@@ -278,3 +278,8 @@ No new failing check against the base run except checks that compare with "origi
 | Check(s) | Why | Fix |
 |---|---|---|
 | deliveries g3-attack-layout "390: the page itself never scrolls sideways (To plan + Later)" and "360: …" | On a phone the red "⚠ Missed deliveries need a reason" panel's "Give reason" buttons stick out 6–36 px past the screen edge. The same happens on main today — not caused by this branch | Coder, when convenient (the MISSED panel row should wrap on a phone) |
+
+## 8 Dec 2026 — Shipped / delivered jobs off Deliveries (branch health/2026-12-07-delivered-off-deliveries) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| deliveries attack20-1-merge "E: 3 PCs → booked VOLVO Thu AND tagged; all agree; note kept" (Low, fails about 1 run in 4–6) | Timing: straight after a reload one PC sometimes still shows an empty van note although the server already holds it. Seen on the commit BEFORE this branch's fixes too, and the branch does not touch saving, merging or notes (Manager read the test and the change, 8 Dec). Passed on main's single run, so it is probably flaky there too, not proven | Tester to make the check wait for the note properly, or find out whether a PC really can miss another PC's note just after a reload |

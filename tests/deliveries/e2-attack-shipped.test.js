@@ -30,8 +30,10 @@ const rows = () => [
   O('WO-A13', SH({ delVeh: 'RENAULT', delDay: 'Fri', delWk: W1, delRebook: null, value: 1300 })), // shipped, next week (for the "next Monday" check)
 ];
 const DELX = [{ wo: 'JOB-H1', title: 'Spare doors', customer: 'Cairn', value: 50, manual: true, delVeh: 'VOLVO', delDay: 'Wed', delWk: W0, delDone: false, step: S9 }];
-const SHOWN_W0 = ['JOB-H1', 'WO-A1', 'WO-A11', 'WO-A12', 'WO-A4', 'WO-A6', 'WO-A8', 'WO-A9'];
-const HIDDEN = ['WO-A2', 'WO-A3', 'WO-A10', 'WO-A13'];
+// re-pointed (Coder, Garry 4 Dec — shipped jobs NEVER show on Deliveries, no exceptions): A1 / A9 / A12 (shipped, on a van this week),
+// A4 (shipped + loaded) and A5 (shipped, past unclosed week) are hidden now; the held + loaded A11 and the delivered-not-shipped A8 stay
+const SHOWN_W0 = ['JOB-H1', 'WO-A11', 'WO-A6', 'WO-A8'];
+const HIDDEN = ['WO-A1', 'WO-A2', 'WO-A3', 'WO-A4', 'WO-A5', 'WO-A9', 'WO-A10', 'WO-A12', 'WO-A13'];
 const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || ''].join(':');
 (async () => {
   const browser = await H.chromium.launch();
@@ -62,14 +64,14 @@ const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || 
     return out;
   });
   const t0 = r1.tabs['0'] || {};
-  rec('This week grid = shipped-on-van (A1, A9 by hand, A12 at 11), loaded (A4, A11 held), delivered A8, live A6, hand job', JSON.stringify(t0.g) === JSON.stringify(SHOWN_W0), JSON.stringify(t0.g));
+  rec('This week grid = held + loaded A11, delivered (not shipped) A8, live A6, hand job — no shipped job', JSON.stringify(t0.g) === JSON.stringify(SHOWN_W0), JSON.stringify(t0.g));
   rec('hidden jobs (pool shipped, next-week shipped, on hold) are in no tab and not in delAll', HIDDEN.every(w => !r1.all.includes(w) && !Object.values(r1.tabs).some(x => x.g.includes(w) || x.pl.includes(w))), JSON.stringify(r1.all));
   const tabBad = Object.entries(r1.tabs).filter(([k, x]) => x.n !== x.g.length + x.pl.length).map(([k, x]) => k + ':' + x.n + '≠' + (x.g.length + x.pl.length));
   rec('every week-tab count = the cards that tab shows (grid + pool)', tabBad.length === 0, tabBad.join(' ') + ' ' + JSON.stringify(Object.fromEntries(Object.entries(r1.tabs).map(([k, x]) => [k, x.n]))));
   const valBad = Object.entries(r1.tabs).filter(([k, x]) => k !== 'later' && x.dayTxt.length && (JSON.stringify(x.dayTxt) !== JSON.stringify(x.dayCards) || x.wkTxt !== x.wkCards)).map(([k, x]) => k + ' ' + JSON.stringify([x.dayTxt, x.dayCards, x.wkTxt, x.wkCards]));
   rec('Value / day and Week € = the values of the cards shown in those cells (hidden jobs not counted)', valBad.length === 0, valBad.join(' | '));
   rec('🚚 badge = cards shown not delivered', r1.badge === r1.badgeCards, r1.badge + ' vs ' + r1.badgeCards);
-  rec('past unclosed week tab shows the shipped job A5', (r1.tabs['-1'] || { g: [] }).g.includes('WO-A5'), JSON.stringify(r1.tabs['-1']));
+  rec('past unclosed week: its tab is still there (so it can be closed) but the shipped job A5 is not shown', !!r1.tabs['-1'] && !(r1.tabs['-1'].g || []).includes('WO-A5'), JSON.stringify(r1.tabs['-1']));
 
   // ---------- 2. prints / export / floor / driver: hidden jobs not listed, the stays-on-van shipped job IS
   const r2 = await p.evaluate(async W0 => {
@@ -83,10 +85,10 @@ const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || 
   }, W0);
   const inAll = (s, ws) => ws.filter(w => !new RegExp(w.replace(/[-]/g, '\\-') + '(?!\\d)').test(s));
   const leaks = (s, ws) => ws.filter(w => new RegExp(w.replace(/[-]/g, '\\-') + '(?!\\d)').test(s));
-  rec('Run sheets Wk 49: list the shipped-on-van jobs (A1, A9, A12) and live A6', inAll(r2.run, ['WO-A1', 'WO-A9', 'WO-A12', 'WO-A6']).length === 0, 'missing ' + inAll(r2.run, ['WO-A1', 'WO-A9', 'WO-A12', 'WO-A6']));
+  rec('Run sheets Wk 49: live A6 listed, no shipped job (A1, A9, A12)', inAll(r2.run, ['WO-A6']).length === 0 && leaks(r2.run, ['WO-A1', 'WO-A9', 'WO-A12']).length === 0, 'missing ' + inAll(r2.run, ['WO-A6']) + ' leaked ' + leaks(r2.run, ['WO-A1', 'WO-A9', 'WO-A12']));
   rec('Run sheets: no hidden job', leaks(r2.run, HIDDEN).length === 0, leaks(r2.run, HIDDEN).join(','));
-  rec('A3 poster: has A1 / A9 / A12, no hidden job', inAll(r2.poster, ['WO-A1', 'WO-A9', 'WO-A12']).length === 0 && leaks(r2.poster, HIDDEN).length === 0, 'missing ' + inAll(r2.poster, ['WO-A1', 'WO-A9', 'WO-A12']) + ' leaked ' + leaks(r2.poster, HIDDEN));
-  rec('Export Delivery Plan (this week): has A1 / A9 / A12, no hidden job', inAll(r2.xl0, ['WO-A1', 'WO-A9', 'WO-A12']).length === 0 && leaks(r2.xl0, HIDDEN).length === 0, 'missing ' + inAll(r2.xl0, ['WO-A1', 'WO-A9', 'WO-A12']) + ' leaked ' + leaks(r2.xl0, HIDDEN));
+  rec('A3 poster: has A6, no shipped / hidden job', inAll(r2.poster, ['WO-A6']).length === 0 && leaks(r2.poster, HIDDEN).length === 0, 'missing ' + inAll(r2.poster, ['WO-A6']) + ' leaked ' + leaks(r2.poster, HIDDEN));
+  rec('Export Delivery Plan (this week): has A6, no shipped / hidden job', inAll(r2.xl0, ['WO-A6']).length === 0 && leaks(r2.xl0, HIDDEN).length === 0, 'missing ' + inAll(r2.xl0, ['WO-A6']) + ' leaked ' + leaks(r2.xl0, HIDDEN));
   rec('Export Delivery Plan (next week): the shipped jobs booked there (A2, A13) are not in it', leaks(r2.xl1, ['WO-A2', 'WO-A13']).length === 0, leaks(r2.xl1, ['WO-A2', 'WO-A13']).join(','));
   rec('Snapshot export: no hidden job', !r2.snap || leaks(r2.snap, HIDDEN).length === 0, leaks(r2.snap, HIDDEN).join(','));
 
@@ -99,9 +101,9 @@ const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || 
     ls.set('wpfDrvDay', 'Mon|2026-12-07'); render(); await new Promise(r => setTimeout(r, 80)); out.drvNext = document.getElementById('app').textContent;
     ROLE = keep; render(); return out;
   });
-  rec('Floor screen (today Wed / Thu): lists A9 (shipped by hand, on Artic Wed) and the hand job', /WO-A9/.test(scr.floor) && /JOB-H1/.test(scr.floor), scr.floor.slice(0, 300));
+  rec('Floor screen (today Wed / Thu): the hand job, not A9 (shipped by hand, on Artic Wed)', !/WO-A9/.test(scr.floor) && /JOB-H1/.test(scr.floor), scr.floor.slice(0, 300));
   rec('Floor screen: no hidden job', leaks(scr.floor, HIDDEN).length === 0, leaks(scr.floor, HIDDEN).join(','));
-  rec('Driver run Volvo Tue: shows shipped-not-ticked A1 next to A6', /WO-A1(?!\d)/.test(scr.drvTue) && /WO-A6/.test(scr.drvTue), scr.drvTue.slice(0, 300));
+  rec('Driver run Volvo Tue: A6 only — the shipped A1 is not on the run', !/WO-A1(?!\d)/.test(scr.drvTue) && /WO-A6/.test(scr.drvTue), scr.drvTue.slice(0, 300));
   rec('Driver run Volvo next Mon: the hidden shipped A2 is not there', !/WO-A2(?!\d)/.test(scr.drvNext), scr.drvNext.slice(0, 300));
 
   // ---------- 3. display rule never wipes data — in memory and in what is saved
@@ -130,8 +132,8 @@ const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || 
     return { asked: !!b, delv: o.delv, veh: o.delVeh, day: o.delDay, wk: o.delWk || '', mv: (o.delMoves || []).length, log: (o.log || []).slice(-1)[0], on: delOnPage(o),
       pool: [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw), toasts, shPill: '' };
   });
-  rec('shipped job taken off its van: a reason was asked and the move logged with who / why', r5.asked && r5.mv === 1 && r5.log && /Delivery moved/.test(r5.log.what) && r5.log.by === 'Tester', JSON.stringify(r5.log));
-  rec('…booking cleared, tag kept (not deleted), off the page', r5.delv === true && r5.veh === '' && r5.day === '' && r5.on === false, JSON.stringify(r5));
+  rec('a shipped job is not on Deliveries, so it cannot be moved from there: nothing asked, nothing changed', !r5.asked && r5.mv === 0, JSON.stringify(r5.log));
+  rec('…booking and tag kept (display rule only), off the page', r5.delv === true && r5.veh === 'VOLVO' && r5.day === 'Tue' && r5.on === false, JSON.stringify(r5));
   rec('…the user is told it LEFT Deliveries (shipped), not "returned to the pool" (it is not in the pool)', !r5.toasts.some(m => /returned to the pool/.test(m)) || r5.pool.includes('WO-A1'), JSON.stringify(r5.toasts) + ' pool=' + JSON.stringify(r5.pool));
 
   // drag the shipped A12 (step 11) onto NEXT week's van → vanishes now
@@ -175,7 +177,7 @@ const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || 
     window.confirm = () => true;
     return out;
   }, W0);
-  rec('Close Wk 49: shipped + LOADED A4 and held + loaded A11 stay on their vans', r8.o4.veh === 'IVECO' && r8.o4.on && r8.o11.veh === 'ARTIC' && r8.o11.on, JSON.stringify([r8.o4, r8.o11]));
+  rec('Close Wk 49: shipped + LOADED A4 (hidden) is filed, van cleared; held + loaded A11 stays on its van', r8.o4.veh === '' && !r8.o4.on && r8.o11.veh === 'ARTIC' && r8.o11.on, JSON.stringify([r8.o4, r8.o11]));
   rec('Close Wk 49: hand-shipped A9 filed "shipped — not ticked" (sh), hidden, tag kept', r8.rows.includes('WO-A9:sh:-') && r8.o9.delv && !r8.o9.on, JSON.stringify(r8.rows) + JSON.stringify(r8.o9));
   rec('E5 with Cienapps back at 8: shipBack cleared, still delivered / finished, logged', !r8.o8.sb && r8.o8.done === true && r8.o8.fin && /delivered again/.test((r8.o8.log || {}).what || ''), JSON.stringify(r8.o8));
   rec('INFO E5 with Cienapps at 8: back on the Capacity Board / week totals like any delivered job still at 8 (until an import says 9)', true, JSON.stringify({ board: r8.o8.board, plan: r8.o8.plan }));

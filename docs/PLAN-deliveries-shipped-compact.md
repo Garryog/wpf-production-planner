@@ -143,3 +143,14 @@ page uses up to 1900 px on a wide screen. A loaded / on-the-road job cannot be m
   the van day columns are wider (about 320 px), so the van grid scrolls sideways inside its panel at 1366 and 1920 px. Phone rows:
   tick · status · ⋯ · WO · rest. Later / rebook rows (with the customer column) stay in one column.
 - **Confirmed:** office and the Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.
+
+## Hotfix, Garry 4 Dec 2026 (after go-live): shipped jobs NEVER show on Deliveries
+Garry: "job shipped is still appearing on delivery page." Live: (a) 8 Aspect Athenry jobs at step 9 on vans in the week of 16 Nov
+(loaded / dispatched / delivered) — that week was never closed; (b) 6 jobs set to 9 by hand while booked this week, no driver tick
+(shown with 📦 by the old exception); (c) ~14 jobs at 9 / 11, no van, delivered in the pool, never closed.
+New rule (replaces the round-1 / E exceptions): a job on the 📦 Shipped tab, or at Cienapps 9 / 10 / 11 and not brought back, never
+shows on Deliveries — booked, loaded, on the road or delivered, in any week; driver run, floor screen, prints, export and counts
+follow. Display only — nothing wiped. Delivered by the driver but NOT shipped (Cienapps still 7 / 8) stays green on its van until the
+week is closed, as before. 🔒 Close week still files the hidden ones for their week (delivered → "delivered", otherwise "shipped —
+not ticked" / "shipped from Deliveries by …"), clears van / day, no rebook; a past week holding only hidden bookings keeps its tab so
+it can be closed. Delivered-in-the-pool jobs with no delivered time are filed by the first week closed, as before.
