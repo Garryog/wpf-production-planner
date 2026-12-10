@@ -44,7 +44,7 @@ const facts = (p, wos) => p.evaluate(wos => Object.fromEntries(wos.map(wo => {
   return [wo, { step: o.step || '', cien: o.cienStep || '', sh: !!o.shippedAt, shs: o.shippedStep || '', hold: !!o.cienHold, hand: o.stepHand ? o.stepHand.from + '→' + o.stepHand.to : '',
     back: o.shipBack ? (o.shipBack.cs || '?') : '', delv: !!o.delv, veh: o.delVeh || '', day: o.delDay || '', wk: o.delWk || '', storeAt: !!o.storeAt, procAt: o.procAt || '',
     origStep: origStep[wo], fin: woFinished(o), board: boardOrders().includes(o), plan: planOrders().includes(o), onDel: delAll().includes(o),
-    need: listsNeeded().includes(o), needSoon: listsNeeded(true).includes(o), chg: changes().includes(o), shipD: !!o.delShipD }];
+    need: listsNeeded().includes(o), needSoon: listsNeeded(true).includes(o), chg: changes().includes(o), ahead: aheadRows().some(x => x.wo === wo), shipD: !!o.delShipD }];
 })), wos);
 // lists: which are live / finished / parked and which queue they are in
 const listFacts = p => p.evaluate(() => Object.fromEntries(lists().map(l => [l.name, { wos: (l.wos || []).join(','), fin: listFinished(l), parked: listParked(l), work: workLists().includes(l), sawDone: !!listDone(l.id).saw, fitDone: !!listDone(l.id).fit }])));
@@ -146,9 +146,9 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
           sawTodo: L.filter(n => saw.todo.includes(n)).join(','), sawAhead: L.filter(n => saw.ahead.includes(n)).join(','), sawPrint: L.filter(n => saw.print.includes(n)).join(','),
           sawBadge: saw.badges[wo] || '', stoTodo: L.filter(n => sto.todo.includes(n)).join(','), stoPrint: L.filter(n => sto.print.includes(n)).join(','), dashSaw: L.filter(n => saw.dash.sawOpen.includes(n)).join(','), dashFit: L.filter(n => saw.dash.fitOpen.includes(n)).join(','),
           driver: inTxt(drv.txt), floor: inTxt(flr.txt), pm: inTxt(pm.txt), pre: inTxt(pre.txt), preBadge: pre.badges[wo] || '', dash: inTxt(dash.txt),
-          exportList: o.chg };
+          exportList: o.chg, ahead: o.ahead };
       }
-      matrix[label] = { m, badges: { del: of.delBadge, list: of.listBadge }, libHead: of.libHead, lists: lf };
+      matrix[label] = { m, badges: { del: of.delBadge, list: of.listBadge }, libHead: of.libHead, lists: lf, exportTxt: of.exportTxt };
       return matrix[label];
     };
     const steps = [];
@@ -222,10 +222,13 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
     info('Q1 A on PM / Pre-production / Management screens', JSON.stringify({ pm: a.pm, pre: a.pre, preBadge: a.preBadge, dash: a.dash }));
     rec('Q1 step badge on the Shipped tab follows (A = JOB SHIPPED)', a.shipBadge === '' || a.shipBadge === ST[9], a.shipBadge);
     // Q4 backwards
-    const hb = s9.m.Hb;
+    const hb = s9.m.Hb, s9ExportTxt = s9.exportTxt || '';
     rec('Q4 H file 8 → 6: planner keeps 8 (nothing moves back)', hb.step === ST[8] && hb.board === ST[8], JSON.stringify(hb));
     rec('Q4 H: preview flags "planner is ahead"', (r9.plan.sd || []).some(x => x.startsWith(J.Hb)), JSON.stringify(r9.plan.sd));
-    rec('Q4 H: the preview says "stays on the Export Changes list" — is it actually on Export Changes?', hb.exportList, 'origStep=' + hb.origStep + ' step=' + hb.step);
+    // round 4 (Garry 10 Dec, F3): the job is on the "Planner is ahead of Cienapps" panel (aheadRows), not a Changes This Session line
+    rec('Q4 H: the preview says "listed on Export Changes" — it is on the "Planner is ahead of Cienapps" panel (aheadRows)', hb.ahead, 'origStep=' + hb.origStep + ' step=' + hb.step + ' cien=' + hb.cien);
+    rec('Q4 H: …and NOT also a Changes This Session line (never on two panels)', !hb.exportList, 'chg=' + hb.exportList);
+    rec('Q4 H: the Export Changes screen shows it under "Planner is ahead of Cienapps"', /Planner is ahead of Cienapps[\s\S]*WO-7008-1/.test(s9ExportTxt), (s9ExportTxt.match(/Planner is ahead[^\n]*/) || ['(no panel)'])[0]);
     // Q5 on hold
     const i9 = s9.m.I;
     rec('Q5 I on hold (12): off board, off Deliveries, its list parked off the saw', i9.hold && i9.board === '—' && !i9.del && !i9.sawTodo, JSON.stringify(i9));
@@ -274,7 +277,8 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
     }
     const s11 = matrix['import 11'];
     const g = s11.m.G;
-    rec('Q7 G (blank Cienapps step, 11 imports): ever drops off the board?', g.board === '—', JSON.stringify(g));
+    // round 4: Garry has not decided (ROADMAP open question) — documented, not judged: a blank Cienapps step never moves the job
+    info('Q7 G (blank Cienapps step, 11 imports): stays on the board at its last step — by design, pending Garry', JSON.stringify({ step: g.step, cien: g.cien, board: g.board, sawTodo: g.sawTodo, ahead: g.ahead }));
     info('Q7 G everywhere', JSON.stringify(g));
     rec('Q1 E (hand 9, Cienapps 8 all along): still on Export Changes after the last import', s11.m.E.exportList, String(s11.m.E.origStep));
     rec('Q1 B (shipped on van this week): still on the van until Close week', /van/.test(s11.m.B.del), s11.m.B.del);
