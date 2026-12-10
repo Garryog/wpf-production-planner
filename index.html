@@ -8946,7 +8946,12 @@ function listParked(l){
   const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));
   return ws.some(o=>o&&isOnHold(o))&&ws.every(o=>!o||isOnHold(o)||woFinished(o));
 }
-function workLists(){return lists().filter(l=>!listParked(l));}
+/* health 10 Dec (Garry: "the job shipped work orders need to fall off these pages"): every tagged job is shipped / delivered
+   (woFinished) — nothing left to cut or pick. Only this case: a list with no WO signed off on both sides is untouched (DONE tab as before). */
+function listShipOff(l){const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));return ws.some(o=>o)&&ws.every(o=>!o||woFinished(o));}
+// a shipped job's list leaves TO DO / work ahead / prints / sheets / tiles; a side already signed off stays on DONE (Undo works). List data never changed.
+function listOpenSide(l,m){return !listShipOff(l)||!!listDone(l.id)[m];}
+function workLists(){return lists().filter(l=>!listParked(l)&&(!listShipOff(l)||(d=>!!(d.saw||d.fit))(listDone(l.id))));}
 let lstShowFin=false; // library: completed lists hidden unless asked for
 function listsNeeded(soon){ // WOs with NO cutting list tagged. soon = true: only those the floor is waiting on (on the delivery board, due inside the lead time, or at steps 5-8) — the saw / stores line and the Today / Management tiles; default: every live job (s26)
   const tagged=new Set();lists().forEach(l=>(l.wos||[]).forEach(w=>tagged.add(w)));
@@ -9471,7 +9476,7 @@ function sheetNeedBox(title,sub,r){
 function sheetNeedHTML(){
   // A cut-by date on a weekend / bank holiday has to be cut on the working day before it: so "today" runs up to the
   // day before the next working day, and "next working day" up to the day before the one after.
-  const t=todayLocal(),nx=nextWorkDay(t),nx2=nextWorkDay(nx),ls2=workLists().filter(l=>!lsWaitCheck(l)),tEnd=cutTodayEnd(t);
+  const t=todayLocal(),nx=nextWorkDay(t),nx2=nextWorkDay(nx),ls2=workLists().filter(l=>!lsWaitCheck(l)&&listOpenSide(l,'saw')),tEnd=cutTodayEnd(t);
   const a=sheetNeed(ls2,'',tEnd,{cutSince:t}),b=sheetNeed(ls2,nx,addDayISO(nx2,-1),{cutSince:t});
   const short=iso=>new Date(iso+'T12:00:00').toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
   return `<div class="sn-wrap">${sheetNeedBox('today','incl. overdue'+(tEnd>t?' + cut-by to '+short(tEnd)+' (not a working day)':''),a)}${sheetNeedBox('next working day',new Date(nx+'T12:00:00').toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'}),b)}</div>
@@ -9673,8 +9678,8 @@ function renderWorkList(app,mode){
   const todayISO=todayLocal();
   const srtDue=(a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999');
   const relRows=l=>listHoldRows(l,mode,'rel').length;
-  const open=rel.filter(l=>!listDone(l.id)[mode]||relOpen(l,mode)).sort(srtDue);
-  const closed=rel.filter(l=>listDone(l.id)[mode]&&!relOpen(l,mode)).sort((a,b)=>String(listDone(b.id)[mode].at).localeCompare(String(listDone(a.id)[mode].at)));
+  const open=rel.filter(l=>(!listDone(l.id)[mode]||relOpen(l,mode))&&!listShipOff(l)).sort(srtDue);
+  const closed=rel.filter(l=>listDone(l.id)[mode]&&(!relOpen(l,mode)||listShipOff(l))).sort((a,b)=>String(listDone(b.id)[mode].at).localeCompare(String(listDone(a.id)[mode].at)));
   // The bench sees TODAY's work plus anything not cleared from past days — nothing else.
   const dueNow=open.filter(l=>dueToday(l,todayISO));                              // cut/pick by today, incl. overdue + cut-by on the non-working days ahead
   const upcoming=open.filter(l=>listDeadline(l)&&!dueToday(l,todayISO));           // later days — hidden unless peeked
@@ -10201,9 +10206,9 @@ function renderDash(app){
   const loadedNotGone=all.filter(o=>st(o)==='load');
   const missed=gone.filter(o=>st(o)!=='deliv');
   const val=a=>a.reduce((s,o)=>s+(+o.value||0),0);
-  const sawOpen=workLists().filter(l=>(l.saw||0)>0&&!listDone(l.id).saw);
+  const sawOpen=workLists().filter(l=>(l.saw||0)>0&&!listDone(l.id).saw&&!listShipOff(l));
   const sawDone=workLists().filter(l=>(l.saw||0)>0&&listDone(l.id).saw);
-  const fitOpen=workLists().filter(l=>(l.fit||0)>0&&!listDone(l.id).fit);
+  const fitOpen=workLists().filter(l=>(l.fit||0)>0&&!listDone(l.id).fit&&!listShipOff(l));
   const fitDone=workLists().filter(l=>(l.fit||0)>0&&listDone(l.id).fit);
   const needed=listsNeeded(true);
   const srt=(a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999');
@@ -13587,7 +13592,8 @@ const RDY_LBL={green:'READY',amber:'PART READY',red:'NOT READY'};
 /* ---------- Waiting on material: per-row holds, released by Saw, Stores, Office or Production ---------- */
 function allHolds(modes,st){
   const out=[];
-  lists().forEach(l=>Object.entries(holdsOf(l.id)).forEach(([k,v])=>{if(modes.includes(v.m)&&(!st||v.st===st)&&!(v.st==='hold'&&rowTicked(l.id,k)))out.push({l,k,v});}));
+  // health 10 Dec: a shipped job's list — its waiting rows don't count (nothing changed; they come back if the job is brought back)
+  lists().forEach(l=>!listShipOff(l)&&Object.entries(holdsOf(l.id)).forEach(([k,v])=>{if(modes.includes(v.m)&&(!st||v.st===st)&&!(v.st==='hold'&&rowTicked(l.id,k)))out.push({l,k,v});}));
   return out;
 }
 function holdRows(l,keys,mode,by){
@@ -14114,7 +14120,7 @@ function wlPrintEnd(days){
 function workListFor(mode,days){
   const end=wlPrintEnd(days);
   return workLists().filter(l=>(mode==='saw'?l.saw:l.fit)>0&&!(mode==='saw'&&lsWaitCheck(l))) // never an unchecked list on the saw's paper either
-    .filter(l=>!listDone(l.id)[mode]||relOpen(l,mode))
+    .filter(l=>(!listDone(l.id)[mode]||relOpen(l,mode))&&!listShipOff(l))
     .filter(l=>{const d=listDeadline(l);return d&&d<=end;})
     .sort((a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999'));
 }
