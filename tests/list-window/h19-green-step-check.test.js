@@ -61,7 +61,7 @@ const GREEN = 'rgb(45, 158, 84)';
     // Deliveries cards
     await p.evaluate(() => { showTab('d'); render(); }); await sleep(400);
     const dc = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.dchip[data-dw]')].map(c => [c.dataset.dw,
-      { ok: c.classList.contains('lst-ok'), sh: getComputedStyle(c).boxShadow, stp: (c.querySelector('.dchip-top .stp-b') || {}).textContent || '' }])));
+      { ok: c.classList.contains('lst-ok'), sh: getComputedStyle(c).boxShadow, stp: (c.querySelector('.dchip-top .stp-b') || c.querySelector('.stp-b') || {}).textContent || '' /*G: on a one-line row the step has its own column*/ }])));
     rec('1 Deliveries: WO-1 card has the green strip (inside its readiness colour bar)', dc['WO-1'] && dc['WO-1'].ok && dc['WO-1'].sh.includes(GREEN), J(dc['WO-1']));
     rec('1 Deliveries: WO-2 card (list archived) — no green strip', dc['WO-2'] && !dc['WO-2'].ok, J(dc['WO-2']));
     rec('1 Deliveries: WO-6 (photo list) card green', dc['WO-6'] && dc['WO-6'].ok, J(dc['WO-6']));

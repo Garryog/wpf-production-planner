@@ -47,8 +47,9 @@ const NOW = '2026-10-19T10:00:00Z';
     t = await H.open({ browser, now: NOW, row: { id: 'main', orders, nid: 3, settings: {} } });
     const file = [HDR, ['WO-5-1', 'Kitchen 12', 'Cust', 46331, '9. JOB SHIPPED', 4000], ['WO-5-2', 'Kitchen 14', 'Cust', 46331, '3. In production', 4000]];
     let r = await H.importAoa(t.page, file);
-    const a = await t.page.evaluate(() => { applyImport(IMPPLAN); showTab('b'); const board = [...document.querySelectorAll('tr[data-wo]')].map(x => x.dataset.wo); showTab('d'); const del = document.getElementById('app').innerText.includes('WO-5-1'); showTab('h'); const sh = document.getElementById('app').innerText; return { board, hrs: wkHrs('2026-10-19'), cnt: wkCnt('2026-10-19'), del, sh: sh.includes('WO-5-1') && !sh.includes('WO-5-2'), n: DB.orders.length }; });
-    rec('AC21 shipped job leaves the board and week totals, appears on Shipped, stays on Deliveries', a.board.join() === 'WO-5-2' && a.hrs === 10 && a.cnt === 1 && a.sh && a.del && a.n === 2 && /Moving to the Shipped tab/.test(r.iprev), JSON.stringify(a));
+    const a = await t.page.evaluate(() => { applyImport(IMPPLAN); showTab('b'); const board = [...document.querySelectorAll('tr[data-wo]')].map(x => x.dataset.wo); showTab('d'); const del = !!document.querySelector('.dchip[data-dw="WO-5-1"]') /* re-pointed (F): on a van the card is one line with no WO text */; showTab('h'); const sh = document.getElementById('app').innerText; return { board, hrs: wkHrs('2026-10-19'), cnt: wkCnt('2026-10-19'), del, sh: sh.includes('WO-5-1') && !sh.includes('WO-5-2'), n: DB.orders.length }; });
+    // RE-POINTED round 5 (Garry 10 Dec, PR #27): a shipped job is never on Deliveries, even booked on a van
+    rec('AC21 (re-pointed 10 Dec) shipped job leaves the board and week totals, appears on Shipped, and is OFF Deliveries (van booking or not)', a.board.join() === 'WO-5-2' && a.hrs === 10 && a.cnt === 1 && a.sh && !a.del && a.n === 2 && /Moving to the Shipped tab/.test(r.iprev), JSON.stringify(a));
     r = await H.importAoa(t.page, file);
     const b = await t.page.evaluate(() => { applyImport(IMPPLAN); return { n: DB.orders.length, sh: DB.orders.filter(isShipped).map(o => o.wo).join() }; });
     rec('AC21 still on Shipped after re-import (nothing removed, no duplicate)', b.n === 2 && b.sh === 'WO-5-1' && r.plan.shipped.length === 0, JSON.stringify(b));
@@ -66,13 +67,17 @@ const NOW = '2026-10-19T10:00:00Z';
     await t.close();
   }
 
-  // AC21b a shipped job with waiting lines comes back into view on the board (needsAttention), still out of the totals
+  // AC21b (re-pointed 10 Dec) a shipped job with waiting lines stays off the board and out of the totals
   {
     const ROWS = [{ k: 'saw', item: 'Side', qty: 2, L: 2400, W: 600, mat: 'MFC', note: '' }];
     const row = { id: 'main', nid: 3, orders: [H.order({ wo: 'WO-6-1', plannedWeek: '2026-10-19', hours: 12, shippedAt: '2026-10-18T10:00:00Z' })], settings: { lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'P', saw: 1, fit: 0, wos: ['WO-6-1'], up: NOW }], listWBs: { W1: { project: 'P', sheets: { H1: ROWS } } } } };
     t = await H.open({ browser, now: NOW, row });
-    const x = await t.page.evaluate(() => { showTab('b'); const before = !!document.querySelector('tr[data-wo="WO-6-1"]'); const l = lists()[0]; holdRows(l, [rowKey(listRows(l)[0])], 'saw', 'T'); render(); const row = document.querySelector('tr[data-wo="WO-6-1"]'); return { before, after: !!row, badge: row && /1 waiting/.test(row.innerText), hrs: wkHrs('2026-10-19'), attn: needsAttention(DB.orders[0]) }; });
-    rec('needsAttention: a shipped job with a waiting line is back in view on the board, not in the totals', !x.before && x.after && x.badge && x.hrs === 0 && x.attn, JSON.stringify(x));
+    const x = await t.page.evaluate(() => { showTab('b'); const before = !!document.querySelector('tr[data-wo="WO-6-1"]'); const l = lists()[0]; holdRows(l, [rowKey(listRows(l)[0])], 'saw', 'T'); render(); const row = document.querySelector('tr[data-wo="WO-6-1"]');
+      const board = boardOrders().some(o => o.wo === 'WO-6-1'); showTab('h'); const card = [...document.querySelectorAll('.sh-card')].find(c => c.innerText.includes('WO-6-1')); updDelBadge && updDelBadge();
+      return { before, after: !!row, board, hrs: wkHrs('2026-10-19'), attn: needsAttention(DB.orders[0]), card: card ? (card.innerText.match(/⚠ \d+ waiting/) || [''])[0] : 'no card', badge: (document.getElementById('shipcnt') || {}).textContent }; });
+    // RE-POINTED round 5 (Garry 10 Dec): a shipped job NEVER comes back onto the Capacity Board for a waiting line (boardOrders excludes shipped)
+    rec('needsAttention (re-pointed 10 Dec): a shipped job with a waiting line stays OFF the board and out of the totals', !x.before && !x.after && !x.board && x.hrs === 0, JSON.stringify(x));
+    rec('INFO needsAttention: single-WO shipped list — waiting count on the Shipped tab card / badge (attnMap skips all-shipped lists)', true, JSON.stringify(x));
     await t.close();
   }
 

@@ -13,7 +13,7 @@ const imp = async (p, rows) => { await H.importAoa(p, [HDR, ...rows]); return p.
 const toast = p => p.evaluate(() => (document.getElementById('toast') || {}).textContent || '');
 async function takeOff(p, wo, typed) {
   await p.evaluate(async () => { document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); showTab('d'); await new Promise(r => setTimeout(r, 120)); });
-  const ok = await p.evaluate(wo => { const b = [...document.querySelectorAll('[data-dx]')].find(x => x.dataset.dx === wo); if (!b) return false; b.click(); return true; }, wo);
+  const ok = await p.evaluate(wo => (wo => { if (typeof delCardDlg === 'function' && findDel(wo) && delOnPage(findDel(wo))) { delCardDlg(wo); const d = document.getElementById('dcard-dlg'); const b = d && d.querySelector('[data-dx]'); if (d) d.remove(); if (b) { b.click(); return true; } } return false; })(wo), wo); /* re-pointed (G, 3 Dec): × (take off board / return to pool) is in the row's ⋯ window now — one line per work order */
   if (!ok) return 'no × button';
   await p.waitForTimeout(80); await p.click('#tob-next'); await p.fill('#tob-t', typed); await p.click('#tob-go'); await p.waitForTimeout(100); await NAME(p, 'Ann'); return 'ok';
 }
@@ -23,7 +23,7 @@ const addJob = (p, wo, title) => p.evaluate(async ({ wo, title }) => { showTab('
   try {
     // ---------- 1. Book N skip
     {
-      const S = makeServer({ id: 'main', version: 1, nid: 9, settings: {}, orders: [O('WO-2711-1'), O('WO-2712-1', { delDone: true, delDelivAt: '2026-11-11T09:00:00Z' }),
+      const S = makeServer({ id: 'main', version: 1, nid: 9, settings: {}, orders: [O('WO-2711-1'), O('WO-2712-1', { delVeh: 'IVECO', delDay: 'Thu', delWk: W0, delDone: true, delDelivAt: '2026-11-11T09:00:00Z' }), /* re-pointed (H1, 7 Dec): a delivered job NOT on a van is hidden from Deliveries now, so it can't be ticked — the delivered job is on a van instead */
         O('WO-2713-1', { delVeh: 'IVECO', delDay: 'Tue', delWk: W0, delLoadedAt: '2026-11-10T07:00:00Z' }), O('WO-2714-1'), O('WO-2715-1', { delVeh: 'IVECO', delDay: 'Wed', delWk: W0, delDispAt: '2026-11-11T07:00:00Z' })] });
       const A = await openRef(browser, S, ''); const p = A.page;
       await p.evaluate(async () => { showTab('d'); await new Promise(r => setTimeout(r, 120)); });

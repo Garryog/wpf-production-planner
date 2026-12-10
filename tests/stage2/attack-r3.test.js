@@ -12,7 +12,7 @@ const L = { 5: '5. WORK ORDER PROCESSED', 6: '6. JOB CUT COMPLETE', 7: '7. ASSEM
   const { DAY, WK } = await probe.page.evaluate(() => ({ DAY: floorDays()[0], WK: get8Wks()[0] }));
   await probe.close();
   const J = (wo, x) => H.order(Object.assign({ wo, value: 4000, hours: 7, hoursEstimated: true, hoursSrc: 'est', plannedWeek: WK, dueDate: '2026-11-02', step: L[5], customer: 'Cust-' + wo.replace(/\W/g, ''), title: 'Title-' + wo.replace(/\W/g, '') }, x || {}));
-  const viewText = (P, role, tab) => P.page.evaluate(([role, tab]) => { ROLE = role; ls.set('wpfPin_' + role, '9000'); if (role === 'driver') { ls.set('wpfDrvName', 'Dan'); ls.set('wpfDrvVeh', 'VOLVO'); ls.set('wpfDrvDay', floorDays()[0]); } if (tab) showTab(tab); else render(); return document.getElementById('app').textContent; }, [role, tab]);
+  const viewText = (P, role, tab) => P.page.evaluate(([role, tab]) => { ROLE = role; ls.set('wpfPin_' + role, '9000'); if (role === 'driver') { ls.set('wpfDrvName', 'Dan'); ls.set('wpfDrvVeh', 'VOLVO'); ls.set('wpfDrvDay', floorDays()[0]); } if (tab) showTab(tab); else render(); return document.getElementById('app').textContent + ' ' + [...document.querySelectorAll('#app .dchip[data-dw]')].map(c => '[card ' + c.dataset.dw + ']').join(' '); }, [role, tab]); // re-pointed (F, 1 Dec): a one-line van card has no WO text — its card (data-dw) counts as "seen"
 
   // ---- A. on hold out of sight everywhere; a LOADED held job stays on Deliveries / floor / driver run
   {
