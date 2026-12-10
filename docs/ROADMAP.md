@@ -537,3 +537,18 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   Changes Excel). Ticking DELIVERED on a job not on a van: the toast says it is off Deliveries and on the 📦 Shipped tab, with a 10 s
   ↩ Undo. The 📦 Shipped tab lists it under "✓ Delivered — not yet shipped in Cienapps" with ↩ Back to Deliveries (back in To plan,
   marked "brought back — rebook"). Before (and on main): a delivered tick never showed on Export Changes.
+- **(Garry 10 Dec)** "can you check that the cutting list and the delivery pages are updating with the steps from the import for
+  cienapps. the job shipped work orders need to fall off these pages." Tester traced it (tests/stage2/step-follow.test.js). Garry's
+  answers: "1. yes [saw/stores fix into the Deliveries branch]. 2. To plan. 3. yes [keep shipped, list on Export Changes as a mismatch]".
+  - **1.** A cutting list whose tagged jobs are ALL shipped / delivered leaves Saw and Stores TO DO / work ahead, "Print today" /
+    "Next 3 days", the sheets-needed panel, the Management tiles and the "waiting on material" counts. A side already signed off
+    stays on DONE. Part-shipped lists stay (shipped chips say JOB SHIPPED); ↩ Back to board makes the list live again at once.
+    List data is never changed; still in the Lists library under "show finished". Lists with no WO behave as before.
+  - **2.** A job released from ON HOLD goes back on 🚚 Deliveries in **To plan** on the import that releases it (step 6/7/8, or it
+    was on Deliveries when it went on hold). The old van / day is not restored; if it had one the row says
+    "⏸ back from hold — was <van · day> — rebook".
+  - **3.** A step going backwards in Cienapps (8 → 6, shipment reversed 9 → 7): the planner keeps its step (a shipped job stays
+    shipped). Export Changes lists it under "⬆ Planner is ahead of Cienapps — set these steps in Cienapps" (also a sheet
+    "Ahead of Cienapps" in the Changes Excel) until an import brings the same step or later. Never listed twice (Changes This
+    Session step line / Delivered list win). The import preview flags "shipment reversed in Cienapps".
+  - Also merged (7 Dec fix): an import flags a NEW job with a blank Cienapps step "no Cienapps step — check in Cienapps".
