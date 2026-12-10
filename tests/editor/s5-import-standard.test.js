@@ -4,6 +4,7 @@
 // and door rows with no description (named from the "Doors FU" heading). Then the same workbook through the real upload:
 // what reaches the tables, the saw and the office list. Fake Supabase only. Run: node tests/editor/s5-import-standard.test.js
 const fs = require('fs'), path = require('path');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const ROOT = path.join(__dirname, '..', '..');
 const XLSX = require(path.join(ROOT, 'xlsx.full.min.js'));
 const FX = path.join(ROOT, 'tests', 'fixtures'), FILE = 'cutting-list-customer-b-standard.xlsx';
@@ -51,7 +52,7 @@ const { H: HH, D } = F;
 const waitFor = async (pg, fn, ms = 5000) => { for (let i = 0; i < ms / 100; i++) { if (await pg.evaluate(fn)) return true; await F.sleep(100); } return false; };
 (async () => {
   const browser = await HH.chromium.launch();
-  const S = F.makeServer(F.v2Row());
+  const S = F.makeServer(bookRow(F.v2Row()));
   F.seedList(S, 'L1', { name: 'House 1' });
   const o = await F.dev(browser, S, 'office');
   await o.page.evaluate(() => { window.prompt = (m, d) => /PIN/.test(m) ? '7777' : 'Tester'; window.confirm = () => true; setWho('Ann'); });

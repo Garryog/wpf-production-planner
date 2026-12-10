@@ -501,6 +501,24 @@ house until the next import) — to be closed in this release.
   everywhere the WO shows; a shipped job drops off the table and the rest renumber; shipped rows behind a "Show shipped (n)" link.
 - **Build order (Garry 26 Nov):** 1) coded work orders, 2) sequence numbers, 3) Saw and Stores day buttons + missed lists.
 
+### 2 Dec 2026 (Garry) — Saw and Stores: scheduled jobs only (branch feature/saw-stores-scheduled, plan docs/PLAN-saw-stores-scheduled.md)
+Garry: "we need to clean out the saw and stores pages. we need to start clean. any jobs that are at shipped stage should not appear
+on these pages." … "Jobs only appear on saw and store page when they are scheduled for delivery. Only other time is when a job is
+sent directly to saw." Stores: "same as saw. only jobs that are scheduled for delivery."
+- **Scheduled = booked on a van AND a day** on 🚚 Deliveries (any week). Ticked 🚚 but still in "To plan" does NOT count.
+- **Sent directly** (Cutting Lists → ➜ Send) = on BOTH Saw and Stores straight away, booked or not, until finished.
+- **Shipped jobs never show** on Saw / Stores (TO DO, Work ahead, DONE, WAITING, sheets, prints, Management tiles).
+- Snag lists with a deliver-by date: unchanged. Work already started on a side (ticked / waiting / released / signed off) stays
+  while the job is live, so nothing started vanishes. A booking taken off a van with nothing started: the list leaves again.
+- Bench dates come from the van booking (cut by = the day before the earliest van day); old due dates of shipped houses ignored.
+- No "Start clean" button; no data changed or deleted. Live numbers on 2 Dec: 174 lists on Saw/Stores today → about 15 booked + 1 sent.
+- Go-live: reload every Saw / Stores screen (old tabs keep the old view until reloaded).
+- Built 2 Dec (Coder): a booking taken off a van with nothing started on that side → the list leaves that page; anything started
+  (ticked / waiting / released / signed off) → it stays on that side while the job is live. ➜ Send is on every unsent live list
+  (was drafts only). The saw's amber "n jobs waiting for a cutting list" line is gone (booked jobs only, the red box). Full suite:
+  10,731 pass / 236 fail (main 10,678 / 236), nothing newly failing. Open for Garry: snag lists keep the old rule even on a
+  shipped house; a list signed off long ago on a job that never ships in the planner stays in DONE.
+
 ### Deliveries: shipped jobs off, one-line van cards (Garry 30 Nov / 1 Dec 2026) — plan docs/PLAN-deliveries-shipped-compact.md
 Garry (30 Nov): "completed and shipped jobs cannot appear on the deliveries pages… they are clogging the deliveries page" and
 "when the work orders are placed on the vehicle we need to really condense the card: location, customer and title is all that

@@ -361,7 +361,7 @@ const donep = p => p.evaluate(() => { const d = document.querySelector('.me-dov'
 
     // ---- (round 5) two P-numbers for one house: flagged on the saw and stores cards and in either P-job's list window
     {
-      const r2 = X.v2Row(); const pj = wo => H.order({ wo, customer: 'Aderrig Homes', pid: 'P1', floor: 'T09', unit: '77', title: 'HOUSE TYPE K', step: 'Planner WO', dueDate: '2026-10-22', origDueDate: '2026-10-22', log: [{ at: '2026-10-21T08:00:00Z', by: 'Op', what: 'Work order created with a typed cutting list' }] });
+      const r2 = X.v2Row(); const pj = wo => H.order({ wo, customer: 'Aderrig Homes', pid: 'P1', floor: 'T09', unit: '77', title: 'HOUSE TYPE K', step: 'Planner WO', dueDate: '2026-10-22', origDueDate: '2026-10-22', delv: true, delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-10-19', log: [{ at: '2026-10-21T08:00:00Z', by: 'Op', what: 'Work order created with a typed cutting list' }] }); // (2 Dec) booked on a van — Saw / Stores show booked work only
       r2.orders.push(pj('P-1001'), pj('P-1002'));
       const S2 = X.makeServer(r2);
       X.F3.seedList(S2, 'LP1', { wos: ['P-1001'], name: 'House 77 A' }); X.F3.seedList(S2, 'LP2', { wos: ['P-1002'], name: 'House 77 B' });

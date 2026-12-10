@@ -123,7 +123,12 @@ const setPrompt = (p, v) => p.evaluate(v => { window.prompt = () => v; }, v);
       const T = () => document.getElementById('app').innerText.replace(/\d{1,2}:\d{2}(:\d{2})?/g, 'hh:mm').replace(/📦 Items sent/g, '').replace(/\s+/g, ' ').trim();
       for (const tb of tabs) { showTab(tb); await W(120); o['office:' + tb] = T(); }
       showTab('b');
-      for (const r of roles) { ls.set('wpfPin_' + r, pins()[r]); ROLE = r; render(); await W(120); o[r] = T(); }
+      for (const r of roles) { ls.set('wpfPin_' + r, pins()[r]); ROLE = r; render(); await W(120);
+        // ALLOWED DIFFERENCE (Garry 2 Dec — Saw / Stores show scheduled work only): saw / stores read with that ONE rule set aside
+        // (every list counts as on the bench) and an empty page's new wording put back; everything else must still match
+        if ((r === 'saw' || r === 'stores') && typeof listOnBench === 'function') { const ob = listOnBench; window.listOnBench = () => true; render(); await W(60);
+          document.querySelectorAll('#app .wl-empty').forEach(e => { e.textContent = 'Nothing to ' + (r === 'saw' ? 'cut' : 'pick') + ' for today — all clear ✓'; }); o[r] = T(); window.listOnBench = ob; continue; }
+        o[r] = T(); }
       ROLE = 'office'; render(); return o; }, { roles: ROLES, tabs: TABS });
     out.__errs = errs;
     await t.close(); return out;
