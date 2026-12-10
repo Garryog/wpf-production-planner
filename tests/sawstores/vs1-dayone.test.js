@@ -59,5 +59,5 @@ const SPREAD = { cut: { shipped: 4, booked: 3, unbooked: 5 }, got: { shipped: 1,
   info('day one: saw cards on screen (TO DO + work ahead, DONE excluded)', r.sawCards);
   rec('no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
   await saw.close(); await browser.close();
-  const f = res.filter(x => !x).length; console.log(f ? 'FAILED ' + f + '/' + res.length : 'ALL PASS ' + res.length + '/' + res.length); process.exit(f ? 1 : 0);
+  const f = res.filter(x => !x).length; console.log((res.length - f) + ' passed, ' + f + ' failed'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error('FAIL crashed', e); process.exit(1); });

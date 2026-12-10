@@ -291,5 +291,5 @@ const chips = p => p.evaluate(() => { showTab('l'); render(); const o = {}; docu
     await saw.close();
   }
   await browser.close();
-  const f = res.filter(x => !x).length; console.log(f ? 'FAILED ' + f + '/' + res.length : 'ALL PASS ' + res.length + '/' + res.length); process.exit(f ? 1 : 0);
+  const f = res.filter(x => !x).length; console.log((res.length - f) + ' passed, ' + f + ' failed'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error('FAIL crashed', e); process.exit(1); });
