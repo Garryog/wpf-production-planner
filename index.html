@@ -5032,9 +5032,9 @@ function delivSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Uni
    every job whose planner step is further on than the step the last Cienapps import brought (cienStep) — set by hand, or
    Cienapps went backwards (8 → 6, 9 → 7). Worked out live, nothing stored: a line drops off by itself when an import brings
    the same step or later, or the planner step is changed back. Not repeated here when the step is already a line on
-   "Changes This Session" (step was ≠ step now) or the job is on the Delivered list. P-numbers, hand jobs, on-hold jobs and
+   "Changes This Session" (step was ≠ step now) or the job is on the Delivered / Processed list. P-numbers, hand jobs, on-hold jobs and
    jobs with no Cienapps step are left out. */
-function aheadRows(){const dl=new Set(delivCienRows().map(o=>o.wo));
+function aheadRows(){const dl=new Set(delivCienRows().map(o=>o.wo).concat(preCienRows().map(x=>x.o.wo))); // never on two Cienapps lists at once
   return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dl.has(o.wo))return false;
     if(origStep[o.wo]!==undefined&&origStep[o.wo]!==(o.step||''))return false;
     const a=stepRank(String(o.step||'').trim()),b=stepRank(String(o.cienStep||'').trim());
@@ -12805,7 +12805,7 @@ function renderExport(app){
     <button class="btn btn-g" id="btn-xdlv">Download Delivered Excel</button></div>`:'')(delivCienRows())}
   ${(ah=>ah.length?`<div class="exp-panel" id="ahd-exp">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">⬆ Planner is ahead of Cienapps — set these steps in Cienapps (${ah.length})</div>
-    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">The planner's step is further on than the last Cienapps import (set in the planner, or Cienapps went back — e.g. a shipment reversed). The planner keeps its step. Each line drops off by itself when an import brings the same step or later, or if the planner step is changed. Jobs already on Changes This Session or on the Delivered list are not repeated here.</p>
+    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">The planner's step is further on than the last Cienapps import (set in the planner, or Cienapps went back — e.g. a shipment reversed). The planner keeps its step. Each line drops off by itself when an import brings the same step or later, or if the planner step is changed. Jobs already on Changes This Session or on the Delivered / Processed lists are not repeated here.</p>
     <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Planner step</th><th>Set by</th><th>When</th></tr></thead>
       <tbody>${ah.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||'—')}</td><td style="font-size:12px;font-weight:700;color:#14335c">${escA(o.step||'—')}</td><td>${escA(o.aBy||'')}</td><td style="font-size:12px">${escA(o.aAt?new Date(o.aAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
     <button class="btn btn-g" id="btn-xahd">Download Ahead Excel</button></div>`:'')(aheadRows())}
