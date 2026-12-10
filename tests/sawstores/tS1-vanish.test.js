@@ -91,8 +91,13 @@ const reload = p => p.evaluate(async () => { await loadDB(); render(); });
     rec('4b brought back from Shipped and booked again: on the saw', (await on(saw.page, 'LB', 'saw')) === true);
     rec('4c WAITING line on a booked job: on the saw', (await on(saw.page, 'LW', 'saw')) === true);
     await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-W'); o.step = '9. JOB SHIPPED'; render(); });
-    const w = await saw.page.evaluate(() => [allHolds(['saw'], 'hold', true).length, allHolds(['saw'], 'hold').length]);
-    rec('4d …job ships: list and its WAITING row leave the saw (bench holds 0); office holds view keeps the row', w[0] === 0 && w[1] === 1, w.join());
+    // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): PR #28 (now main) decided a shipped job's waiting rows do not count in the
+    // office view either ("they come back if the job is brought back"). What this check protects is kept: the row leaves the saw,
+    // the line is NOT deleted or released (still 'waiting' in the database copy), and it comes back when the job is brought back.
+    const w = await saw.page.evaluate(() => [allHolds(['saw'], 'hold', true).length, allHolds(['saw'], 'hold').length, Object.values(holdsOf('LW')).filter(v => v.st === 'hold').length]);
+    rec('4d …job ships: list and its WAITING row leave the saw (bench holds 0) and the office view (PR #28: 0); the waiting line itself is kept (1)', w[0] === 0 && w[1] === 0 && w[2] === 1, w.join());
+    const wb = await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-W'); o.step = '8. PALLETED'; render(); const r = [allHolds(['saw'], 'hold', true).length, allHolds(['saw'], 'hold').length]; o.step = '9. JOB SHIPPED'; render(); return r; });
+    rec('4d …back to step 8 (still booked): the WAITING row is back on the saw and the office view (1,1)', wb[0] === 1 && wb[1] === 1, wb.join());
     info('4e loaded on the van then put on hold: LH on saw = ' + await on(saw.page, 'LH', 'saw') + ' (parked rule, as main)');
     const lp = await saw.page.evaluate(() => { const l = lists().find(x => x.id === 'LP'); return { on: listOnBench(l, 'saw'), od: listOverdue(l, true), dl: listDeadline(l, true) }; });
     rec('4f booked last week and never delivered: still on the saw, OVERDUE', lp.on === true && lp.od === true, JSON.stringify(lp));

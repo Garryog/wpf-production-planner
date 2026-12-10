@@ -88,7 +88,11 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   const hold = await saw.page.evaluate(() => ({ t: document.getElementById('app').innerText, tab: document.getElementById('wl-tab-hold').innerText }));
   rec('saw WAITING: LH\'s waiting line, not the shipped job\'s (LI, MFC Walnut)', /House LH/.test(hold.t) && !/House LI|MFC Walnut/.test(hold.t) && /WAITING — 1\b/.test(hold.tab), hold.tab);
   const allH = await saw.page.evaluate(async () => { await lsLines(['LI']); return [allHolds(['saw'], 'hold').length, allHolds(['saw'], 'hold', true).length]; }); // LI is finished: its lines load only when opened
-  rec('Lists page view of holds unchanged (both, once LI\'s lines are loaded), bench view 1', allH[0] === 2 && allH[1] === 1, allH.join());
+  // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): PR #28 (now main) leaves a shipped job's waiting rows out of the office
+  // view too, so the office sees LH only (1) — LI (shipped) is not deleted: its waiting line is still in the data (checked below).
+  rec('Lists page view of holds = PR #28 rule (LH only, shipped LI left out), bench view 1', allH[0] === 1 && allH[1] === 1, allH.join());
+  const liKept = await saw.page.evaluate(() => Object.values(holdsOf('LI')).filter(v => v.st === 'hold').length);
+  rec('…LI\'s waiting line is kept in the data (not deleted, not released)', liKept === 1, liKept);
   await saw.page.evaluate(() => { wlShowHold = false; render(); });
   // ---- sheets panel, prints
   const sn = await saw.page.evaluate(() => sheetNeedHTML());
