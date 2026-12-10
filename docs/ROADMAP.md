@@ -48,7 +48,7 @@ Rule: cap each release at one area of the floor. Nothing new is decided until th
 
 ### Decisions 22 Oct 2026 (before Garry's holiday 23 Oct – 2 Nov)
 - Stage 1 go-live waits until Garry is back (3 Nov). Nothing merges to main while he is away; agents plan/build/test on branches.
-- Shipped jobs move OFF the main board to a "Shipped" tab (kept until installation is complete; searchable; a job returns to view when it has follow-ons/snags).
+- Shipped jobs move OFF the main board to a "Shipped" tab (kept until installation is complete; searchable; a job returns to view when it has follow-ons/snags — **replaced 10 Dec 2026 (Garry): a shipped job drops off every other page straight away and never comes back onto the board for a waiting line**).
 - Cutting/fittings lists are the MOST CRITICAL part of the move to the planner. Production Manager must see: structured saving, a database of lists, create a new list, template lists per project (per type), pick a project's list and attach it to a work order — seamless.
 - Templates are created/maintained by the Production Manager and the design office; everyone else picks and attaches.
 - Authority while away: agents may BUILD the cutting-list system on top of the Stage 3 design (new tables, permanent line IDs) following the Architect's plan without further sign-off; Garry reviews plan + build + tests on 3 Nov.
@@ -550,7 +550,7 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   yet shipped (Cienapps 7 / 8) stays until the week is closed. Branch hotfix/deliveries-shipped-always-off.
 - **(Garry 7 Dec)** "all these jobs shipped should not appear on the deliveries page" → a shipped / delivered job that is NOT on a van
   (no day booked) never shows on 🚚 Deliveries, whatever its loaded / on-the-road / delivered ticks (display only — nothing wiped).
-  Jobs on a van are unchanged: they stay on that van until 🔒 Close week. (Before: a job ticked delivered in To plan stayed there for ever.)
+  Jobs on a van are unchanged: they stay on that van until 🔒 Close week (**since 10 Dec this applies only to a job delivered but NOT shipped; a shipped job is never on a van — see 10 Dec**). (Before: a job ticked delivered in To plan stayed there for ever.)
 - **(Garry 7 Dec, follow-up)** "if it is ticked on planner as delivered we need to see it on the export changes so we can update
   cienapps. we should be able to place a job back on the delivery board if a mistake is made" → Export Changes has a new list
   "✓ Delivered in the planner — set 9. JOB SHIPPED in Cienapps" (every Cienapps job ticked delivered — driver or office — while
@@ -589,3 +589,7 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   Management tiles, phone and the chip on Cutting Lists. Display only — no Supabase change, nothing deleted. Day one: the pages
   go from ~174 lists to roughly the booked + sent ones (about 16 on 2 Dec). Plan: docs/PLAN-saw-stores-scheduled.md.
 - **(Garry 10 Dec)** "i can do pulls one by one" — pull requests go to Garry one at a time.
+- **Open questions for Garry (Manager, 10 Dec, PR #28 — not blockers, fix in the next pull request):**
+  1. Driver mid-run: a loaded job set to step 9 (by hand or by an import) vanishes from the driver's phone within 2 minutes, he cannot tick it and the delivery gets no who / when (Close week files it "shipped — not ticked"). Should a shipped job that is already loaded or on the road stay on the driver's phone only, marked 📦, until he ticks it or the week is closed? (Manager recommends yes.) Until then: don't set step 9 or run a Cienapps import while vans are out.
+  2. Scorecard: shipped jobs drop out of "on time this week" while the week is open, and a shipped-not-ticked job counts as late after Close week. Should a job Cienapps says is shipped count as delivered on time? (Manager recommends yes.)
+  3. Items to follow: a shipped job's "waiting on material" rows on a list with no other live job now show nowhere (data kept). Should such a list stay on Saw / Stores for its waiting rows only? (Manager recommends yes.) Live check 10 Dec (read-only): no live job is in this state — the only waiting rows are the two October example lists L201 / L203.
