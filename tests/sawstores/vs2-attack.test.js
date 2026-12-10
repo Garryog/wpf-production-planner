@@ -364,15 +364,16 @@ function seedRepl(S, id, wo, list) { F.seedList(S, id, { wos: [wo], name: 'House
   //    E2: off the van by a date change at import (delRebook mark → "taken off the van — to be rebooked")
   // =====================================================================================================================
   {
-    const row = F.v2Row(); row.orders = [O('WO-E1', BOOK('VOLVO', 'Thu')), O('WO-E2', BOOK('VOLVO', 'Thu'))];
+    const row = F.v2Row(); row.orders = [O('WO-E1', BOOK('VOLVO', 'Thu')), O('WO-E2', BOOK('VOLVO', 'Thu')), O('WO-E4', BOOK('VOLVO', 'Thu'))];
     const S = F.makeServer(row);
     const SENT = { sent_at: '2026-10-20T08:00:00Z', locked: true };
     seedRepl(S, 'E1', 'WO-E1', SENT); seedRepl(S, 'E2', 'WO-E2', SENT);
+    seedRepl(S, 'E4', 'WO-E4');           // E4 (INFO, known gap): booked + saw started, NEVER sent
     const off = await F.dev(browser, S, 'office'), saw = await F.dev(browser, S, 'saw'), st = await F.dev(browser, S, 'stores');
     const why0 = await saw.page.evaluate(() => ({ E1: listBenchWhy(lsList('E1'), 'saw'), E2: listBenchWhy(lsList('E2'), 'saw') }));
     info('E0 booked + sent + started: bench reason before', JSON.stringify(why0));
     const out = {};
-    for (const [id, how] of [['E1', 'hand'], ['E2', 'date change']]) {
+    for (const [id, how] of [['E1', 'hand'], ['E2', 'date change'], ['E4', 'hand']]) {
       const r = await replace(off, S, id, 'House ' + id + ' v2');
       await sleep(2600); await F.send(off.page);
       const nl = D.find(S.db, 'lists', r.id), tt = await toasts(off.page);
@@ -392,10 +393,18 @@ function seedRepl(S, id, wo, list) { F.seedList(S, id, { wos: [wo], name: 'House
       out[id] = o;
       info('E ' + id + ' (off the van by ' + how + ')', JSON.stringify(o));
     }
-    rec('E1a booked + sent list replaced: old archived, new list on the saw via the booking, NOT marked sent (e11ccc1 — booking wins over sent)', out.E1.oldArchived && out.E1.whyBooked === 'booked' && !out.E1.newSent && out.E1.sendCalls === 0, JSON.stringify(out.E1));
-    rec('E1b [MEDIUM] …job then taken off the van BY HAND (dragged to To plan): the replacement (saw had started the old one) STAYS on the saw / stores like the old sent list would have', out.E1.onSawAfter && out.E1.onStAfter, 'why=' + out.E1.whyAfter + ' saw=' + out.E1.onSawAfter + ' stores=' + out.E1.onStAfter + ' chip=' + out.E1.chip);
+    rec('E1a booked + REALLY SENT list replaced (0cb5401): old archived, the replacement IS marked sent (exactly one send call), on the saw AND stores via the booking now', out.E1.oldArchived && out.E1.whyBooked === 'booked' && out.E1.newSent && out.E1.sendCalls === 1 && out.E1.onSawBooked && out.E1.onStBooked, JSON.stringify(out.E1));
+    rec('E1b [MEDIUM] …job then taken off the van BY HAND (dragged to To plan): the replacement (saw had started the old one) STAYS on the saw / stores like the old sent list would have', out.E1.onSawAfter && out.E1.onStAfter && out.E1.whyAfter === 'sent', 'why=' + out.E1.whyAfter + ' saw=' + out.E1.onSawAfter + ' stores=' + out.E1.onStAfter + ' chip=' + out.E1.chip);
     rec('E2 …job taken off the van by a DATE CHANGE (rebook mark): the replacement stays on the saw / stores ("taken off the van — to be rebooked")', out.E2.onSawAfter && out.E2.onStAfter && out.E2.whyAfter === 'rebook', JSON.stringify({ why: out.E2.whyAfter, saw: out.E2.onSawAfter, st: out.E2.onStAfter }));
-    rec('E3 office can see it: the Lists chip of a replacement that left the bench offers ➜ Send', out.E1.onSawAfter || /\|SEND/.test(out.E1.chip || ''), out.E1.chip);
+    rec('E3 office can see it: the Lists chip of a replacement that left the bench (E4: booked, never sent, dragged off the van) offers ➜ Send', (out.E4 || {}).onSawAfter || /\|SEND/.test((out.E4 || {}).chip || ''), (out.E4 || {}).chip);
+    // E4 — remaining gap the Coder reported with 0cb5401 (on record for Garry, NOT a failing check): booked, never sent, saw
+    // started, replaced (A5 rule: booking wins, the replacement is not sent), then the job dragged off the van BY HAND (no rebook
+    // mark) → the replacement leaves the saw / stores until the office presses ➜ Send; the Lists chip offers Send.
+    const e4 = out.E4 || {};
+    info('E4 KNOWN GAP (Low, for Garry): booked + NEVER sent + saw started, replaced, then dragged off the van by hand → replacement ' +
+      (e4.onSawAfter ? 'STILL on the saw' : 'LEAVES the saw') + ' / ' + (e4.onStAfter ? 'still on stores' : 'leaves stores') +
+      ' until the office presses Send; chip ' + (/\|SEND/.test(e4.chip || '') ? 'offers Send' : 'does NOT offer Send'),
+      JSON.stringify({ newSent: e4.newSent, sendCalls: e4.sendCalls, whyBooked: e4.whyBooked, whyAfter: e4.whyAfter, saw: e4.onSawAfter, st: e4.onStAfter, chip: e4.chip }));
     rec('E no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
     await off.close(); await saw.close(); await st.close();
   }

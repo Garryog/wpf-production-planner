@@ -41,6 +41,12 @@ const SPREAD = { cut: { shipped: 4, booked: 3, unbooked: 5 }, got: { shipped: 1,
   });
   const saw = await F.dev(browser, S, 'saw', { now: NOW });
   await saw.page.waitForFunction(() => lsCache().all.length >= 269, null, { timeout: 60000 }).catch(() => {});
+  // (flake fix) the list rows can arrive before their line ticks: wait until the ticked lines of every seeded list are loaded
+  // (each list's 20 lines present, and the 12 "cut" + 4 "got out" lists show as started) before counting — under c8 it
+  // sometimes counted 26 instead of 31. Then wait for two equal counts in a row, so nothing is still arriving.
+  const sawStarted = [...pick.cutShipped, ...pick.cutBooked, ...pick.cutUnbooked].map(i => 'D' + i), fitStarted = [...pick.gotShipped, ...pick.gotBooked, ...pick.gotUnbooked].map(i => 'D' + i);
+  await saw.page.waitForFunction(({ a, b }) => { try { return a.every(id => { const l = lsList(id); return l && listStarted(l, 'saw'); }) && b.every(id => { const l = lsList(id); return l && listStarted(l, 'fit'); }); } catch (e) { return false; } }, { a: sawStarted, b: fitStarted }, { timeout: 60000 }).catch(() => info('ticks: timed out waiting for the line ticks to load'));
+  { let last = -1; for (let i = 0; i < 40; i++) { const n = await saw.page.evaluate(() => lsCache().all.filter(l => !l.tpl && !l.archived && !listParked(l) && listBenchWhy(l, 'saw') && listBenchWhy(l, 'saw') !== 'fin').length); if (n === last) break; last = n; await new Promise(r => setTimeout(r, 250)); } }
   const r = await saw.page.evaluate(() => {
     const L = lsCache().all.filter(l => !l.tpl && !l.archived);
     const by = m => { const o = {}; L.forEach(l => { if (listParked(l)) return; const w = listBenchWhy(l, m); if (w && w !== 'fin') (o[w] = o[w] || []).push(l.id); }); return o; };
