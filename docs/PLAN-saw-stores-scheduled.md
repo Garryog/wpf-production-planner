@@ -143,3 +143,18 @@ change (book the job on a van, or mark the list sent) — listed in the report.
 - A SENT list on a WO not in the planner (hand job, typo) shows — a missing job is not a shipped one; unsent stays hidden.
 - Attach toast says "on the saw and stores queues now" only when it is.
 - **Known limit:** with the lists switch OFF (old mode) there is no Send action, so an unbooked list can only reach the bench by booking.
+
+## Merged onto the shipped-off branch (10 Dec, branch feature/saw-stores-van-or-sent)
+Garry, 10 Dec: "saw/store only see when on a van or when straight to saw button is used" — this plan, unchanged, on top of
+PR #28 (shipped jobs off Saw / Stores). How the two rules meet:
+- `listBenchWhy` order: snag list → **all jobs shipped (`listShipOff`) = never** → booked (live job on a van + day) → taken off
+  the van, to be rebooked → no-WO finished → sent → started. So shipped wins over sent, started and a leftover van booking.
+- `listShipOff` (PR #28) is the one "all shipped" test: at least one tagged job found, every found one `woFinished`. A sent list
+  whose only WO is not in the planner still shows (nothing found = not shipped). `listAllFin` folded into it (Send to site tick).
+- `workLists(mode)` = lists on that bench + (DONE only) a side signed off on a shipped list, shown with "📦 job shipped" instead
+  of Undo (PR #28). TO DO / work ahead / prints / tiles open counts need `listOnBench`. `workLists()` with no mode keeps PR #28's
+  meaning.
+- WAITING: the bench view (`allHolds(..., true)`) keeps rows of lists on that bench only; the Cutting Lists page / office view
+  keeps PR #28's rule (a shipped list's waiting rows don't count). PR #23's "office holds view unchanged" check is re-pointed.
+- Snag lists keep their old rule even when tagged to a shipped house (PR #23's decision, still open for Garry) — PR #28 alone
+  took them off; the Capacity Board / Lists page still ignore their waiting rows (PR #28).

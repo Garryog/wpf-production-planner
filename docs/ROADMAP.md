@@ -579,5 +579,13 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   DELIVERED but not shipped (Cienapps 7 / 8): not on a van → off Deliveries (Shipped tab "✓ Delivered — not yet shipped", Export
   Changes, ↩ Back to Deliveries, 10 s Undo); on a van → stays green until Close week. A shipped job with a "waiting on material"
   line does not come back onto the Capacity Board.
-- **(Garry 10 Dec) NEXT pull request (not built yet):** "saw/store only see when on a van or when straight to saw button is used".
+- **(Garry 10 Dec) Pull request 2 of 3 — built on branch feature/saw-stores-van-or-sent (PR #23 merged onto this branch):**
+  "saw/store only see when on a van or when straight to saw button is used". Saw and Stores show a list only when a LIVE job on
+  it is booked on a van and a day on 🚚 Deliveries, or the list was sent with "➜ Send to saw & stores" on Cutting Lists (Garry's
+  "straight to saw button"); also kept: work already started on that side, a job a Cienapps date change took off its van ("to be
+  rebooked", red), snag lists with a deliver-by date. A list whose jobs have ALL shipped / delivered never shows (sent, started or
+  with a leftover van booking — shipped wins); a side already signed off stays on DONE with "📦 job shipped". Cut-by = the
+  working day before the van day. One rule (listOnBench) for both pages, Print today / Next 3 days, sheets needed, WAITING,
+  Management tiles, phone and the chip on Cutting Lists. Display only — no Supabase change, nothing deleted. Day one: the pages
+  go from ~174 lists to roughly the booked + sent ones (about 16 on 2 Dec). Plan: docs/PLAN-saw-stores-scheduled.md.
 - **(Garry 10 Dec)** "i can do pulls one by one" — pull requests go to Garry one at a time.
