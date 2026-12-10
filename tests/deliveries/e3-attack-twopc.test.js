@@ -35,11 +35,21 @@ const who = async p => { if (await p.$('#pick-other')) { await p.fill('#pick-oth
     const r = await A.page.evaluate(async () => { const o = DB.orders.find(x => x.wo === 'WO-B1');
       showTab('d'); delTab = '0'; render(); await new Promise(r => setTimeout(r, 100));
       return { delv: o.delv, veh: o.delVeh, day: o.delDay, deliv: o.delDelivAt || '', by: o.delivBy || '', done: o.delDone, on: delOnPage(o), stage: dStage(o),
-        where: [...document.querySelectorAll('.dchip[data-dw="WO-B1"]')].map(c => c.closest('[data-cell]') ? 'grid' : 'pool'), n: DB.orders.length }; });
+        where: [...document.querySelectorAll('.dchip[data-dw="WO-B1"]')].map(c => c.closest('[data-cell]') ? 'grid' : 'pool'), n: DB.orders.length, close: closeWeekJobs(thisWk()).some(x => x.wo === 'WO-B1'), shipped: delIsShipped(o) }; });
     const srvB1 = S.row.orders.find(o => o.wo === 'WO-B1');
     rec('A: after Close week the closing PC saved van/day cleared for B1', aRow.delVeh === '' && aRow.delDay === '', JSON.stringify({ v: aRow.delVeh, d: aRow.delDay }));
     rec('A: the stale phone\'s DELIVERED (Dan) survives the merge in the database — not lost', !!(srvB1 && srvB1.delDelivAt && srvB1.delivBy === 'Dan'), JSON.stringify(srvB1 && { v: srvB1.delVeh, d: srvB1.delDay, dl: srvB1.delDelivAt, by: srvB1.delivBy }));
-    rec('A: and it is visible on Deliveries as delivered (so the next Close week files it) — not lost from sight', r.stage === 'deliv' && r.on && r.where.length === 1, JSON.stringify(r));
+    // re-pointed (Coder, Garry 4 Dec): B1 is shipped, so it is hidden even though delivered — the next Close week still files it
+    rec('A: delivered and shipped → not shown on Deliveries, but the next Close week files it — not lost', r.stage === 'deliv' && r.shipped && !r.on && !r.where.length && r.close, JSON.stringify(r));
+    /* re-pointed (H1, Garry 7 Dec): a shipped job delivered but NOT on a van is hidden from Deliveries now. What this check protects
+       is "not lost from sight": it shows ✓ Delivered on the 📦 Shipped tab, and the next Close week still files it in 📚 Past weeks (once). */
+    const sh = await A.page.evaluate(async () => { showTab('h'); render(); await new Promise(r => setTimeout(r, 120));
+      const row = [...document.querySelectorAll('#app *')].find(e => e.children.length < 40 && /WO-B1/.test(e.textContent) && /✓ Delivered/.test(e.textContent));
+      return { shown: !!row }; });
+    rec('A: and it shows ✓ Delivered on the 📦 Shipped tab — not lost from sight', r.stage === 'deliv' && sh.shown, JSON.stringify(Object.assign({}, r, sh)));
+    await A.page.evaluate(async W0 => { window.confirm = () => true; showTab('d'); closeWeek(W0); }, W0); await who(A.page); await A.page.waitForTimeout(1500);
+    const fl = await A.page.evaluate(() => Object.values(DB.delArchive || {}).flatMap(a => a.jobs.filter(j => j.wo === 'WO-B1').map(j => (j.sh ? 'sh' : '') + (j.vAt ? 'deliv' : ''))));
+    rec('A: …and the next Close week files it in 📚 Past weeks as delivered (B1 in two closes: shipped-not-ticked, then delivered)', fl.length === 2 && fl.some(x => /deliv/.test(x) && !/sh/.test(x)), JSON.stringify(fl));
     rec('A: nothing deleted (4 jobs)', r.n === 4 && S.row.orders.length === 4, r.n + '/' + S.row.orders.length);
     rec('A: no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
     await A.close(); await D.close();

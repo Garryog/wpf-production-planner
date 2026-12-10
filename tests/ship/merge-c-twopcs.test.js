@@ -40,8 +40,8 @@ const OLD = 'origin/main';
         const noDel = x => JSON.stringify({ J1: Object.assign({}, x.J1, { onDel: undefined }), J2: x.J2 });
         rec(`${lbl}: both screens agree after a reload (data)`, noDel(sa) === noDel(sb) && (combo.includes('old') || JSON.stringify(sa) === JSON.stringify(sb)), JSON.stringify({ sa, sb }));
         // booked on the old screen = no booking week (legacy) → counted as this week → it stays on its van, marked 📦 SHIPPED
-        const nw = combo[0] === 'new' ? sa : sb, expDel = combo[0] === 'old' ? 1 : 0;
-        rec(`${lbl}: the new screen ${expDel ? 'keeps J1 on its van (legacy booking = this week)' : 'hides J1 (shipped, booked next week)'}`, nw.J1.onDel === expDel, JSON.stringify({ a: sa.J1.onDel, b: sb.J1.onDel }));
+        const nw = combo[0] === 'new' ? sa : sb, expDel = 0; // re-pointed (Garry 4 Dec): a shipped job is hidden on the new screen whatever week it is booked in
+        rec(`${lbl}: the new screen ${expDel ? 'keeps J1 on its van (legacy booking = this week)' : 'hides J1 (shipped — never on Deliveries)'}`, nw.J1.onDel === expDel, JSON.stringify({ a: sa.J1.onDel, b: sb.J1.onDel }));
         rec(`${lbl}: J2 shipped, booking Tue Wk 47 kept`, sa.J2.sh && sa.J2.day === 'Tue' && sa.J2.wk === W1, JSON.stringify(sa.J2));
         if (combo[0] === 'new' && combo[1] === 'new' && order === 'book-first') {
           // on the new screen that shipped: J1 still on Deliveries once, in the Wk 47 grid

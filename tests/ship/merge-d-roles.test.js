@@ -50,9 +50,10 @@ const { rec, done } = recorder('merge-d-roles');
         return { out, errs };
       }, R);
       for (const [r, v] of Object.entries(roles.out)) rec(`${tag}: ${r} screen renders (no error), no raw HTML from the title`, typeof v === 'object' && v.n > 0 && !v.esc, JSON.stringify(v));
-      rec(`${tag}: driver sees today's hand-shipped job (${R[0]}) — it still has to be delivered`, roles.out.driver && roles.out.driver.wos.includes(R[0]), JSON.stringify(roles.out.driver));
+      // re-pointed (Coder, Garry 4 Dec — shipped jobs never show on Deliveries, the driver's run follows)
+      rec(`${tag}: driver's run does not show today's hand-shipped job (${R[0]}) — shipped = gone`, roles.out.driver && !roles.out.driver.wos.includes(R[0]), JSON.stringify(roles.out.driver));
       // re-pointed (F, 1 Dec): a van card is one line without the WO number (it is in the card's hover text / ⋯ window) — look for the card itself
-      rec(`${tag}: Production Manager's 🚚 Deliveries shows the hand-shipped van jobs (this week: ${R[0]}, ${R[1]})`, roles.out['prod-deliv'] && roles.out['prod-deliv'].dw.includes(R[0]) && roles.out['prod-deliv'].dw.includes(R[1]), JSON.stringify(roles.out['prod-deliv']));
+      rec(`${tag}: Production Manager's 🚚 Deliveries does not show the hand-shipped van jobs (this week: ${R[0]}, ${R[1]}) — shipped = gone`, roles.out['prod-deliv'] && !roles.out['prod-deliv'].dw.includes(R[0]) && !roles.out['prod-deliv'].dw.includes(R[1]), JSON.stringify(roles.out['prod-deliv']));
       // floor (TV screen) and the Production Manager's Deliveries "Give reason" row are wider than 360 px on the Deliveries branch
       // before the merge too (floor also on main) — recorded as known, not merge-caused
       if (vp.width < 400) for (const [r, v] of Object.entries(roles.out)) if (r !== 'floor' && r !== 'prod-deliv') rec(`${tag}: ${r} — no sideways page scroll`, typeof v === 'object' && v.sw <= v.cw + 1, JSON.stringify(v));
