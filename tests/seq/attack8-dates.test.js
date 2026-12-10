@@ -153,7 +153,7 @@ function mk(mut, opt) {
   // ================================================================================================================ PART 2
   if (PARTS.includes('2')) {
     P('2 fixed-window edges (today Wed 21 Oct 2026, window to Wed 4 Nov)');
-    const S = mk();
+    const S = mk(r => { r.settings.seqAsk = true; }); // (30 Nov) the edges are read through the PM's change request (Settings tick, default OFF)
     const pm = await X.dev(browser, S, 'pm', { me: { pm: 'John Burke' } });
     await pmSeq(pm.page, 'P1');
     // required Mon 9 Nov → build Wed 4 Nov (day 14) → asked; required Tue 10 Nov → build Thu 5 Nov (day 15) → made at once
@@ -180,7 +180,7 @@ function mk(mut, opt) {
 
     // the window rolls over at midnight between the preview and Save
     P('2f preview at 23:59:40, Save after midnight (day 15 becomes day 14)');
-    const S2 = mk();
+    const S2 = mk(r => { r.settings.seqAsk = true; }); // (30 Nov) request flow — Settings tick on
     const p2 = await X.dev(browser, S2, 'pm', { me: { pm: 'John Burke' }, now: '2026-10-21T22:59:40Z' }); // Wed 21 Oct 23:59:40 Irish summer time
     await pmSeq(p2.page, 'P1');
     pv = await tool(p2.page, ['QE'], 'set', { 'sd-date': '2026-11-10' }, 'Site not ready');
@@ -324,7 +324,7 @@ function mk(mut, opt) {
   // ================================================================================================================ PART 6
   if (PARTS.includes('6')) {
     P('6 two PCs at once');
-    const S = mk();
+    const S = mk(r => { r.settings.seqAsk = true; }); // (30 Nov) 6c is about two PCs sending a change request — Settings tick on
     D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { pms: ['John Burke', 'Mary Kelly'] });
     const a = await X.dev(browser, S, 'pm', { me: { pm: 'John Burke' } });
     const b = await X.dev(browser, S, 'pm', { me: { pm: 'Mary Kelly' } });

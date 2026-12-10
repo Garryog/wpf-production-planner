@@ -274,6 +274,13 @@ No new failing check against the base run except checks that compare with "origi
 | stage2 autotag-delivery (7 checks), stage2 coder-fixes "3: … 6 not" and "a planner untag is not undone…", dates attack6-release H1 / H2 / H3 / H5, stage2 attack-devices "first Apply re-shows the preview naming WO-1 … not WO-2" | Garry 26 Nov: a job at 6 JOB CUT COMPLETE is auto-ticked for delivery too (also one already there, at the next import). These checks say "step 6 is not ticked" or count only 7 / 8 | Tester re-points to 6 / 7 / 8 |
 | stage3 flow2-needed (2 checks), stage3 flow5-saw "board: no list chip on step 5+ … none on step 3", list-window attack3b-block-punder B4 (count) | Garry 26 Nov: EVERY live job without a list is in "lists to issue" and shows the "no list" note on the Capacity Board (was steps 5–8 or due soon). The saw / stores waiting line and the Today / Management tiles keep the old, narrower rule | Tester re-points |
 
+## 30 Nov 2026 — sequence: shipped jobs drop off + PMs change fixed jobs directly (feature/seq-steps-shipped) — pending Garry
+| Test | Why it fails (plain English) | Fixed in | Accepted? |
+|---|---|---|---|
+| seq ship6-one-rule EDGE-2 "after the week is archived WO-8 stays off the sequence" | a shipped job brought back after its week was archived stays off the sequence (woFinished edge); left alone here on purpose | another branch (woFinished) | pending Garry |
+| seq ship3-upload "[PRE-EXISTING, branch] two robe lines vs one robes row: preview = database adds" | the upload preview says 1 row will be added, the database adds 0 (two robe lines, one robes row); same on live, not caused by this branch | separate fix (also on main) | pending Garry |
+| seq ship3-upload "[PRE-EXISTING, main] two robe lines vs one robes row: preview = database adds" | the same problem, checked on live's code | separate fix (also on main) | pending Garry |
+| seq ship2-tools last block "[LOW] a move of a row whose job shipped on another PC (screen not reloaded) is refused / reloads" | a screen not yet reloaded can still move a row whose job shipped on another PC; the move is written instead of refused. Harmless (the row is off the sequence anyway); left as is on the lead's instruction | — | pending Garry |
 ## 4 Dec 2026 — Deliveries one line per work order (branch feature/deliveries-shipped-compact, PR #25) — pending Garry
 | Check(s) | Why | Fix |
 |---|---|---|

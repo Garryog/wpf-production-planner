@@ -73,7 +73,9 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
       // the sequence shows "on a van" for WO-1 at once
       await p.evaluate(() => seqOpen('P1')); await sleep(500);
       const pg = await p.evaluate(() => { const tr = [...document.querySelectorAll('.seq-ovl tr[data-seqr]')].find(x => /WO-1\b/.test(x.innerText)); return tr ? tr.querySelector('td[data-l="Progress"]').innerText.replace(/\s+/g, ' ') : ''; });
-      rec(role + ': the sequence table shows WO-1 "on a van ✓" straight after the booking', /on a van ✓/.test(pg), pg);
+      // (Tester 30 Nov, plan seq-steps-shipped) Progress words the booking as Deliveries does: "🚚 <van> <day>" (slotLblO), not "on a van ✓"
+      const vl = await p.evaluate(() => '🚚 ' + slotLblO(DB.orders.find(o => o.wo === 'WO-1')));
+      rec(role + ': the sequence table shows WO-1 "' + vl + '" (as Deliveries) straight after the booking', pg.includes(vl) && /Volvo/i.test(vl) && /23 Oct/.test(vl) && !/on a van|in store/.test(pg), pg + ' | ' + vl);
       await M.closeAll(p);
       // list badge buttons
       await p.click('.dchip[data-dw="WO-M0"] [data-dcard]'); await sleep(150); await p.click('#dcard-dlg [data-dlna]'); await sleep(400); await p.evaluate((() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
