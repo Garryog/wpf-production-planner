@@ -57,7 +57,8 @@ const lstate = (S, id) => JSON.stringify({ l: D.find(S.db, 'lists', id), ln: S.d
     await p.evaluate(() => { markListDone(['LA'], 'saw', 'Op'); lsSched(); });
     await setO(p, WO(1), SH);
     let s = await scr(p, 'saw'), f = await scr(p, 'fit');
-    rec('1 saw done, stores open, job shipped: saw DONE still shows List A (Undo there)', /List A/.test(s.doneTxt) && s.undo.includes('LA'), s.doneTxt.slice(0, 200));
+    // RE-POINTED round 5 (3fb3002): a list whose jobs have all shipped shows "📦 job shipped" in saw DONE instead of Undo (Undo made it vanish and cleared its ticks)
+    rec('1 (re-pointed 10 Dec) saw done, stores open, job shipped: saw DONE still shows List A with "📦 job shipped" and NO Undo', /List A/.test(s.doneTxt) && /📦 job shipped/.test(s.doneTxt) && !s.undo.includes('LA'), JSON.stringify({ undo: s.undo }) + ' ' + s.doneTxt.slice(0, 200));
     rec('1 …List A not on the saw TO DO / ahead / prints', !s.todo.includes('List A') && !s.ahead.includes('List A') && !/List A/.test(s.pr1 + s.pr3), JSON.stringify([s.todo, s.ahead]));
     rec('1 …List A not on the Stores TO DO / ahead / prints', !f.todo.includes('List A') && !f.ahead.includes('List A') && !/List A/.test(f.pr1 + f.pr3), JSON.stringify([f.todo, f.ahead]));
     rec('1 …and not on the Stores DONE (stores never signed it off)', !/List A/.test(f.doneTxt), f.doneTxt.slice(0, 200));

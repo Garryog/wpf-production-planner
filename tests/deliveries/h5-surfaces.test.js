@@ -112,7 +112,8 @@ const SNAP = async (W) => {
   rec('rendering changed no job data in memory', before === after);
   const must = ['WO-V1', 'WO-V2', 'WO-V3', 'WO-V4', 'WO-V6', 'JOB-H1'];
   rec('must-show jobs on this week\'s Deliveries: not shipped, delivered-not-shipped, loaded-not-shipped, on hold + loaded, brought back (shipBack, step 9), hand job with step 9 text', must.every(w => A['del:0'].includes(w)), must.filter(w => !A['del:0'].includes(w)).join(','));
-  rec('P-number job P-4321 (step 8) and pool-delivered WO-V7 on Deliveries', A['del:0'].includes('P-4321') && A['del:0'].includes('WO-V7'), '');
+  // RE-POINTED round 5 (H1 rule, Garry 7/10 Dec): delivered-not-shipped with no van is OFF Deliveries (Shipped tab "Delivered — not yet shipped")
+  rec('(re-pointed 10 Dec) P-number job P-4321 (step 8) on Deliveries; pool-delivered WO-V7 (no van) NOT on any Deliveries tab', A['del:0'].includes('P-4321') && !Object.keys(A).filter(k => /^del:/.test(k)).some(k => (A[k] || '').includes('WO-V7')), Object.keys(A).filter(k => /^del:/.test(k) && (A[k] || '').includes('WO-V7')).join(','));
   rec('must-show on the driver phone: Volvo Thu shows V1 / V6 / JOB-H1; Iveco Fri shows V3', ['WO-V1', 'WO-V6', 'JOB-H1'].every(w => A['drv:VOLVO:Thu:' + W0].includes(w)) && A['drv:IVECO:Fri:' + W0].includes('WO-V3'), A['drv:VOLVO:Thu:' + W0].slice(0, 400));
   rec('no page errors', !(full.server.errors || []).length && !(ctrl.server.errors || []).length, [...(full.server.errors || []), ...(ctrl.server.errors || [])].join(' | '));
   await full.close(); await ctrl.close(); await browser.close();

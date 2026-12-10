@@ -55,6 +55,27 @@ const SNAP = async () => {
   await N.page.waitForTimeout(400);
   const A = await N.page.evaluate(SNAP), B = await OL.page.evaluate(SNAP);
   const lbl = { board: 'Capacity Board', shipped: 'Shipped tab (note line blanked)', lists: 'Cutting Lists', 'wl:saw': 'Saw work list', 'wl:fit': 'Stores work list', fin: 'woFinished / isShipped per job', lfin: 'listFinished per list', store: 'In store list', ln: 'Lists needed' };
+  // RE-POINTED round 5 (10 Dec) — two NAMED allowed differences vs origin/main, nothing else loosened:
+  //  (a) Shipped tab: the branch adds the "✓ Delivered — not yet shipped in Cienapps (N)" section (H1/H2) — cut out before comparing,
+  //      and checked separately to list exactly the delivered-not-shipped pool job L4;
+  //  (b) Saw / Stores work lists: lists whose jobs are all finished (listFinished) are dropped on the branch (step-follow F1) — the
+  //      remaining list blocks must be byte-identical to main's same blocks, main minus the finished lists must equal the branch,
+  //      and the header (counts / sheets needed) is compared with its numbers blanked.
+  const dSec = /✓ Delivered — not yet shipped in Cienapps \((\d+)\).*?(?=⏸ On hold in Cienapps)/;
+  const dm = (A.shipped || '').match(dSec);
+  rec('allowed difference (a): branch Shipped tab has the "✓ Delivered — not yet shipped" section with only L4 (1)', !!dm && dm[1] === '1' && /L4/.test(dm[0]) && !/\bK\d|L[123]\b/.test(dm[0].replace(/L4/g, '')), dm ? dm[0].slice(0, 300) : 'no section');
+  A.shipped = (A.shipped || '').replace(dSec, '');
+  const finWos = (B.lfin || '').split(',').filter(x => /:true$/.test(x)).map(x => orders[+x.split(':')[0].slice(2)].wo);
+  const blocks = t => { const parts = t.replace(/\s*Last update ##:##\s*$/, '').split(/(?=List [A-Z]\d+ ACME)/).map(x => x.trim()); const head = parts.shift().replace(/\d+(\.\d+)?/g, '#'); return { head, parts }; };
+  for (const m of ['wl:saw', 'wl:fit']) {
+    const a = blocks(A[m] || ''), b = blocks(B[m] || '');
+    const bKeep = b.parts.filter(x => !finWos.includes((x.match(/^List ([A-Z]\d+)/) || [])[1]));
+    const todo = +(((A[m] || '').match(/TO DO — (\d+)/) || [])[1]);
+    rec('allowed difference (b) ' + lbl[m] + ': branch = main minus the finished lists (' + finWos.join(' ') + '), every other list block identical, header same apart from numbers, TO DO count = lists shown',
+      a.head === b.head && JSON.stringify(a.parts) === JSON.stringify(bKeep) && todo === a.parts.length && a.parts.length < b.parts.length,
+      JSON.stringify({ headSame: a.head === b.head, branch: a.parts.map(x => x.slice(0, 8)), mainKept: bKeep.map(x => x.slice(0, 8)), todo }));
+    A[m] = B[m] = '<compared above>';
+  }
   for (const k of Object.keys(lbl)) {
     const a = A[k] || '', b = B[k] || ''; let i = 0; while (i < a.length && a[i] === b[i]) i++;
     rec('unchanged vs origin/main: ' + lbl[k], a === b, a === b ? '' : 'BRANCH…' + a.slice(Math.max(0, i - 100), i + 150) + ' ‖ MAIN…' + b.slice(Math.max(0, i - 100), i + 150));

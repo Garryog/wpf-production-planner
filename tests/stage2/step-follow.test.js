@@ -206,7 +206,8 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
     const a = s9.m.A, b = s9.m.B, c = s9.m.C, d = s9.m.D;
     rec('Q1 A (9, pool): off the Capacity Board', a.board === '—' && !a.boardF, a.board);
     rec('Q1 A (9, pool): off 🚚 Deliveries pool', !a.del, a.del);
-    rec('Q1 B (9, van THIS week): stays on its van until Close week (E rule) and the Floor screen shows it', /van/.test(b.del) && b.floor, b.del);
+    // RE-POINTED round 5 (Garry 10 Dec, PR #27): shipped is never on Deliveries — it leaves the van display and the floor at import 9; the booking is kept for Close week
+    rec('Q1 B (re-pointed 10 Dec) (9, van THIS week): leaves the van on 🚚 Deliveries and the Floor screen at import 9 (booking kept for Close week)', !b.del && !b.floor && /VOLVO Fri/.test(b.van), JSON.stringify({ del: b.del, floor: b.floor, van: b.van }));
     rec('Q1 D (9, van NEXT week): hidden from 🚚 Deliveries (booking kept)', !d.del && d.van, JSON.stringify({ del: d.del, van: d.van }));
     rec('Q1 A/B/D on the 📦 Shipped tab', a.shippedTab && b.shippedTab && d.shippedTab);
     rec('Q1 A/D: not in "lists to issue" / needs a list', !a.lti && !a.need && !d.need);
@@ -281,7 +282,15 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
     info('Q7 G (blank Cienapps step, 11 imports): stays on the board at its last step — by design, pending Garry', JSON.stringify({ step: g.step, cien: g.cien, board: g.board, sawTodo: g.sawTodo, ahead: g.ahead }));
     info('Q7 G everywhere', JSON.stringify(g));
     rec('Q1 E (hand 9, Cienapps 8 all along): still on Export Changes after the last import', s11.m.E.exportList, String(s11.m.E.origStep));
-    rec('Q1 B (shipped on van this week): still on the van until Close week', /van/.test(s11.m.B.del), s11.m.B.del);
+    // RE-POINTED round 5: not on Deliveries at 11 either; 🔒 Close week of its week files it exactly once (as shipped — not ticked)
+    {
+      await p.evaluate(async W0 => { window.confirm = () => true; sessionStorage.setItem('wpfWho', 'Op'); showTab('d'); closeWeek(W0); }, W0);
+      const pk = await p.$('#pick-other'); if (pk) { await p.fill('#pick-other', 'Op'); await p.click('#pick-ok'); }
+      await p.waitForFunction(W0 => Object.values(DB.delArchive || {}).some(a => a.w === W0) && !document.querySelector('.pod-ovl'), W0, { timeout: 15000 }).catch(() => {});
+      await sleep(300);
+      const cw = await p.evaluate(wo => { const js = Object.values(DB.delArchive || {}).flatMap(a => a.jobs.filter(j => j.wo === wo)); return { n: js.length, j: js[0] || null }; }, J.B);
+      rec('Q1 B (re-pointed 10 Dec) (shipped on van this week): not on 🚚 Deliveries at import 11, and 🔒 Close week files it exactly once', !s11.m.B.del && cw.n === 1, JSON.stringify({ del: s11.m.B.del, filed: cw }));
+    }
     // ---- Q8: coded work orders (BI) on the same file as the main WO
     const q8 = [];
     for (const [m, bi] of [['8. PALLETED', '9. JOB SHIPPED'], ['9. JOB SHIPPED', ''], ['9. JOB SHIPPED', '7. ASSEMBLY COMPLETE']]) {
