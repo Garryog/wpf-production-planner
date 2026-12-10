@@ -3767,6 +3767,7 @@ async function lsSaveManual(d,by,ex){
   if(!ex&&!d.tpl&&d.replaces&&d.replaces.id){pl.replaces=d.replaces.id;if(d.replaces.lines)pl.replaces_lines=d.replaces.lines;}
   if(!ex&&d.replaces&&d.replaces.id)reason='Made with "Make new list from this" from "'+String(d.replaces.name||'').trim()+'" — replaces list '+d.replaces.id; // lsReplOf reads the id back
   let res;const on='"'+String((d.replaces||{}).name||'the old list').trim()+'"';
+  const carry=pl.replaces?lsReplCarry(lsList(pl.replaces)):false; // read BEFORE the save archives the old list
   const save=()=>lsSaveList(pl,lines,by,reason||(ex?(d.why||'List edited'):null),{onLost:d.onLost}); // a template's "what changed" goes in its History
   try{try{res=await save();}
     catch(e){if(!pl.replaces||!/replaced list changed/.test(e.message))throw e; // nothing saved: ask, then save again (same id)
@@ -3782,7 +3783,11 @@ async function lsSaveManual(d,by,ex){
     else{try{await lsReloadList(pl.replaces);const ol=lsList(pl.replaces);r=!ol?'missing':ol.archived?'archived':'live';}catch(e){r='unknown';}} // our own earlier save (its reply was lost)
     d.retiredMsg={archived:' The old list '+on+' is archived (off the saw).',already:' The old list '+on+' was already archived on another screen — left as it is.',
       missing:' The old list '+on+' is no longer there — nothing archived.',kept:' The old list '+on+' was changed on another screen meanwhile — left with the saw: check it and archive it from Lists.',
-      live:' ⚠ The old list '+on+' is still with the saw — check it and archive it from Lists.',unknown:' ⚠ The old list '+on+' could not be checked — if it is still with the saw, archive it from Lists.'}[r]||'';}
+      live:' ⚠ The old list '+on+' is still with the saw — check it and archive it from Lists.',unknown:' ⚠ The old list '+on+' could not be checked — if it is still with the saw, archive it from Lists.'}[r]||'';
+    // (Tester vs1 6c) the old list was on Saw / Stores because it was SENT or work had started — not because of a van booking.
+    // The database's save cannot stamp sent_at, so the new list is sent with the same call as ➜ Send (the line queue: kept on
+    // this device and retried until it lands) — it takes the old list's place on the saw and stores, never silently drops off.
+    if(carry&&r==='archived'&&!(lsList(id)||{}).sentAt){lqList({t:'done',list:id,mode:'send',on:true,by});d.retiredMsg+=' The new list is sent to the saw and stores in its place.';}}
   lsEditAfter(ex,id,d.wo,by,res.diff);
   return lsList(id)||lsAdapt(res.list);
 }
@@ -9040,6 +9045,9 @@ function listBenchWhy(l,mode){
 }
 // THE one rule for "is this list on the Saw / Stores": screens, prints, sheets panel, tiles, WAITING, phone, Lists chip
 function listOnBench(l,mode){const w=listBenchWhy(l,mode);return !!w&&w!=='fin';}
+// "Make new list from this": the old list is on the bench for a reason its replacement would not have — sent, or work started
+// (a booking, a date change or a snag date belong to the job / list type and carry over by themselves). Shipped: nothing to carry.
+function lsReplCarry(o){if(!o||o.archived||o.tpl||o.deliverBy)return false;const w=listBenchWhy(o);return w!=='fin'&&!!w&&(!!o.sentAt||listStarted(o,'saw')||listStarted(o,'fit'));}
 let lstShowFin=false; // library: completed lists hidden unless asked for
 function listsNeeded(soon){ // WOs with NO cutting list tagged. soon = true: only those the floor is waiting on (on the delivery board, due inside the lead time, or at steps 5-8) — the saw / stores line and the Today / Management tiles; default: every live job (s26)
   const tagged=new Set();lists().forEach(l=>(l.wos||[]).forEach(w=>tagged.add(w)));
