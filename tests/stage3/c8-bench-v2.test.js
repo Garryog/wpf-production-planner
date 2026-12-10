@@ -30,7 +30,7 @@ const L = F.line;
   const sn2 = await saw.page.evaluate(() => { const t = todayLocal(); return sheetNeed(lists(), '', t, { cutSince: t }).mats.map(m => m.mat).join(); });
   rec('N/A parks the Oak line: WAITING, out of the sheets panel', L(S, 'L1:3').status === 'waiting' && !/Oak/.test(sn2), sn2);
   // cut the rest of House 1 → amber (part waiting) on the board
-  await saw.page.evaluate(() => { document.querySelector('[data-wldone="L1"]').click(); }); await F.send(saw.page);
+  await saw.page.evaluate(() => { document.querySelector('[data-wldone="L1"]').click(); const y = document.querySelector('.wd-ovl #wd-ok'); if (y) y.click(); /* (3 Dec) nothing ticked → "Is everything cut?" → Yes = as before */ }); await F.send(saw.page);
   await off.page.evaluate(async () => { await lsPoll(); });
   rec('House 1 cut complete with a line waiting → board amber, "Saw waiting on material"', (await rd()).split(',')[0] === 'amber' && (await off.page.evaluate(() => woReady('WO-1').why.join())) .includes('waiting'), await rd());
   // combined table + labels + print today
@@ -51,7 +51,7 @@ const L = F.line;
   rec('ticking it finishes the saw side again → board green for the saw side (fittings still open → amber)', L(S, 'L1:3').status === 'cut' && (await off.page.evaluate(() => woReady('WO-1').saw)) === 'done', await off.page.evaluate(() => JSON.stringify(woReady('WO-1'))));
   // stores picks → green
   const st = await F.dev(browser, S, 'stores');
-  await st.page.evaluate(() => { document.querySelector('[data-wldone="L1"]').click(); }); await F.send(st.page);
+  await st.page.evaluate(() => { document.querySelector('[data-wldone="L1"]').click(); const y = document.querySelector('.wd-ovl #wd-ok'); if (y) y.click(); /* (3 Dec) nothing ticked → "Is everything cut?" → Yes = as before */ }); await F.send(st.page);
   await off.page.evaluate(async () => { await lsPoll(); });
   rec('stores picks House 1 → board green', (await rd()).split(',')[0] === 'green', await rd());
   // re-cut with a reason

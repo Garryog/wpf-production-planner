@@ -605,6 +605,7 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .hold-gh{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap;font-size:16px;font-weight:800;color:#6b3f00;margin-bottom:6px}
 .hold-row{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid var(--border);font-size:14px;cursor:pointer}
 .hold-row input{width:24px;height:24px}
+.wd-list{max-height:50vh;overflow:auto;border:1px solid var(--border);border-radius:8px}.wd-row{padding:9px 10px;border-bottom:1px solid var(--border);font-size:14px;overflow-wrap:anywhere}.wd-h{padding:6px 10px;background:#f4f7fb;font-weight:800;color:#14335c;font-size:13px;overflow-wrap:anywhere}.wd-btns{margin-top:12px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.wd-btns button{min-height:40px;min-width:96px}.wd-nw{font-size:12px;font-weight:700;color:#8a5a00;background:#fff6e5;border:1px solid #e0a43a;border-radius:10px;padding:2px 8px;white-space:nowrap} /* 3 Dec: Cut complete with lines not ticked */
 .hold-gh>span,.hold-row>span{min-width:0;overflow-wrap:anywhere}
 .wl-hint{font-size:14px;color:var(--t2);margin:-4px 0 12px}
 .wl-print{display:flex;gap:6px}
@@ -9558,8 +9559,11 @@ function pickName(mode,what,cb){
   ov.querySelector('#pick-ok').onclick=()=>done(document.getElementById('pick-other').value);
   ov.querySelector('#pick-other').addEventListener('keydown',e=>{if(e.key==='Enter')done(e.target.value);});
 }
-function markListDone(ids,mode,by){
-  if(V2()){ids.forEach(id=>lqList({t:'done',list:id,mode,on:true,by:(by||'').trim()}));return;}
+function markListDone(ids,mode,by,why){ // why (3 Dec): "n lines not cut — left in ⏸ WAITING" goes in the list's history
+  if(V2()){ids.forEach(id=>{ // a sign-off still queued here keeps the lines it parked (a second one never drops them)
+    const o=LQ.q.find(y=>y.t==='done'&&y.list===id&&y.mode===mode&&y.on&&!LQ.fly.has(y.cid)),ko=o&&wlKeysOf(o.why);
+    const w=ko?wlWhyTxt([...new Set([...ko,...(wlKeysOf(why)||[])])],mode):why;
+    lqList({t:'done',list:id,mode,on:true,by:(by||'').trim(),...(w?{why:w}:{})});});return;}
   const now=new Date().toISOString();
   DB.listDone=DB.listDone||{};
   ids.forEach(id=>{DB.listDone[id]=DB.listDone[id]||{};DB.listDone[id][mode]={at:now,by:(by||'').trim()};});
@@ -9618,11 +9622,10 @@ function openCombined(lsArr,mode){
   ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
   ov.querySelector('#cmb-lbl').onclick=()=>printLabels(lsArr,mode);
   ov.querySelector('#cmb-done').onclick=()=>{
-    pickName(mode,(saw?'Batch cut complete':'Batch picked')+' — '+lsArr.length+' houses',by=>{
-      lsArr.forEach(l=>tickableRows(l,mode).forEach(r=>{if(!rowTicked(l.id,rowKey(r)))setRowTick(l,rowKey(r),mode,by,true);}));
-      markListDone(lsArr.map(l=>l.id),mode,by);clearReleased(lsArr,mode,by);
+    wlDoneAsk(lsArr.map(l=>l.id),mode,(saw?'Batch cut complete':'Batch picked')+' — '+lsArr.length+' houses',(by,park)=>{
+      const n=lsArr.reduce((a,l)=>a+wlSignOff(lists().find(x=>x.id===l.id)||l,mode,by,park.has(l.id)),0); // same rule per list (3 Dec)
       wlSel.clear();ov.remove();lsSched();render();
-      toast(lsArr.length+' lists marked '+(saw?'cut complete':'picked')+' ✓');
+      toast(lsArr.length+' lists marked '+(saw?'cut complete':'picked')+' ✓'+(n?' · '+n+' line'+(n!==1?'s':'')+' in ⏸ WAITING':''));
     });
   };
 }
@@ -9745,7 +9748,7 @@ function renderWorkList(app,mode){
       byDay[k].push(l);
     });
     return order.map(k=>`<div class="wl-dday">${k===new Date().toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'short'})?'TODAY — '+escA(k):escA(k)}</div>`+
-      byDay[k].map(l=>{const dn=listDone(l.id)[mode];return `<div class="wl-drow"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="wl-donelbl" style="font-size:13px">✓ ${hhmm(dn.at)}${dn.by?' · '+escA(dn.by):''}</span>${listShipOff(l)?`<span style="font-size:12px;color:var(--t3)" title="Every job on this list has shipped — Undo would take it off every tab and clear its ticks">📦 job shipped</span>`:`<button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`}</div>`;}).join('')).join('');
+      byDay[k].map(l=>{const dn=listDone(l.id)[mode],nw=listHoldRows(l,mode,'hold').length;return `<div class="wl-drow"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="wl-donelbl" style="font-size:13px">✓ ${hhmm(dn.at)}${dn.by?' · '+escA(dn.by):''}</span>${nw?`<span class="wd-nw">⏸ ${nw} line${nw!==1?'s':''} waiting</span>`:''}${listShipOff(l)?`<span style="font-size:12px;color:var(--t3)" title="Every job on this list has shipped — Undo would take it off every tab and clear its ticks">📦 job shipped</span>`:`<button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`}</div>`;}).join('')).join('');
   };
   app.innerHTML=`<div class="wl"><h1>${cfg.icon} ${cfg.title}<span>today + anything not cleared · updates automatically</span></h1>
     ${mode==='fit'?dkBarHTML():''}<div class="wl-tabs">
@@ -9822,19 +9825,19 @@ function renderWorkList(app,mode){
   });
   document.querySelectorAll('[data-wldone]').forEach(b=>b.onclick=()=>{
     const l=lists().find(x=>x.id===b.dataset.wldone);if(!l)return;
-    pickName(mode,(mode==='saw'?'Cut complete':'Fittings picked')+' — '+l.name,by=>{
-      tickableRows(l,mode).forEach(r=>{if(!rowTicked(l.id,rowKey(r)))setRowTick(l,rowKey(r),mode,by,true);});
-      markListDone([l.id],mode,by);clearReleased([l],mode,by);
+    wlDoneAsk([l.id],mode,(mode==='saw'?'Cut complete':'Fittings picked')+' — '+l.name,(by,park)=>{
+      const l2=lists().find(x=>x.id===l.id)||l,n=wlSignOff(l2,mode,by,park.has(l.id)); // the ticks as they are now
       wlSel.delete(l.id);
-      lsSched();render();toast(l.name+' — '+(mode==='saw'?'cut complete':'fittings picked')+' ✓');
+      lsSched();render();toast(l.name+' — '+(mode==='saw'?'cut complete':'fittings picked')+' ✓'+(n?' · '+n+' line'+(n!==1?'s':'')+' in ⏸ WAITING':''));
     });
   });
   document.querySelectorAll('[data-wlundo]').forEach(b=>b.onclick=()=>{
     if(!confirm('Put this list back in the queue?'))return;
     const id=b.dataset.wlundo;
-    const lu=lists().find(x=>x.id===id);
+    const lu=lists().find(x=>x.id===id),auto=lu?[...wlAutoKeys(lu,mode)]:[]; // lines parked by that sign-off go back to plain unticked
     listSetDone(lu||{id},mode,false,ls.get('wpfOpName')||'');
     if(lu)clearRowTicks(lu,mode,ls.get('wpfOpName')||'');
+    auto.forEach(k=>unholdOne(lu,k,mode,ls.get('wpfOpName')||''));
     lsSched();render();
   });
 }
@@ -13663,6 +13666,87 @@ function unholdOne(l,k,mode,by){
   if(!dropHold(l,k,by))return false;
   holdLog('unhold',l,1,mode,by);return true;
 }
+/* Cut complete / Fittings picked with lines not ticked (Garry, 3 Dec). All ticked → signed off as before. None ticked →
+   "Is everything cut?" (Yes = tick the lines in play, No = nothing changes). Some ticked → the unticked lines are shown and, on
+   Confirm, parked in ⏸ WAITING (the same hold book / line queue as N/A) as a reminder, then the list is signed off.
+   Lines already waiting don't count. Ticks are read again when the name is given; if they no longer match the box, it is shown again.
+   EXACT record of which lines a sign-off parked (never guessed — a real "Material not in" hold is never relabelled or un-parked):
+   old lists — why:'unticked' on the hold; v2 — the line ids go in the sign-off's own reason (list_set_done p_why, kept in the
+   list's history): "2 lines not cut — left in ⏸ WAITING ⟨keys:["id1","id2"]⟩". A line counts only while the side is signed off,
+   when a sign-off since the last Undo / send-back names it, and its wait started no later than that sign-off. Anything missing or
+   unreadable → an ordinary hold (no label, Undo leaves it waiting). */
+const WL_K='⟨keys:';
+function wlLeft(l,mode){return tickableRows(l,mode).filter(r=>!rowTicked(l.id,rowKey(r)));}
+function wlKeysOf(why){const s=String(why||''),i=s.indexOf(WL_K),j=s.lastIndexOf('⟩');if(i<0||j<i)return null;
+  try{const a=JSON.parse(s.slice(i+WL_K.length,j));return Array.isArray(a)&&a.every(x=>typeof x==='string')?a:null;}catch(e){return null;}}
+function wlWhyTxt(keys,mode){const n=keys.length;return n?n+' line'+(n!==1?'s':'')+' not '+(mode==='saw'?'cut':'picked')+' — left in ⏸ WAITING '+WL_K+JSON.stringify(keys)+'⟩':null;}
+function wlPark(l,keys,mode,by){
+  if(!keys.length)return;holdRows(l,keys,mode,by);
+  if(!V2()){const h=holdsOf(l.id);keys.forEach(k=>{if(h[k]&&h[k].st==='hold')h[k].why='unticked';});}
+}
+function wlAutoKeys(l,mode){
+  const out=new Set();if(!listDone(l.id)[mode])return out; // an undone / sent-back sign-off no longer counts
+  const hs=listHoldRows(l,mode,'hold');if(!hs.length)return out;
+  if(!V2()){hs.forEach(x=>{if(x.why==='unticked')out.add(x.k);});return out;}
+  const T=v=>{const t=new Date(v).getTime();return isNaN(t)?null:t;},sg=mode==='saw'?'Cut complete':'Fittings picked',back=mode==='saw'?/^Sent back for re-cutting/:/^Sent back for re-picking/;
+  const ev=((LST.l.get(l.id)||{}).log||[]).filter(x=>x&&(x.what===sg||back.test(String(x.what||'')))).map(x=>({on:x.what===sg,at:x.at,why:x.why}));
+  LQ.q.forEach(e=>{if(e.t==='done'&&e.list===l.id&&e.mode===mode)ev.push({on:!!e.on,at:e.at,why:e.why});}); // this device's, not sent yet
+  const named=new Map();
+  ev.forEach(x=>{if(!x.on){named.clear();return;}const ks=wlKeysOf(x.why),t=T(x.at);if(ks&&t!=null)ks.forEach(k=>named.set(k,t));});
+  hs.forEach(x=>{const t=T(x.at);if(named.has(x.k)&&t!=null&&t<=named.get(x.k))out.add(x.k);}); // parked after that sign-off = a new, ordinary wait
+  return out;
+}
+function wlWhy(mode){return mode==='saw'?'not cut at Cut complete':'not picked at Fittings picked';}
+// The box(es) before the name, then go(by,park) signs off — park = ids of lists whose unticked lines go to WAITING.
+// Only one box at a time (a double tap opens one). If the ticks changed so the box is no longer right, it is shown again.
+function wlDoneAsk(ids,mode,what,go){
+  if(document.querySelector('.wd-ovl'))return;
+  const saw=mode==='saw',cut=saw?'cut':'picked',get=()=>ids.map(id=>lists().find(x=>x.id===id)).filter(Boolean);
+  const ls0=get(),many=ls0.length>1,hl=many?houseLabels(ls0):null,nm=l=>many?hl.get(l.id):l.name;
+  const rel=l=>!!listDone(l.id)[mode]&&relOpen(l,mode); // a signed-off list: only its released lines are in play
+  const since=l=>{const d=new Date((listDone(l.id)[mode]||{}).at).getTime();return Object.values(rowTicks(l.id)).some(x=>x&&x.m===mode&&new Date(x.at).getTime()>d);}; // released line ticked since the sign-off
+  const none=ls0.filter(l=>{const t=tickableRows(l,mode);return t.length&&!t.some(r=>rowTicked(l.id,rowKey(r)))&&!(rel(l)&&since(l));});
+  const part=ls0.filter(l=>!none.includes(l)&&wlLeft(l,mode).length);
+  const shown=new Map(ls0.map(l=>[l.id,new Set(wlLeft(l,mode).map(r=>rowKey(r)))])); // the only lines each list may have unticked at sign-off
+  const box=(html,ok,no)=>{const ov=document.createElement('div');ov.className='pod-ovl wd-ovl';
+    ov.innerHTML=`<div class="pod-in" style="min-width:min(560px,94vw)">${html}</div>`;document.body.appendChild(ov);
+    const close=()=>{ov.remove();document.removeEventListener('keydown',esc);},esc=e=>{if(e.key==='Escape'&&ov.isConnected){close();if(no)no();}};
+    document.addEventListener('keydown',esc);
+    ov.onclick=e=>{if(e.target===ov||e.target.dataset.wdno!=null){close();if(no)no();}else if(e.target.dataset.wdok!=null){close();ok();}};};
+  const btns=(no,ok,st)=>`<div class="wd-btns"><button class="btn btn-s" data-wdno id="wd-no">${no}</button><button class="wl-btn" data-wdok id="wd-ok"${st?' style="'+st+'"':''}>${ok}</button></div>`;
+  const rowsHTML=rs=>`<div class="wd-list">${rs.map(([l,a])=>(many?`<div class="wd-h">${escA(nm(l))}</div>`:'')+a.map(r=>`<div class="wd-row"><b>${escA(r.item||r.mat||'—')}</b> ×${escA(r.qty)}${saw&&(r.L||r.W)?' · '+escA(r.L)+' × '+escA(r.W):''}${r.mat&&r.item?' · '+escA(r.mat):''}</div>`).join('')).join('')}</div>`;
+  const name=()=>pickName(mode,what,by=>{
+    const now=get(),same=now.length===ls0.length&&now.every(l=>wlLeft(l,mode).every(r=>shown.get(l.id).has(rowKey(r))));
+    if(!same){toast('The ticks changed on another screen — check the list again');return wlDoneAsk(ids,mode,what,go);}
+    go(by,new Set(part.map(l=>l.id)));
+  });
+  const preview=()=>{
+    if(!part.length)return name();
+    const rs=part.map(l=>[l,wlLeft(l,mode)]),n=rs.reduce((a,x)=>a+x[1].length,0);
+    box(`<div style="font-weight:800;color:#8a5a00;font-size:17px;margin-bottom:4px">⏸ ${n} line${n!==1?'s':''} not ${cut} will go to ⏸ WAITING</div>
+      <div style="font-size:13px;color:var(--t3);margin-bottom:8px">The ticked lines are signed off as ${cut}. These stay in ⏸ WAITING as a reminder that they still need ${saw?'cutting':'picking'} — tap Release there and they come back on TO DO.</div>
+      ${rowsHTML(rs)}
+      ${btns('Go back','✓ Confirm','background:#8a5a00')}`,name);
+  };
+  if(!none.length)return preview();
+  const rl=none.filter(rel),rn=rl.reduce((a,l)=>a+tickableRows(l,mode).length,0);
+  const q=!rl.length?`No lines are ticked${many?' on '+none.map(l=>escA(nm(l))).join(', '):''}. Is everything ${cut}?`
+    :!many?`None of the ${rn} released line${rn!==1?'s':''} is ticked. ${rn!==1?'Are they':'Is it'} ${cut}?`
+    :`No lines are ticked on ${none.map(l=>escA(nm(l))+(rel(l)?' (released lines only)':'')).join(', ')}. Are they ${cut}?`;
+  box(`<div style="font-weight:800;color:#14335c;font-size:17px;margin-bottom:6px">${q}</div>
+    <div style="font-size:13px;color:var(--t3);margin-bottom:8px">Yes — ${rl.length?'the lines shown are':'every line is'} marked ${cut}${many&&!rl.length?' on '+(none.length>1?'those houses':'that house'):''}. No — back to the list, nothing is changed.</div>
+    ${rl.length?rowsHTML(rl.map(l=>[l,tickableRows(l,mode)])):''}
+    ${btns('No','Yes — '+(rl.length?'they are '+cut:'everything is '+cut))}`,preview);
+}
+// The sign-off itself, for one list (go of wlDoneAsk): park the unticked lines first, then tick the rest (as before) and sign off
+function wlSignOff(l,mode,by,park){
+  const left=park?wlLeft(l,mode).map(r=>rowKey(r)):[],n=left.length;
+  wlPark(l,left,mode,by);
+  tickableRows(l,mode).forEach(r=>{if(!rowTicked(l.id,rowKey(r)))setRowTick(l,rowKey(r),mode,by,true);});
+  markListDone([l.id],mode,by,wlWhyTxt(left,mode));
+  clearReleased([l],mode,by);
+  return n;
+}
 function holdLog(act,l,n,mode,by){
   if(V2())return; // V2: every change is in list_events, written by the database
   DB.holdLog=DB.holdLog||[];
@@ -13698,6 +13782,7 @@ function holdBookHTML(modes){
   const hs0=allHolds(modes,'hold'),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
   const hid=gk=>hs0.length-hs.length?hs0.filter(x=>matKey(holdGrp(x))===gk).length-grp[gk].a.length:0; // same material, other projects (filter on)
   if(!hs.length)return `<div class="flr-none">Nothing waiting on material ✓</div>`;
+  const au=new Map();hs.forEach(x=>{const q=x.l.id+'|'+x.v.m;if(!au.has(q))au.set(q,wlAutoKeys(x.l,x.v.m));if(au.get(q).has(x.k))x.v={...x.v,by:(x.v.by?x.v.by+' · ':'')+wlWhy(x.v.m)};}); // 3 Dec: left unticked at sign-off — shown as a reminder (a copy: the hold itself is not changed)
   const grp={};hs.forEach(x=>{const n=holdGrp(x),gk=matKey(n);(grp[gk]=grp[gk]||{n,a:[]}).a.push(x);}); // same board, any case/spacing = one group (first spelling shown)
   return Object.keys(grp).sort().map(gk=>{const g=grp[gk].n,a=grp[gk].a;return `<div class="hold-grp">
     <div class="hold-gh"><span>${escA(g)} — ${a.length} row${a.length!==1?'s':''} waiting${hid(gk)?` <span class="hold-hid" style="font-size:12px;color:#b42318;font-weight:700">(${hid(gk)} more hidden in other projects — they stay parked)</span>`:''}</span><button class="wl-btn" data-relg="${escA(g)}" style="padding:10px 18px;font-size:15px">▶ ARRIVED — RELEASE ALL</button></div>

@@ -14,6 +14,8 @@ const NA = {
   'attack-stale.test.js': [[/^untick after clash logs na-cleared/, 'set-up writes DB.listRow; done-wins in db3-rules'], [/^list back in queue after clash/, 'set-up writes DB.listRow to fake a clash; c4 A3'],
     [/^holds log: one na-cleared/, 'history is in list_events']],
   'attack-regress.test.js': [[/^\(pre-existing\) A4 labels/, 'on ACCEPTED-FAILURES (labels step)']],
+  // (3 Dec) its old-store block reads the old hold's why / the planner record / DB.holdLog; the v2 side is its own v2 blocks
+  'done-waiting.test.js': [[/^v1 Confirm: .*why "unticked"/, 'v2: done-waiting "Confirm: ticked line stays cut…"'], [/^v1 saved: the record has both holds/, 'v2: list_lines + the sign-off history'], [/^v1 Undo: .*unhold logged/, 'v2: done-waiting "Undo: sign-off cleared…"']],
 };
 // Files whose SET-UP writes the old record (DB.listWBs / DB.listRow / holdsOf objects) — they stop or fail at that point in v2;
 // what they check is covered in v2 by c8-bench-v2 (sheets panel, combined, labels, print, release) and c4 / c6.
