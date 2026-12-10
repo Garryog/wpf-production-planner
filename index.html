@@ -7576,7 +7576,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       if(isOnHold(o)){say(o.wo+' is on hold in Cienapps — it cannot go on a van until it is off hold.',true);return;}
       if(dStage(o)==='deliv'){say(o.wo+' is already DELIVERED'+(o.delDelivAt?' ('+fmt(o.delDelivAt)+')':'')+' — not booked again. If that is wrong, change it on the Deliveries page.',true);return;} // (attack4 D1)
       if(d<todayLocal()){say(fmt(d)+' has already gone — pick today or a later day.',true);return;} // (attack4 D2) never booked into the past (it would show at once as a missed delivery)
-      if(isShipped(o)&&!confirm(o.wo+' is SHIPPED in Cienapps ('+fmt(o.shippedAt)+').\n\nBook it on a van anyway?')){say('Not booked — nothing changed.');return;} // (attack4 S1)
+      if(!o.manual&&delIsShipped(o)){say(o.wo+' is SHIPPED'+(o.shippedAt?' ('+fmt(o.shippedAt)+')':'')+' — a shipped job is never on 🚚 Deliveries (Garry 10 Dec). If that is wrong, ↩ Bring back to board on the 📦 Shipped tab first.',true);return;} // (attack4 S1; was "Book it anyway?" — the booking could never show)
       const wasD=!!o.delv,hadOv=Object.prototype.hasOwnProperty.call(o,'delvOverride'),ov0=o.delvOverride;
       if(!wasD){o.delv=true;delvMark(o);} // booking a van puts the job on the Deliveries page (Garry 16 Nov) — taken back if the booking is cancelled
       st.delD=null;st.delV=null;say('Booking…');
@@ -10699,7 +10699,7 @@ function delStatusMenu(o){
     <button class="rbtn" data-st="disp" ${st==='disp'||st==='deliv'?dis:''} style="justify-content:center">🚚 Mark DISPATCHED — left the factory</button>
     <button class="rbtn" data-st="deliv" ${st==='deliv'?dis:''} style="justify-content:center">✅ Mark DELIVERED (records who)</button>
     ${st?`<button class="rbtn" data-st="clear" style="justify-content:center">↩ Clear status</button>`:''}
-    ${delShipCan(o)?`<button class="rbtn" data-st="ship" ${st?dis:''} style="justify-content:center" title="${st?'Loaded / on the road / delivered — the driver\'s tick decides':'Sets 9. JOB SHIPPED (listed in Export Changes) — it leaves Deliveries now'}">📦 Shipped — off Deliveries${st?' (not once loaded)':''}</button>`:''}
+    ${delShipCan(o)?`<button class="rbtn" data-st="ship" ${st?dis:''} style="justify-content:center" title="${st?'Loaded / on the road / delivered — not marked shipped from here (setting 9. JOB SHIPPED on the board or in Cienapps still takes it off Deliveries)':'Sets 9. JOB SHIPPED (listed in Export Changes) — it leaves Deliveries now'}">📦 Shipped — off Deliveries${st?' (not once loaded)':''}</button>`:''}
     <div style="text-align:right;margin-top:6px"><button class="btn btn-s" id="pod-x">Cancel</button></div></div>`;
   document.body.appendChild(ov);
   ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
@@ -10738,8 +10738,8 @@ function delStatusMenu(o){
 }
 /* G2 (Garry 3 Dec: "i need to be able to update the status on this board to shipped and it fall off the board"): 📦 Shipped in the
    status menu (and "📦 Mark shipped (n)" in the blue bar) — the same as setting 9. JOB SHIPPED by hand (stepShipApply: step, shippedAt,
-   logged, Export Changes until Cienapps has it), then it leaves Deliveries AT ONCE, even on a van this week (delShipD — a deliberate act
-   here, so no "stays on its van"). Close week files a booked one in 📚 Past weeks "shipped from Deliveries by <name>" (no rebook).
+   logged, Export Changes until Cienapps has it), then it leaves Deliveries AT ONCE, off its van too — like every shipped job
+   (Garry 4 Dec / 10 Dec: no "stays on its van"). Close week files a booked one in 📚 Past weeks "shipped from Deliveries by <name>" (no rebook).
    Undo (10 s bar) puts back exactly what it had. Cienapps / P-number jobs only, not loaded / on the road / delivered; hand jobs never. */
 function delShipRole(){return ROLE==='office'||ROLE==='prod'||!ROLE;} // office and Production Manager only (Garry to confirm the Production Manager)
 function delShipCan(o){return delShipRole()&&!!o&&!o.manual&&DB.orders.includes(o)&&!isOnHold(o)&&!o.delShipD&&!o.delDelivAt&&!o.delDone;}
@@ -11251,8 +11251,8 @@ function closeWeek(wk){
   wk=wk||thisWk();
   if(wk>thisWk()){toast('Only this week or a week already gone can be closed');return;}
   const N=wkNum(wk),jobs=closeWeekJobs(wk);
-  const nD=jobs.filter(o=>dStage(o)==='deliv').length,nDH=jobs.filter(o=>!o.delDay&&dStage(o)==='deliv'&&!delOnPage(o)).length,nS=jobs.filter(delShipNT).length,nU=jobs.length-nD-nS,nV=closeWeekOnVan(wk).length;
-  if(!confirm('Close Wk '+N+' (Mon '+dShort(wk)+' – Sat '+dShort(addDayISO(wk,5))+')?\n\nA safety backup of the whole plan is saved to the database first, and the week is ARCHIVED (📚 Past weeks keeps every job, timestamp, name and note).\n\n• '+nD+' delivered — off the board'+(nDH?' ('+nDH+' of them not on a van — already off 🚚 Deliveries)':'')+'\n• '+nU+' booked but not delivered — back to To plan, marked "not delivered Wk '+N+' — rebook"'+(nS?'\n• '+nS+' shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked" (not back to To plan)':'')+(nV?'\n• '+nV+' loaded / on the road, not confirmed delivered — stay on their van (close the week again once the driver confirms)':'')+'\n\nOther weeks, the jobs still to plan and their notes are not touched.'))return;
+  const nD=jobs.filter(o=>dStage(o)==='deliv').length,nDH=jobs.filter(o=>dStage(o)==='deliv'&&!delOnPage(o)).length,nS=jobs.filter(delShipNT).length,nU=jobs.length-nD-nS,nV=closeWeekOnVan(wk).length;
+  if(!confirm('Close Wk '+N+' (Mon '+dShort(wk)+' – Sat '+dShort(addDayISO(wk,5))+')?\n\nA safety backup of the whole plan is saved to the database first, and the week is ARCHIVED (📚 Past weeks keeps every job, timestamp, name and note).\n\n• '+nD+' delivered — off the board'+(nDH?' ('+nDH+' of them already off 🚚 Deliveries — shipped, or not on a van)':'')+'\n• '+nU+' booked but not delivered — back to To plan, marked "not delivered Wk '+N+' — rebook"'+(nS?'\n• '+nS+' shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked" (not back to To plan)':'')+(nV?'\n• '+nV+' loaded / on the road, not confirmed delivered — stay on their van (close the week again once the driver confirms)':'')+'\n\nOther weeks, the jobs still to plan and their notes are not touched.'))return;
   officeWho(async by=>{
     if(!await backupFirst('Close week Wk '+N))return;
     // work on the latest database copy — a driver may have confirmed a delivery on his phone a moment ago
@@ -12361,7 +12361,7 @@ function analyzeImport(input,source){
       // shipped / invoiced in Cienapps → the Shipped tab (once; "Bring back to board" is respected until Cienapps moves on)
       if(isShipC&&!ex.shippedAt&&!(ex.shipBack&&ex.shipBack.cs===cs)){
         const onVan=!!((ex.delv||ex.delLoadedAt||ex.delDispAt)&&!ex.delDelivAt&&!ex.delDone);
-        shipped.push({wo:ex.wo,key:r.key,title:ex.title||'',customer:ex.customer||'',cs,onVan,keep:onVan&&!!(ex.delLoadedAt||ex.delDispAt||(ex.delDay&&slotWk(ex)<=thisWk()))}); // E: keep = stays on its van (loaded / on the road / booked this week)
+        shipped.push({wo:ex.wo,key:r.key,title:ex.title||'',customer:ex.customer||'',cs,onVan,keep:false}); // Garry 4 / 10 Dec: a shipped job never stays on its van (keep kept for old readers, always false)
         if(onVan)inTransit.push({wo:ex.wo,title:ex.title||'',reason:stepInvoiced(cs)?'invoiced':'shipped',veh:vehLbl(ex.delVeh)||'',day:ex.delDay?ex.delDay+' '+dShort(slotDate(ex)):''});
         if(!ex.delDispAt&&!ex.delDelivAt&&!ex.delDone)dispGaps.push({wo:ex.wo,title:ex.title||'',customer:ex.customer||'',floor:ex.floor||'',unit:ex.unit||'',reason:stepInvoiced(cs)?'invoiced':'shipped'});
       }
@@ -13121,7 +13121,7 @@ function dmRow(o,ch,opts){
   // round 2: a delivery date set to the day it is already booked keeps the booking
   if((D||r.dClear?(!!dTo&&dTo!==slotDate(o)):r.dueCh)&&(o.delVeh||o.delDay)&&dStage(o)!=='deliv'){
     if(dStage(o)){r.vanKept=true;r.flags.push('on-van-loaded');}
-    else if(isShipped(o)||opts.shipped)r.vanKept=true; /*dates: shipped in Cienapps — Deliveries keeps it until the driver confirms*/
+    else if(isShipped(o)||opts.shipped){r.vanKept=true;r.vanShip=true;} /*dates: shipped — not on Deliveries (Garry 4 / 10 Dec); the booking is kept so 🔒 Close week files it*/
     else{r.vanPulled=true;r.slot=slotLblO(o);}
   }
   return r;
@@ -13197,7 +13197,7 @@ function moveDates(jobs,change,reason,by,opts){
         o.delVeh='';o.delDay='';delete o.delWk;res.pulled++;
       }
       if(r.vanKept&&dStage(o)){o.dueMv={...(o.dueMv||{at,by:by||'',from:r.from,to:r.to}),loaded:true};what.push('already loaded — left on the van, check');}
-      else if(r.vanKept)what.push('shipped in Cienapps — left on the van');
+      else if(r.vanKept)what.push('shipped — not on 🚚 Deliveries, booking kept for 🔒 Close week');
       afterDelivSync(o,at,by);
       logEdit(o,what.join(' · ')+(src==='cienapps'?' (Cienapps import)':src==='group'?' (group move)':src==='pmseq'?' (PM sequence'+(r.fixed?', fixed window':'')+')':src==='undo'?' (undo)':''),by||'',[why,note].filter(Boolean).join(': '));
       res.moved++;if(r.flags.length)res.flagged++;
@@ -13354,7 +13354,7 @@ function dqSub(r){
   if(r.dueCh)a.push(r.weekKept?'build week stays '+escA(dqWkTxt(r.wkFrom))+' (already cut — check it)':r.wkTo!==r.wkFrom?'build week '+escA(dqWkTxt(r.wkFrom))+' → <b>'+escA(dqWkTxt(r.wkTo))+'</b>':'build week stays '+escA(dqWkTxt(r.wkFrom)));
   let h=a.join(' · ');
   if(r.vanPulled)h+='<br><b style="color:#b45309">Comes off '+escA(r.slot)+' → To Plan ("rebook")</b>';
-  if(r.vanKept)h+='<br><b style="color:#b45309">Stays on its van — check it</b>';
+  if(r.vanKept)h+=r.vanShip?'<br><b style="color:#b45309">Shipped — not on 🚚 Deliveries (its booking is kept for 🔒 Close week)</b>':'<br><b style="color:#b45309">Stays on its van — check it</b>';
   (r.flags||[]).filter(f=>f!=='on-van-loaded'&&f!=='cut-week-kept').forEach(f=>{h+='<br><span style="color:#b42318">⚠ '+escA(dmFlagTxt(f,r))+'</span>';});
   return h;
 }

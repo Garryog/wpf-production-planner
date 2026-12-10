@@ -555,3 +555,11 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
     "Ahead of Cienapps" in the Changes Excel) until an import brings the same step or later. Never listed twice (Changes This
     Session step line / Delivered list win). The import preview flags "shipment reversed in Cienapps".
   - Also merged (7 Dec fix): an import flags a NEW job with a blank Cienapps step "no Cienapps step — check in Cienapps".
+- **(Garry 10 Dec)** "when a job is shipped it goes straight onto shipped page and drops from other pages straight away" → PR #27
+  (hotfix/deliveries-shipped-always-off) merged into this branch: a SHIPPED job (📦 Shipped tab, or Cienapps 9 / 10 / 11 not brought
+  back) never shows on 🚚 Deliveries — no "stays on this week's van with 📦 until Close week" any more; Close week still files it once.
+  DELIVERED but not shipped (Cienapps 7 / 8): not on a van → off Deliveries (Shipped tab "✓ Delivered — not yet shipped", Export
+  Changes, ↩ Back to Deliveries, 10 s Undo); on a van → stays green until Close week. A shipped job with a "waiting on material"
+  line does not come back onto the Capacity Board.
+- **(Garry 10 Dec) NEXT pull request (not built yet):** "saw/store only see when on a van or when straight to saw button is used".
+- **(Garry 10 Dec)** "i can do pulls one by one" — pull requests go to Garry one at a time.
