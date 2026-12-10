@@ -1838,6 +1838,7 @@ function planOrders(){return DB.orders.filter(o=>!isShipped(o)&&!isOnHold(o));}
 function attnMap(){
   const m=new Map();
   lists().forEach(l=>{
+    if(listShipOff(l))return; // shipped job's list: its waiting rows don't count (same as allHolds); they come back with ↩ Back to board
     const n=Object.keys(holdsOf(l.id)).filter(k=>heldRow(l,k)).length;
     if(n)(l.wos||[]).forEach(w=>m.set(w,(m.get(w)||0)+n));
   });
