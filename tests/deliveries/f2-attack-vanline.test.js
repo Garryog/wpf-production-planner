@@ -93,12 +93,9 @@ const layout = () => {
   // the job leaves Deliveries while its window is open (another screen untagged it — simulated by a merge result + render)
   await p.evaluate(async () => { const o = DB.orders.find(x => x.wo === 'WO-5003-1'); delete o.delLoadedAt; o.delv = false; o.delVeh = ''; o.delDay = ''; render(); await new Promise(r => setTimeout(r, 100)); });
   rec('job leaves Deliveries while its ⋯ window is open → the window closes', await p.evaluate(() => !document.getElementById('dcard-dlg')));
-  // ⋯ on the shipped WO-5005-1 → × Return to pool from the window → it vanishes, the window closes, no error
-  await p.click('.del-grid .dchip[data-dw="WO-5005-1"] .dv-more'); await p.waitForTimeout(120);
-  const x1 = await p.$('#dcard-dlg [data-dx]');
-  if (x1) { await x1.click(); await why(); }
-  const s5 = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-5005-1'); return { day: o.delDay, delv: o.delv, dlg: !!document.getElementById('dcard-dlg'), on: delOnPage(o) }; });
-  rec('shipped job: Return to pool from the ⋯ window → off the van, hidden, tag kept, window closed', !!x1 && s5.day === '' && s5.delv && !s5.on && !s5.dlg, JSON.stringify(s5));
+  // re-pointed (Coder, Garry 4 Dec — shipped jobs never show on Deliveries): the shipped WO-5005-1 booked this week is not on the grid at all
+  const s5 = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-5005-1'); return { day: o.delDay, delv: o.delv, card: !!document.querySelector('.dchip[data-dw="WO-5005-1"]'), on: delOnPage(o) }; });
+  rec('shipped job booked this week: not on the van grid, booking and tag kept (display only)', !s5.card && s5.day === 'Fri' && s5.delv && !s5.on, JSON.stringify(s5));
   // quick date in the window (WO-5006-1 on Crafter Mon) → reason step → off the van, "rebook"
   await p.click('.del-grid .dchip[data-dw="WO-5006-1"] .dv-more'); await p.waitForTimeout(120);
   const qd = await p.evaluate(async () => { const i = document.querySelector('#dcard-dlg .dq-in[data-f="due"]'); if (!i) return 'no quick date in the window';
