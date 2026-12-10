@@ -2,7 +2,9 @@
 // (due now on TO DO, later behind "Work ahead"), the TO DO count, the Customer filter and the paper "Print today" /
 // "Next 3 days"; an honest message when only some photos upload; a new first photo starts uncut.
 // Storage is FAKED (never the live bucket). Run: node tests/stage3/coder-photo-r6.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + String(d).slice(0, 400) : '')); };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
@@ -19,7 +21,7 @@ function server() {
     o('WO-ND', { dueDate: '', origDueDate: '', listPhotos: ph('WO-ND') }),                                           // undated
     o('WO-STALE', { dueDate: '2026-10-22', origDueDate: '2026-10-22', photoDone: { saw: { at: '2026-10-20T10:00:00Z', by: 'Old' } } }),
     o('WO-TWO', { dueDate: '2026-12-15', origDueDate: '2026-12-15' }),
-  ];
+  ].map(x => bookRow({ orders: [x] }).orders[0]); // (2 Dec) every dated job booked on a van on its due date — WO-ND (no date) can't be booked
   const S = F.makeServer(row); F.seedList(S, 'L1', { wos: ['WO-1'] });
   return S;
 }
@@ -44,10 +46,10 @@ const printed = (p, mode, days) => p.evaluate(({ mode, days }) => { let html = '
     rec(role + ': TO DO shows only the photo jobs due now (WO-NOW, WO-OD overdue)', v.cards.sort().join() === 'WO-NOW,WO-OD', v.cards.join());
     rec(role + ': "TO DO — ' + n + ' today (1 overdue)" counts them', new RegExp('TO DO — ' + n + ' today').test(v.todo) && /1 overdue/.test(v.todo), v.todo);
     rec(role + ': an overdue photo card says OVERDUE', /OVERDUE/.test(v.od), v.od);
-    rec(role + ': "Work ahead" offers the later / undated photo jobs (3 of them)', /show 3 list/.test(v.upc), v.upc);
+    rec(role + ': "Work ahead" offers the later photo jobs (2 of them — 2 Dec: the undated WO-ND is not booked on a van, so it is not on the saw / stores)', /show 2 list/.test(v.upc), v.upc);
     await t.page.evaluate(() => document.getElementById('wl-upc').click());
     v = await view(t.page);
-    rec(role + ': Work ahead shows WO-23, WO-FAR, WO-ND too', ['WO-23', 'WO-FAR', 'WO-ND'].every(w => v.cards.includes(w)), v.cards.join());
+    rec(role + ': Work ahead shows WO-23, WO-FAR too; not the unbooked, undated WO-ND (2 Dec)', ['WO-23', 'WO-FAR'].every(w => v.cards.includes(w)) && !v.cards.includes('WO-ND'), v.cards.join());
     rec(role + ': Customer filter lists the photo jobs\' customers with counts', v.cust.some(c => /Cairn <b>Homes<\/b> · 1/.test(c)), v.cust.join(' | '));
     await t.page.evaluate(() => document.querySelector('[data-wlc="Cairn <b>Homes</b>"]').click());
     v = await view(t.page);

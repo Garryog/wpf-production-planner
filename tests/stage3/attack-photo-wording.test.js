@@ -1,7 +1,9 @@
 // Tester round 6 (4 Nov) — "Material" wording everywhere (Coder 90f5067), the single "＋ New list" (15f65fd) and the
 // photo-list panel at phone width. Scans what people SEE (text, button titles, placeholders, column headings) for a
 // leftover "Colour". Fake Supabase only. Run: node tests/stage3/attack-photo-wording.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + String(d).slice(0, 400) : '')); };
 // visible words: text + title + placeholder + aria-label + option labels of every open overlay and the app

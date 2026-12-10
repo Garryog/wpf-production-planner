@@ -66,7 +66,14 @@ async function open(opts = {}) {
     window.__opened = [];
     window.open = () => { const w = { document: { _h: '', write(h) { this._h += h; window.__opened.push(this._h); }, close() {} }, focus() {}, print() {}, close() {} }; return w; };
   });
+  // WPF_BENCH_PROBE=1 (2 Dec, saw-stores-scheduled): print every list the Saw / Stores rule keeps OFF the bench, once per
+  // list and side ("BENCHPROBE BENCHHIDE <id>|<side> <why>") — finds tests whose bench checks went quiet. Off by default.
+  if (process.env.WPF_BENCH_PROBE) await ctx.addInitScript(() => window.addEventListener('DOMContentLoaded', () => {
+    if (typeof listOnBench !== 'function') return; const f = listOnBench, seen = new Set();
+    window.listOnBench = function (l, m) { const r = f(l, m); const k = l && l.id + '|' + m; if (!r && k && !seen.has(k)) { seen.add(k); console.log('BENCHHIDE ' + k + ' ' + (listBenchWhy(l, m) || 'not-booked')); } return r; };
+  }));
   const page = await ctx.newPage();
+  if (process.env.WPF_BENCH_PROBE) page.on('console', m => { const t = m.text(); if (t.startsWith('BENCHHIDE ')) console.error('BENCHPROBE ' + t); });
   page.on('pageerror', e => (server.errors = server.errors || []).push(String(e)));
   await page.route('**/*', async route => {
     const req = route.request();

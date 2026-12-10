@@ -3,6 +3,7 @@
 // the same moment as / right after the Finish. Fake Supabase only (srv3.js). Run: node tests/stage3/attack5-finish.test.js
 const A = require('./atk.js');
 const { F, H, rec, k } = A;
+F.makeServer = (mk => (row, ...a) => mk(require('../sawstores/book-due').bookRow(row), ...a))(F.makeServer); // (2 Dec) Saw / Stores show booked work only: every job in this file's fixtures is booked on a van on its due date (dates unchanged)
 const L = F.line;
 const SIDE = { k: 'saw', item: 'Side', qty: 2, L: 720, W: 560, mat: 'MFC White', note: '' };
 const BACK = { k: 'saw', item: 'Back', qty: 1, L: 700, W: 600, mat: 'MFC White', note: '' };
