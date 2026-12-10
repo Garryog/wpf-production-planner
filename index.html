@@ -12327,7 +12327,7 @@ function analyzeImport(input,source){
       else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
         set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
-      if(cs&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag
+      if(cs&&!isHoldC&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag (12 ON HOLD is not progress: the untag waits for the release step)
       if(cs&&ex.completeOverride&&!ovrHolds(ex.completeOverride,cs))fill.completeOverride=undefined;
       if(cs&&ex.stepHand&&(stepCmp(cs,ex.stepHand.to)??-1)>=0)fill.stepHand=undefined; /*S1: Cienapps has caught up with a step set by hand — it is Cienapps' now*/
       // hours: planner-set hours always win
