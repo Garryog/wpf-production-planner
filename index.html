@@ -2858,6 +2858,9 @@ function delivNotShipped(o){return !!o&&DB.orders.includes(o)&&!o.manual&&!isShi
 function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)===''&&woFinished(o);}
 /* Planner overrides an import respects until the Cienapps step moves beyond the step they were made at:
    delvOverride — untagged from delivery by hand (stops the 7/8 auto-tag); completeOverride — "Undo complete" (stops 11 re-completing). */
+// health 10 Dec: was the job on Deliveries when THIS hold took it off? (holdDelAt missing = saved before 10 Dec: trust holdDel)
+function holdWasTagged(o){return !!(o&&o.holdDel&&(!o.holdDelAt||!o.holdAt||o.holdDelAt===o.holdAt));}
+function holdWasBooked(o){return holdWasTagged(o)&&o.holdDel!=='tagged, no van/day';}
 function delvMark(o){if(o.delv)delete o.delvOverride;else o.delvOverride=o.step||o.cienStep||'(none)';}
 function ovrHolds(ov,cs){if(!ov)return false;const a=stepRank(cs),b=stepRank(ov);return !(a!==null&&b!==null&&a>b);}
 /* Garry, 4 Nov: a job whose step is set to 7 ASSEMBLY COMPLETE or 8 PALLETED in the planner is ticked for delivery
@@ -10599,7 +10602,7 @@ function dRowCls(o){const st=dStage(o),man=!!o.manual;let rd=(!st&&!man)?woReady
   return{rd,cls:`${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${man?' manual':''}${delSel.has(o.wo)?' sel':''}${!man&&woListOk(o)?' lst-ok':''}${isOnHold(o)?' dhold':''}`};}
 function dRowTip(o,rd){const st=dStage(o);return [o.wo+(o.manual?' (added by hand)':''),String(o.customer||'').trim(),o.title||'',fuLbl(o),o.manual?'':String(o.step||'').trim(),
   st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',dRebookTxt(o),...delAttn(o)].filter(Boolean).join(' · ')+' — click to select · drag onto a day · ⋯ full card';}
-function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
+function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.hold?'⏸ back from hold — was '+(r.was||'booked')+' — rebook':r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
 /* the ⋯ button turns red when something needs a look (reasons in its hover text) — no extra field on the line */
 function dMoreBtn(o,t){const a=delAttn(o).filter(x=>!/^No cutting list/.test(x)),rb=dRebookTxt(o),w=[...(rb?[rb]:[]),...a];
   return `<button class="dv-more${a.length?' warn':''}" data-dcard="${escA(o.wo)}" title="${escA((w.length?w.join(' · ')+' — ':'')+t)}" aria-label="Full card${a.length?' — needs a look':''}">⋯</button>`;}
@@ -12296,6 +12299,10 @@ function analyzeImport(input,source){
       }else if(cs&&cs===ps&&origStep[ex.wo]!==undefined&&origStep[ex.wo]!==cs)synced.push({wo:ex.wo,key:r.key,step:cs}); // Cienapps has caught up
       // s26: a job ALREADY at Job Cut / Assembly Complete / Palleted and never ticked is ticked at this import (same cut-off as the catch-up: due from 1 Nov 2026 — older ones are long delivered); a hand-untick is respected
       if(!set.delv&&!ex.delv&&!ex.shippedAt&&!isHoldC&&!isOnHold(ex)&&stepAutoDeliv(set.step||ps)&&!ovrHolds(ex.delvOverride,set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM){set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery (already at '+sh(set.step||ps)+')');}
+      /*health 10 Dec (Garry: "To plan"): released from ON HOLD by THIS import — the job is judged as it is after the import (no longer held):
+        back on 🚚 Deliveries in To plan when its step auto-ticks (6/7/8) or it was tagged when it went on hold. The old van / day is never restored.*/
+      else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
+        set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
       if(cs&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag
       if(cs&&ex.completeOverride&&!ovrHolds(ex.completeOverride,cs))fill.completeOverride=undefined;
@@ -12608,7 +12615,8 @@ function holdUntag(ex){
   if(!ex.delv&&!ex.delVeh&&!ex.delDay)return;
   if(!delHoldOff(ex))return; // E: the on-hold rule only — a shipped job hidden from Deliveries is never untagged here
   const was=[ex.delVeh?vehLbl(ex.delVeh)||ex.delVeh:'',ex.delDay||''].filter(Boolean).join(' · ')||'tagged, no van/day';
-  ex.holdDel=was;ex.delv=false;ex.delVeh='';ex.delDay='';delete ex.delWk;delete ex.delRebook;
+  ex.holdDel=was;ex.holdDelAt=ex.holdAt||nowISO(); // health 10 Dec: which hold took it off (a later hold of an untagged job keeps an old holdDel)
+ex.delv=false;ex.delVeh='';ex.delDay='';delete ex.delWk;delete ex.delRebook;
   logEdit(ex,'On hold in Cienapps — taken off Deliveries (was '+was+')','(import)');
 }
 function applyImport(plan){
@@ -12630,7 +12638,9 @@ function applyImport(plan){
       if('delivDate' in s){if(!ex.origDelivDate&&oldDeliv)ex.origDelivDate=oldDeliv;delete ex.delivKeep; /*dates phase 2: counts as a move, history kept*/
         if(oldDeliv)ex.dueHist=(ex.dueHist||[]).concat({at,by:'(import)',f:'deliv',from:oldDeliv,to:s.delivDate,why:'Cienapps import',note:'',src:'cienapps'}).slice(-DUE_HIST_MAX);}
       if('step' in s)storeStamp(ex,at); /*dates: first reached 7/8*/
-      if('cienHold' in s){if(s.cienHold){ex.holdAt=at;holdUntag(ex);}else{delete ex.cienHold;delete ex.holdAt;ex.holdBack=at;}}
+      if('cienHold' in s){if(s.cienHold){ex.holdAt=at;holdUntag(ex);}else{
+        if(s.delv&&holdWasBooked(ex)&&!ex.delDay&&!ex.delRebook)ex.delRebook={at,by:'(import)',why:'Back from on hold — was booked '+ex.holdDel,was:ex.holdDel,hold:1}; // health 10 Dec: To plan, the old booking shown, never restored
+        delete ex.cienHold;delete ex.holdAt;ex.holdBack=at;}}
       if('dueDate' in s){
         if(dec[u.wo]==='keep')ex.dueKeep=s.dueDate; // planner date kept; this Cienapps date won't be asked about again
         else{ /*dates: Take goes through the date engine — history, off the van, saw/stores banner. The build week is left to the "Move to" choice above (an import never moves the week by itself).*/
