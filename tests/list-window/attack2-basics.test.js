@@ -138,7 +138,7 @@ function row() {
     for (const [role, tabs] of [['office', ['b', 'l', 'd', 'h', 'i', 'x', 's']], ['pm', ['']], ['prod', ['']], ['saw', ['']], ['stores', ['']], ['design', ['']], ['dash', ['']], ['floor', ['']], ['driver', ['']]]) {
       const a = await shot(mainHtml, role, tabs), b = await shot(brHtml, role, tabs);
       // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
-      Object.keys(b).forEach(k => { if (typeof b[k] === 'string') b[k] = b[k].split('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.').join('and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.'); });
+      Object.keys(b).forEach(k => { if (typeof b[k] === 'string') b[k] = b[k].split('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).').join('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.'); });
       for (const k of Object.keys(a)) {
         if (k === 'errors') continue;
         // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): the 🚚 Deliveries page is one line per work order on purpose
