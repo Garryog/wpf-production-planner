@@ -358,6 +358,102 @@ function seedRepl(S, id, wo, list) { F.seedList(S, id, { wos: [wo], name: 'House
     rec('D no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
     await off.close(); await saw.close(); await st.close();
   }
+  // =====================================================================================================================
+  // E. (round 3, e11ccc1) a list that is BOTH booked and sent, replaced; then the job comes off the van
+  //    E1: off the van by hand (dragged back to the To plan pool — no "rebook" mark, as the drop code does)
+  //    E2: off the van by a date change at import (delRebook mark → "taken off the van — to be rebooked")
+  // =====================================================================================================================
+  {
+    const row = F.v2Row(); row.orders = [O('WO-E1', BOOK('VOLVO', 'Thu')), O('WO-E2', BOOK('VOLVO', 'Thu'))];
+    const S = F.makeServer(row);
+    const SENT = { sent_at: '2026-10-20T08:00:00Z', locked: true };
+    seedRepl(S, 'E1', 'WO-E1', SENT); seedRepl(S, 'E2', 'WO-E2', SENT);
+    const off = await F.dev(browser, S, 'office'), saw = await F.dev(browser, S, 'saw'), st = await F.dev(browser, S, 'stores');
+    const why0 = await saw.page.evaluate(() => ({ E1: listBenchWhy(lsList('E1'), 'saw'), E2: listBenchWhy(lsList('E2'), 'saw') }));
+    info('E0 booked + sent + started: bench reason before', JSON.stringify(why0));
+    const out = {};
+    for (const [id, how] of [['E1', 'hand'], ['E2', 'date change']]) {
+      const r = await replace(off, S, id, 'House ' + id + ' v2');
+      await sleep(2600); await F.send(off.page);
+      const nl = D.find(S.db, 'lists', r.id), tt = await toasts(off.page);
+      const o = { id: r.id, oldArchived: !!D.find(S.db, 'lists', id).archived, newSent: !!(nl && nl.sent_at), sendCalls: sendCalls(S, r.id), toast: tt.slice(0, 200) };
+      await pollAll(saw.page); await pollAll(st.page);
+      o.whyBooked = await saw.page.evaluate(id => listBenchWhy(lsList(id), 'saw'), r.id);
+      o.onSawBooked = (await benchIds(saw.page, 'saw')).includes(r.id); o.onStBooked = (await benchIds(st.page, 'fit')).includes(r.id);
+      // the job comes off the van
+      await off.page.evaluate(async ({ wo, how }) => { await loadDB(); const x = DB.orders.find(q => q.wo === wo);
+        if (how === 'hand') { x.delVeh = ''; x.delDay = ''; delete x.delWk; }
+        else { x.delRebook = { at: '2026-10-21T10:00:00Z', by: '(import)', why: 'Date moved', was: 'VOLVO|Thu' }; x.delVeh = ''; x.delDay = ''; delete x.delWk; }
+        clearTimeout(saveT); await saveDB(); }, { wo: 'WO-' + id, how });
+      await pollAll(saw.page); await pollAll(st.page); await pollAll(off.page);
+      o.whyAfter = await saw.page.evaluate(id => listBenchWhy(lsList(id), 'saw'), r.id);
+      o.onSawAfter = (await benchIds(saw.page, 'saw')).includes(r.id); o.onStAfter = (await benchIds(st.page, 'fit')).includes(r.id);
+      o.chip = (await chips(off.page))[r.id];
+      out[id] = o;
+      info('E ' + id + ' (off the van by ' + how + ')', JSON.stringify(o));
+    }
+    rec('E1a booked + sent list replaced: old archived, new list on the saw via the booking, NOT marked sent (e11ccc1 — booking wins over sent)', out.E1.oldArchived && out.E1.whyBooked === 'booked' && !out.E1.newSent && out.E1.sendCalls === 0, JSON.stringify(out.E1));
+    rec('E1b [MEDIUM] …job then taken off the van BY HAND (dragged to To plan): the replacement (saw had started the old one) STAYS on the saw / stores like the old sent list would have', out.E1.onSawAfter && out.E1.onStAfter, 'why=' + out.E1.whyAfter + ' saw=' + out.E1.onSawAfter + ' stores=' + out.E1.onStAfter + ' chip=' + out.E1.chip);
+    rec('E2 …job taken off the van by a DATE CHANGE (rebook mark): the replacement stays on the saw / stores ("taken off the van — to be rebooked")', out.E2.onSawAfter && out.E2.onStAfter && out.E2.whyAfter === 'rebook', JSON.stringify({ why: out.E2.whyAfter, saw: out.E2.onSawAfter, st: out.E2.onStAfter }));
+    rec('E3 office can see it: the Lists chip of a replacement that left the bench offers ➜ Send', out.E1.onSawAfter || /\|SEND/.test(out.E1.chip || ''), out.E1.chip);
+    rec('E no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
+    await off.close(); await saw.close(); await st.close();
+  }
+  // =====================================================================================================================
+  // F. (round 3, e11ccc1) save bar wording: ticks only / a Send only / both waiting (offline), and storage full
+  // =====================================================================================================================
+  {
+    const row = F.v2Row(); row.orders = [O('WO-1'), O('WO-2'), O('WO-3')];
+    const S = F.makeServer(row);
+    F.seedList(S, 'F1', { wos: ['WO-1'], name: 'House F1', lines: LN({}) });
+    F.seedList(S, 'F2', { wos: ['WO-2'], name: 'House F2', lines: LN({}) });
+    F.seedList(S, 'F3', { wos: ['WO-3'], name: 'House F3', lines: LN({}) });
+    const off = await F.dev(browser, S, 'office');
+    await off.page.evaluate(() => { window.confirm = () => true; window.prompt = () => 'Tester'; });
+    const bar = () => off.page.evaluate(() => { const b = document.getElementById('savebar'); return b && !b.hidden ? b.textContent : '(hidden)'; });
+    const clickSend = id => off.page.evaluate(id => { showTab('l'); render(); const b = document.querySelector('[data-lhsend="' + id + '"]'); if (!b) return false; b.click(); return true; }, id);
+    const tick = (id, st) => off.page.evaluate(({ id, st }) => lqLine(id, st || 'cut', 'Sean'), { id, st });
+    const drain = async () => { S.offline3 = false; for (let i = 0; i < 4; i++) { await F.send(off.page); await sleep(200); } await off.page.evaluate(() => { LQ.err = ''; updSaveBar(); }); return F.qlen(off.page); };
+    const W = {};
+    // 1. ticks only
+    S.offline3 = true;
+    await tick('F3:1'); await tick('F3:2');
+    await sleep(2600); await F.send(off.page);
+    W.ticks2 = await bar();
+    W.ticks2q = await off.page.evaluate(() => LQ.q.map(e => e.t + (e.mode ? ':' + e.mode : '')).join(','));
+    let d = await drain(); info('F drain after ticks', d);
+    // 1b. one tick
+    S.offline3 = true; await tick('F3:3', 'cut'); await sleep(2600); await F.send(off.page); W.tick1 = await bar(); d = await drain();
+    // 2. a Send only
+    S.offline3 = true;
+    W.sendBtn = await clickSend('F1');
+    await sleep(2600); await F.send(off.page);
+    W.send1 = await bar();
+    W.send1q = await off.page.evaluate(() => LQ.q.map(e => e.t + (e.mode ? ':' + e.mode : '')).join(','));
+    // 3. both waiting (Send still queued + a tick)
+    await tick('F2:1');
+    await sleep(2600); await F.send(off.page);
+    W.both = await bar();
+    W.bothq = await off.page.evaluate(() => LQ.q.map(e => e.t + (e.mode ? ':' + e.mode : '')).join(','));
+    d = await drain(); info('F drain after both', d);
+    // 4. storage full / blocked: a Send only
+    await off.page.evaluate(() => { const o = Storage.prototype.setItem; window.__ls = o; Storage.prototype.setItem = function (k, v) { if (k === 'wpfLineQ') throw new Error('QuotaExceededError'); return o.call(this, k, v); }; });
+    S.offline3 = true;
+    W.sendBtn2 = await clickSend('F2');
+    await sleep(2600); await F.send(off.page);
+    W.memSend = await bar();
+    await off.page.evaluate(() => { Storage.prototype.setItem = window.__ls; });
+    d = await drain();
+    for (const k of Object.keys(W)) info('F ' + k, W[k]);
+    rec('F1 ticks only (2): "NOT SENT YET — 2 ticks waiting for signal. They are kept…"', /NOT SENT YET — 2 ticks waiting for signal\. They are kept/.test(W.ticks2), W.ticks2);
+    rec('F1b one tick: "1 tick waiting for signal. It is kept…"', /NOT SENT YET — 1 tick waiting for signal\. It is kept/.test(W.tick1), W.tick1);
+    rec('F2 a Send only: says "1 change", NOT "tick"', W.sendBtn && /NOT SENT YET — 1 change waiting for signal\. It is kept/.test(W.send1) && !/tick/i.test(W.send1), W.send1);
+    rec('F3 Send + tick waiting: "2 changes", NOT "ticks"', /NOT SENT YET — 2 changes waiting for signal\. They are kept/.test(W.both) && !/tick/i.test(W.both), W.both);
+    rec('F4 storage blocked, a Send only: "NOT KEPT ON THIS DEVICE … 1 change is only on this open page"', W.sendBtn2 && /NOT KEPT ON THIS DEVICE — storage is full or blocked, so 1 change is only on this open page/.test(W.memSend), W.memSend);
+    rec('F5 after signal returns: every queued change landed (queue empty), F1 + F2 sent, F3 ticks in', d === 0 && !!D.find(S.db, 'lists', 'F1').sent_at && !!D.find(S.db, 'lists', 'F2').sent_at && D.find(S.db, 'list_lines', 'F3:1').status === 'cut' && D.find(S.db, 'list_lines', 'F2:1').status === 'cut', JSON.stringify({ q: d, F1: D.find(S.db, 'lists', 'F1').sent_at, F2: D.find(S.db, 'lists', 'F2').sent_at, l31: D.find(S.db, 'list_lines', 'F3:1').status, l21: D.find(S.db, 'list_lines', 'F2:1').status }));
+    rec('F no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
+    await off.close();
+  }
   await browser.close();
   const f = res.filter(x => !x).length; console.log((res.length - f) + ' passed, ' + f + ' failed'); process.exit(f ? 1 : 0);
 })().catch(e => { console.error('FAIL crashed', e); process.exit(1); });
