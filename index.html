@@ -1845,7 +1845,9 @@ function attnMap(){
   return m;
 }
 function needsAttention(o,m){return ((m||attnMap()).get(o.wo)||0)>0;}
-function boardOrders(){const m=attnMap();return DB.orders.filter(o=>!isOnHold(o)&&(!isShipped(o)||needsAttention(o,m)));}
+/* Garry 10 Dec ("when a job is shipped it goes straight onto shipped page and drops from other pages straight away"): a shipped job is never
+   back on the board because of a waiting line — also when its list is shared with a live job (the waiting count still shows on the 📦 Shipped tab) */
+function boardOrders(){return DB.orders.filter(o=>!isOnHold(o)&&!isShipped(o));}
 function wkHrs(k){return planOrders().filter(o=>o.plannedWeek===k).reduce((a,o)=>a+(+o.hours||0),0);}
 function wkVal(k){return planOrders().filter(o=>o.plannedWeek===k).reduce((a,o)=>a+(o.value||0),0);}
 function wkCnt(k){return planOrders().filter(o=>o.plannedWeek===k).length;}
@@ -13197,7 +13199,7 @@ function moveDates(jobs,change,reason,by,opts){
         o.delVeh='';o.delDay='';delete o.delWk;res.pulled++;
       }
       if(r.vanKept&&dStage(o)){o.dueMv={...(o.dueMv||{at,by:by||'',from:r.from,to:r.to}),loaded:true};what.push('already loaded — left on the van, check');}
-      else if(r.vanKept)what.push('shipped — not on 🚚 Deliveries, booking kept for 🔒 Close week');
+      else if(r.vanKept)what.push('shipped — not on 🚚 Deliveries; booking left on the van for 🔒 Close week');
       afterDelivSync(o,at,by);
       logEdit(o,what.join(' · ')+(src==='cienapps'?' (Cienapps import)':src==='group'?' (group move)':src==='pmseq'?' (PM sequence'+(r.fixed?', fixed window':'')+')':src==='undo'?' (undo)':''),by||'',[why,note].filter(Boolean).join(': '));
       res.moved++;if(r.flags.length)res.flagged++;
