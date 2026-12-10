@@ -12259,6 +12259,7 @@ function analyzeImport(input,source){
         const why=isWOD?'WO-D':isDrawC?'drawing':isShipC?(stepInvoiced(cs)?'invoiced':'shipped')+' (not on the board)':'';
         const isDraw=why==='WO-D'||why==='drawing'; // (Garry 17 Nov) at drawing stage: listed for a decision, brought in only if ticked
         if(why&&!isDraw){excluded++;exCounts[why]=(exCounts[why]||0)+1;return;}
+        if(!cs)flags.push('no Cienapps step — check in Cienapps'); /*health 7 Dec: a new job with a blank / missing step cell is shown, never given a made-up step*/
         const val=value===undefined?0:value;
         let hr=importHours(r.key,cs,val,r);
         if(r.adds&&r.has.hours)hr={...hr,hours:Math.round((r.hours+addsSum(r.adds,'hours'))*100)/100};
