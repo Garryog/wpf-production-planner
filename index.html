@@ -6088,13 +6088,14 @@ function seqSureWait(pid,o,wait){if(!o||seqNoHouse(o))return{r:null,c:[]};wait=w
   const c=seqWOCands(o,wait).filter(x=>!x.sug&&!seqRowNoHouse(x.r));return{r:c.length===1&&c[0].m==='same'&&seqNameOk(o,c[0].r)?c[0].r:null,c};}
 /* (round 5) sequence page: a Cienapps WO on a row while its house's waiting row is still there (e.g. a P-number added at the bottom,
    then merged into its WO, and the tidy-up after the merge could not run) — two live rows for one house, everything after is one too
-   high. Certain matches only; one ⚠ line per WO. */
+   high. Certain matches only; one ⚠ line per WO, (round 6) with the one-click fix [Use the waiting row] = seqUseWait (never "remove a
+   row by hand": a WO's row taken out by hand marks the WO as taken out on purpose). */
 function seqDupHouse(pid){const rs=seqRows(pid),wait=rs.filter(r=>r.state==='waiting'&&!r.wo);if(!wait.length)return[];
   const byU=new Map();wait.forEach(r=>{const k=keyUnit(seqNoMulti(r.unit));if(!k)return;if(!byU.has(k))byU.set(k,[]);byU.get(k).push(r);});
   const out=[];rs.forEach(r=>{if(!r.wo||pIsP(r.wo))return;const o=seqJob(r);if(!o||woFinished(o)||isOnHold(o)||o.manual)return;const b=byU.get(keyUnit(seqNoMulti(fuU(o))));if(!b)return;
     const s=seqSureWait(pid,o,b).r;if(s)out.push({wo:r.wo,row:r,wait:s});});return out;}
 function seqDupHTML(pid){const d=seqDupHouse(pid);if(!d.length)return'';const n=id=>seqRowNoTxt(id)||'(no number)';
-  return `<div class="seq-dup" style="background:#fff8e6;border:1px solid #e0a43a;border-radius:6px;padding:6px 9px;margin:6px 0;font-size:13px;color:#7a4a00">${d.map(x=>`<div>⚠ <b>${escA(x.wo)}</b> now has two rows for this house — its row ${escA(n(x.row.id))} and the waiting row ${escA(n(x.wait.id))} — remove the waiting row or the bottom row</div>`).join('')}</div>`;}
+  return `<div class="seq-dup" style="background:#fff8e6;border:1px solid #e0a43a;border-radius:6px;padding:6px 9px;margin:6px 0;font-size:13px;color:#7a4a00">${d.map(x=>`<div>⚠ <b>${escA(x.wo)}</b> now has two rows for this house — its row ${escA(n(x.row.id))} and the waiting row ${escA(n(x.wait.id))} (where the PM placed the house). Same house? <button class="btn btn-s" data-seqdbl="${escA(x.row.id)}" data-seqdblw="${escA(x.wait.id)}">Use the waiting row</button> <small>— ${escA(x.wo)} goes onto the waiting row, its own row is taken out (kept in History); if that cannot be done its row is put back</small></div>`).join('')}</div>`;}
 function seqWOPlan(pid){
   const rows=seqRows(pid),wait=rows.filter(r=>r.state==='waiting'&&!r.wo),pos=new Map(rows.map((r,i)=>[r.id,i]));
   /* (round 4, Garry 11 Dec) a P-number is offered under To place / confirm like any job, but only a PERSON places it (B10 Q6: a
