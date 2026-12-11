@@ -5102,12 +5102,13 @@ function seqMapsDrop(){SEQ_M.jobs=SEQ_M.rows=null;SEQ_NR=null;SEQ_NO.m=null;} //
    each redraw, never stored. Per project: the PM's rows in order, counting only live ones (a shipped / finished job's row and an
    on-hold job's row are NOT counted; a waiting row with no WO yet IS, so #7 on the board = #7 in the PM table); then the
    project's live jobs with no row yet, in WO-number order ("the sequence it is imported"), numbered on after the last row.
-   Hand jobs, on-hold, shipped and jobs with no project get no number. One map per redraw (dropped like seqMaps). */
+   Hand jobs, on-hold and shipped get no number; a job with no usable project is numbered per customer (11 Dec, see kp below).
+   One map per redraw (dropped like seqMaps). */
 const SEQ_NO={m:null};
 const seqRowCmp=(a,b)=>(a.pos||0)-(b.pos||0)||String(a.created_at||'').localeCompare(String(b.created_at||''))||String(a.id).localeCompare(String(b.id));
 function seqNoMap(){
   if(SEQ_NO.m)return SEQ_NO.m;
-  const m={wo:new Map(),row:new Map(),np:new Map(),of:new Map()};SEQ_NO.m=m;setTimeout(()=>{if(SEQ_NO.m===m)SEQ_NO.m=null;},0);
+  const m={wo:new Map(),row:new Map(),np:new Map(),of:new Map(),cg:new Map()};SEQ_NO.m=m;setTimeout(()=>{if(SEQ_NO.m===m)SEQ_NO.m=null;},0);
   if(!seqVis())return m;
   const J=seqMaps().jobs,byP=new Map(),cnt=new Map(),gone=seqWoGone();
   LST.sq.forEach(r=>{if(r.state==='removed'||!r.project_id)return;if(!byP.has(r.project_id))byP.set(r.project_id,[]);byP.get(r.project_id).push(r);});
@@ -5116,17 +5117,32 @@ function seqNoMap(){
       if(o&&(woFinished(o)||isOnHold(o)||o.manual)){m.row.set(r.id,{n:0,st:o.manual?'':isOnHold(o)&&!woFinished(o)?'hold':'shipped'});return;}
       n++;m.row.set(r.id,{n,st:''});if(o&&!m.wo.has(k))m.wo.set(k,{n,pid,placed:true});});
     cnt.set(pid,n);});
-  const rowK=seqMaps().rows,np=new Map(),pc=new Map(),kp=o=>{if(o.pid)return String(o.pid);const c=String(o.customer||'');if(!pc.has(c))pc.set(c,keyProj({customer:c}));return pc.get(c);}; // one project look-up per customer, not per job
+  /* (Garry 11 Dec: "All jobs need a customer") a live job with no usable project — customer not linked to any active project,
+     customer fits two or more active projects equally (and the job has no pid of its own), or its own project is set inactive —
+     is numbered in a run per CUSTOMER (key 'cust:' + the customer as projForCust reads it: spaces / capitals / "&" ignored),
+     1..n in WO-number order, the same not-placed rule. A blank customer = one run "(no customer)". m.cg: key → {name, why}.
+     The number changes when the customer is later linked / the job placed (accepted). */
+  const rowK=seqMaps().rows,np=new Map(),pc=new Map(),wy=new Map(),kp=o=>{
+    if(o.pid){const P=LST.p.get(String(o.pid));if(!P||P.active!==false)return String(o.pid);} // its own project (unless set inactive)
+    const c=String(o.customer||'');
+    if(!o.pid){if(!pc.has(c)){const mn=[],p=c.trim()?projForCust(c,lsProjects(),mn):null;pc.set(c,p&&p.id?{p:String(p.id)}:{pn:mn.length});} // one project look-up per customer, not per job
+      const x=pc.get(c);if(x.p)return x.p;if(x.pn>1)wy.set(o,{why:'many',pn:x.pn});}
+    if(!wy.has(o))wy.set(o,{why:!c.trim()?'blank':o.pid?'inactive':'none'});
+    return 'cust:'+sgPh(sgNorm(c));};
   const best=new Map();DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o))return; // round 2 M3: brought back to the board (shipBack) = live again
     const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const y=best.get(k);if(!y||seqJobPick(o,y))best.set(k,o);}); // L3: one record per WO, same on every PC
   best.forEach((o,k)=>{const p=kp(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;if(!np.has(p))np.set(p,new Map());np.get(p).set(k,o);});
-  np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const a=[...js.values()].sort(woCmp);
-    a.forEach(o=>{n++;m.wo.set(seqWoK(o.wo),{n,pid,placed:false});});cnt.set(pid,n);m.np.set(pid,a);});
+  np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const a=[...js.values()].sort(woCmp),cu=pid.startsWith('cust:');
+    if(cu)m.cg.set(pid,{name:String(a[0].customer||'').trim()||'(no customer)',jobs:a});
+    a.forEach(o=>{n++;m.wo.set(seqWoK(o.wo),cu?Object.assign({n,pid,placed:false,cust:true},wy.get(o)):{n,pid,placed:false});});cnt.set(pid,n);if(!cu)m.np.set(pid,a);});
   m.of=cnt;return m;}
 // → {n, of, pid, project, placed} or null; takes a WO string or a job (a hand job never has a number)
+// a customer run (cust): project = the customer's name (Deliveries sort, hover), why = 'none' | 'inactive' | 'many' (pn projects) | 'blank'
 function seqNoOf(w){if(w&&typeof w==='object'){if(w.manual)return null;w=w.wo;}const m=seqNoMap(),x=m.wo.get(seqWoK(w));if(!x)return null;
+  if(x.cust)return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:(m.cg.get(x.pid)||{}).name||'',placed:false,cust:true,why:x.why,pn:x.pn||0};
   return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:lsProjName(x.pid)||'',placed:x.placed};}
-function seqNoTip(x){return 'Project sequence '+x.n+' of '+x.of+(x.project?' · '+x.project:'')+' · shipped not counted'+(x.placed?'':' · not placed by the PM yet');}
+function seqNoTip(x){if(x.cust)return 'Customer sequence '+x.n+' of '+x.of+' · '+x.project+' · '+(x.why==='many'?'this customer has '+x.pn+' projects — pick the project for this job':x.why==='blank'?'no customer on this job — add the customer in Cienapps':'not linked to a project yet — link the customer to a project to place it in the project\'s sequence');
+  return 'Project sequence '+x.n+' of '+x.of+(x.project?' · '+x.project:'')+' · shipped not counted'+(x.placed?'':' · not placed by the PM yet');}
 // the navy "#7" pill, straight after the WO number (never in exports, search text, copy buttons or data-* values)
 function seqBadge(w){const x=seqNoOf(w);return x?`<span class="seq-no" title="${escA(seqNoTip(x))}">#${x.n}</span>`:'';}
 function seqNoTxt(w){const x=seqNoOf(w);return x?'#'+x.n:'';} // prints
