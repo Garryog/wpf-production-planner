@@ -598,7 +598,7 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 Display / logic only — no Supabase change, nothing deleted, role rules unchanged, Cienapps upload sheets unchanged (one new sheet
 "Brought back" appended last on the Changes Excel).
 - **F1 Driver** — Garry: "stay on drivers phone. the drivers will be bad at ticking at the start we cannot lose the office update to
-  shipped". A shipped job booked on a van + day (any stage, not yet closed) stays on the DRIVER screen for that van / day, marked
+  shipped". A shipped job booked on a van + day (any stage, week not closed, booked in or before the week it shipped — a later booking is a leftover, as on 1 Dec) stays on the DRIVER screen for that van / day, marked
   "📦 SHIPPED", until he ticks DELIVERED / ALL DELIVERED or 🔒 Close week. His tick records who / when and never changes the shipped
   status (step 9, shippedAt, 📦 Shipped tab stay; still off the office Deliveries board, pool, floor screen and counts). Close week
   files it as delivered by him. Not listed on "✓ Delivered in the planner" (it IS shipped). Shipped tab card: "✓ Delivered <when>
