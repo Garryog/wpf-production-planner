@@ -22,7 +22,9 @@ const J = (wo, f) => Object.assign({ wo, customer: 'Aderrig Homes', title: 'KITC
   // rows: A=1, S shipped -, waiting=2, H hold -, X (not in planner)=3, B=4, P-12=5; not placed (WO order): WO-N2=6, WO-N10=7, WO-BI-2542-17=8? (woCmp: N2<N10<P-13 by digits: 2,10,13,2542)
   rec('rules: live row 1, shipped row skipped, waiting row counted, on-hold skipped, not-in-planner row counted', n['WO-A'] === '1@P1' && n['WO-S'] === null && n['WO-H'] === null && n['WO-B'] === '4@P1' && n['P-12'] === '5@P1', JSON.stringify(n));
   rec('rules: not placed jobs numbered after the rows in WO-number order (N2 before N10, P-13, coded)', n['WO-N2'] === '6g@P1' && n['WO-N10'] === '7g@P1' && n['P-13'] === '8g@P1' && n['WO-BI-2542-17'] === '9g@P1', JSON.stringify(n));
-  rec('rules: removed row WO / hand job / customer not linked / delivered → no number', n['WO-R'] === null && n['MAN-1'] === null && n['WO-Q'] === null && n['WO-DL'] === null, JSON.stringify(n));
+  rec('rules: removed row WO / hand job / delivered → no number', n['WO-R'] === null && n['MAN-1'] === null && n['WO-DL'] === null, JSON.stringify(n));
+  // round 4 (Garry 11 Dec "All jobs need a customer"): a customer not linked to a project → its own customer run from #1
+  rec('rules (round 4): customer not linked (WO-Q, "Nobody Ltd") → #1 in the customer run cust:nobody ltd', n['WO-Q'] === '1g@cust:nobody ltd', n['WO-Q']);
   rec('rules: other project numbered on its own from 1', n['WO-L'] === '1g@P2', n['WO-L']);
   const tbl = await p.evaluate(() => { seqMapsDrop(); const m = seqNoMap(); return ['R1', 'R2', 'R3', 'R4', 'R6', 'R7', 'R8'].map(id => (m.row.get(id) || {}).n || (m.row.get(id) || {}).st); });
   rec('PM table # column: 1, shipped, 2, hold, 3, 4, 5', JSON.stringify(tbl) === '[1,"shipped",2,"hold",3,4,5]', JSON.stringify(tbl));
@@ -74,7 +76,7 @@ const J = (wo, f) => Object.assign({ wo, customer: 'Aderrig Homes', title: 'KITC
     for (let it = 0; it < 200; it++) {
       const orders = [], rows = []; let w = 0;
       for (let i = 0; i < 3 + Math.floor(rnd() * 40); i++) {
-        const o = { wo: (rnd() < .1 ? 'P-' : rnd() < .1 ? 'WO-BI-' : 'WO-') + (++w * 7 % 97) + '-' + it + '-' + i, customer: pick(['Aderrig Homes', 'Lucan Homes', 'Nobody']), value: 1, hours: 1, step: '3. IN PRODUCTION', dueDate: '2026-11-20' };
+        const o = { wo: (rnd() < .1 ? 'P-' : rnd() < .1 ? 'WO-BI-' : 'WO-') + (++w * 7 % 97) + '-' + it + '-' + i, customer: pick(['Aderrig Homes', 'Lucan Homes', 'Nobody', ' NOBODY  ', '', 'Smith Ltd', 'Smith Ltd (Galway)']), value: 1, hours: 1, step: '3. IN PRODUCTION', dueDate: '2026-11-20' };
         const r = rnd(); if (r < .1) o.shippedAt = '2026-10-01T00:00:00Z'; else if (r < .17) o.cienHold = true; else if (r < .2) o.manual = true; else if (r < .23) o.delDone = true; else if (r < .26) o.pid = pick(['P1', 'P2']);
         orders.push(o);
         if (rnd() < .5) rows.push({ id: 'r' + it + '-' + i, project_id: pick(['P1', 'P2']), wo: o.wo, state: rnd() < .1 ? 'removed' : 'matched', pos: Math.floor(rnd() * 50), version: 1 });
@@ -83,6 +85,11 @@ const J = (wo, f) => Object.assign({ wo, customer: 'Aderrig Homes', title: 'KITC
       if (rnd() < .3) rows.push({ id: 'x' + it, project_id: 'P1', wo: 'WO-GONE-' + it, state: 'matched', pos: 1, version: 1 });
       DB.orders = orders; LST.sq.clear(); rows.forEach(r => LST.sq.set(r.id, r)); seqMapsDrop();
       const m = seqNoMap();
+      [...m.cg.keys()].forEach(k => { // round 4: every customer run is 1..of, no gaps, no duplicates
+        const cn = m.cg.get(k).jobs.map(o => (m.wo.get(seqWoK(o.wo)) || {}).n);
+        if (!(cn.length === (m.of.get(k) || 0) && cn.every((x, i) => x === i + 1))) bad.push(it + ' cust ' + k + ' ' + JSON.stringify(cn) + ' of ' + m.of.get(k));
+        if (/^cust:/.test(k) && ['P1', 'P2'].includes(k)) bad.push(it + ' project and customer share a group ' + k);
+      });
       ['P1', 'P2'].forEach(pid => {
         const rn = seqRows(pid).map(r => (m.row.get(r.id) || {}).n).filter(Boolean), npn = (m.np.get(pid) || []).map(o => (m.wo.get(seqWoK(o.wo)) || {}).n);
         const allN = rn.concat(npn), of = m.of.get(pid) || 0;
@@ -96,11 +103,19 @@ const J = (wo, f) => Object.assign({ wo, customer: 'Aderrig Homes', title: 'KITC
       // every pill: no two WOs share (pid, n)
       const seen = new Map(); m.wo.forEach((v, k) => { const kk = v.pid + '#' + v.n; if (seen.has(kk)) bad.push(it + ' dup ' + kk + ' ' + seen.get(kk) + ' ' + k); seen.set(kk, k); });
       // a numbered job is never shipped / on hold / hand / unlinked
-      orders.forEach(o => { const x = seqNoOf(o); if (x && (o.shippedAt || o.cienHold || o.manual || (o.customer === 'Nobody' && !o.pid && !seqWoRow(o.wo)))) bad.push(it + ' should have no number ' + o.wo + JSON.stringify(o)); });
+      orders.forEach(o => { const x = seqNoOf(o); if (x && (o.shippedAt || o.cienHold || o.manual || o.delDone)) bad.push(it + ' should have no number ' + o.wo + JSON.stringify(o)); });
+      // round 4: every live non-hand, non-hold job has exactly one number — the one exception kept: the PM took the WO out of
+      // the project it would be numbered in (a removed row, not a double)
+      const gone = seqWoGone();
+      orders.forEach(o => { if (o.manual || isOnHold(o) || woFinished(o)) return; const x = seqNoOf(o); if (x) return;
+        const k = seqWoK(o.wo), kp = o.pid || keyProj(o) || ''; if (kp && gone.get(kp) && gone.get(kp).has(k)) return;
+        bad.push(it + ' live job with NO number ' + o.wo + JSON.stringify(o)); });
+      // a customer-run job's group is never a project id, and two different customer keys never merge
+      m.cg.forEach((g, k) => { const ks = new Set(g.jobs.map(o => sgPh(sgNorm(o.customer)))); if (ks.size !== 1 || !k.startsWith('cust:')) bad.push(it + ' customer run ' + k + ' mixes ' + [...ks].join('/')); });
     }
     return bad;
   });
-  rec('property (200 random projects): numbers 1..n, no duplicates, no gaps, pill = PM table, nothing shipped / held / hand numbered', !prop.length, prop.slice(0, 4).join(' | '));
+  rec('property (200 random projects): numbers 1..n, no duplicates, no gaps, pill = PM table, nothing shipped / held / hand numbered; (round 4) every live non-hand non-hold job has exactly one number, customer runs 1..n', !prop.length, prop.slice(0, 4).join(' | '));
 
   // ---- 6. same WO typed twice with a different case / trailing space in DB.orders (merge leftovers) → still one number
   await scen(p, { orders: [J('WO-7'), J('wo-7 ', { shippedAt: '2026-10-01T00:00:00Z' })], rows: [{ id: 'C1', project_id: 'P1', wo: 'WO-7' }] });

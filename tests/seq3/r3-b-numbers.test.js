@@ -57,9 +57,11 @@ const bad = a => a.filter(x => x.txt !== x.want);
   console.log('NOT PLACED ' + JSON.stringify(np));
   rec('coded WO-BI-2542-17 numbered between WO-2542-16 and WO-2542-18 (WO-number order)', (() => { const i = np.findIndex(x => /^WO-2542-16#/.test(x)), j = np.findIndex(x => /^WO-BI-2542-17#/.test(x)), k = np.findIndex(x => /^WO-2542-18#/.test(x)); return i >= 0 && j === i + 1 && k === j + 1; })(), JSON.stringify(np));
   rec('on hold WO-23: no number; brought back WO-24: a number', want['WO-23'] === '' && /^#\d+$/.test(want['WO-24']), JSON.stringify([want['WO-23'], want['WO-24']]));
-  rec('hand job: no number; customer not linked (WO-26): no number', want['HAND-1'] === '' && want['WO-26'] === '', JSON.stringify([want['HAND-1'], want['WO-26']]));
+  // Round 4 (Garry 11 Dec "All jobs need a customer"): a customer not linked to a project is numbered in its own customer run
+  const h26 = await p.evaluate(() => { seqMapsDrop(); const i = seqNoOf('WO-26'); return i ? { n: i.n, of: i.of, cust: !!i.cust, why: i.why } : null; });
+  rec('hand job: no number; customer not linked (WO-26): #1 of 1 in the "Nobody Homes" customer run (round 4)', want['HAND-1'] === '' && want['WO-26'] === '#1' && h26 && h26.cust && h26.of === 1 && h26.why === 'none', JSON.stringify([want['HAND-1'], want['WO-26'], h26]));
   const pInfo = await p.evaluate(() => ({ n: seqNoTxt('P-1001'), offered: seqJobsNoRow('P1').some(o => o.wo === 'P-1001'), start: seqJobsToStart('P1').some(o => o.wo === 'P-1001') }));
-  rec('[LOW / QUESTION for Garry] P-number P-1001: has a number (' + pInfo.n + ') but is it offered in "To place" (' + pInfo.offered + ') / Start (' + pInfo.start + ')? — a numbered job the PM cannot place', !pInfo.n || pInfo.offered, JSON.stringify(pInfo));
+  rec('P-number P-1001: has a number (' + pInfo.n + ') and is offered in "To place" (' + pInfo.offered + ') and Start (' + pInfo.start + ') (round 4)', !!pInfo.n && pInfo.offered && pInfo.start, JSON.stringify(pInfo));
   const seen = {}; const add = (scr, a) => a.forEach(x => { (seen[x.wo] = seen[x.wo] || {})[scr] = x.txt; });
   for (const tb of ['b', 'd', 'l']) {
     await p.evaluate(tb => showTab(tb), tb); await sleep(400);
@@ -81,6 +83,7 @@ const bad = a => a.filter(x => x.txt !== x.want);
   for (const role of ['saw', 'stores', 'driver', 'floor', 'pm', 'prod']) {
     const r = await X.dev(browser, S, role, role === 'pm' ? { me: { pm: 'John Burke' } } : {});
     for (let i = 0; i < 30 && !(await r.page.evaluate(() => seqVis() && LST.sq.size > 0)); i++) await sleep(150);
+    for (let i = 0; i < 40 && !(await r.page.evaluate(() => lists().filter(l => !l.tpl).length >= 8)); i++) await sleep(150); // lists loaded (flaky under load otherwise)
     if (role === 'driver') { await r.page.evaluate(() => { localStorage.setItem('wpfDrvName', 'Dan'); localStorage.setItem('wpfDrvVeh', 'VOLVO'); render(); }); await sleep(300); }
     if (role === 'pm') { await r.page.evaluate(() => { PMALL = true; pmTab = ''; render(); }); await sleep(300); }
     await r.page.evaluate(() => render()); await sleep(300);
@@ -94,7 +97,7 @@ const bad = a => a.filter(x => x.txt !== x.want);
       const on = ['WO-1', 'WO-2', 'WO-20', 'WO-21', 'WO-BI-2542-17'].filter(w => txt.includes(w));
       const pw = new Set(a.map(x => x.wo));
       rec(role + ': booked WO-1, sent WO-2, to-be-rebooked WO-20, started WO-21 (saw only), coded booked WO-BI-2542-17 shown with their pill', on.every(w => pw.has(w)) && ['WO-1', 'WO-2', 'WO-20', 'WO-BI-2542-17'].concat(role === 'saw' ? ['WO-21'] : []).every(w => on.includes(w)), 'shown ' + on.join() + ' pills ' + [...pw].join());
-      rec(role + ': not-linked WO-26 (booked) shown without a pill; delivered WO-22 / shipped WO-25 lists not on the bench', !pw.has('WO-26') && !txt.includes('WO-25'), 'WO-26 shown ' + txt.includes('WO-26') + ' · WO-22 ' + txt.includes('WO-22') + ' · WO-25 ' + txt.includes('WO-25'));
+      rec(role + ': not-linked WO-26 (booked) shown WITH its customer-run pill #1 (round 4); delivered WO-22 / shipped WO-25 lists not on the bench', pw.has('WO-26') && a.filter(x => x.wo === 'WO-26').every(x => x.txt === '#1') && !txt.includes('WO-25'), 'WO-26 shown ' + txt.includes('WO-26') + ' · WO-22 ' + txt.includes('WO-22') + ' · WO-25 ' + txt.includes('WO-25'));
     }
     await r.close();
   }

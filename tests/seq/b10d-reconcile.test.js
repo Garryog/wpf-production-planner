@@ -57,9 +57,12 @@ async function apply(p) {
     const R = await apply(p);
     const ip = await p.evaluate(() => DB.orders.filter(o => /^WO-(5\d+|60)$/.test(o.wo)).length);
     rec('the import itself did what it always does (13 new WOs on the planner)', ip === 13, ip);
-    rec('result: 5 matched · 1 added as 🆕 · 6 to confirm', R && R.matched === 5 && R.added === 1 && R.confirm === 6 && !R.fail, JSON.stringify(R));
+    // round 4 (Garry 11 Dec "all jobs the same"): the P-number P-1010 is now OFFERED under To place / confirm (7 = the 6 WOs + P-1010)
+    rec('result (round 4): 5 matched · 1 added as 🆕 · 7 to confirm', R && R.matched === 5 && R.added === 1 && R.confirm === 7 && !R.fail, JSON.stringify(R));
+    const cf = await p.evaluate(() => seqWOPlan('P1').confirm.map(j => j.o.wo));
+    rec('round 4: the 7th "to confirm" is the P-number P-1010 (offered, not placed on its own)', cf.length === 7 && cf.includes('P-1010'), JSON.stringify(cf));
     const L = await p.evaluate(() => ((document.getElementById('imp-seqrec') || {}).innerText || '').replace(/\s+/g, ' '));
-    rec('import screen: "🔢 Sequence: 5 matched · 1 added as 🆕 · 6 to confirm" + [Open Aderrig (6 to confirm)]', /Sequence: 5 matched · 1 added as 🆕 · 6 to confirm/.test(L) && /Open Aderrig \(6 to confirm\)/.test(L), L);
+    rec('import screen: "🔢 Sequence: 5 matched · 1 added as 🆕 · 7 to confirm" + [Open Aderrig (7 to confirm)] (round 4)', /Sequence: 5 matched · 1 added as 🆕 · 7 to confirm/.test(L) && /Open Aderrig \(7 to confirm\)/.test(L), L);
     rec('WO-50 → U1 (kitchen), WO-51 → U2 (utility): auto, matched', rowOf(S, 'U1').wo === 'WO-50' && rowOf(S, 'U2').wo === 'WO-51' && rowOf(S, 'U1').match_how === 'auto' && rowOf(S, 'U1').state === 'matched');
     rec('two identical "BED 2" rows + two BED 2 WOs: in position order, one each (WO-521 → U3a, WO-522 → U3b)', rowOf(S, 'U3a').wo === 'WO-521' && rowOf(S, 'U3b').wo === 'WO-522');
     rec('"Apt 7" row = WO unit "APT07": automatic (WO-57 → U8)', rowOf(S, 'U8').wo === 'WO-57');
@@ -74,7 +77,7 @@ async function apply(p) {
     // ---- the same import again (another PC / a second run): nothing more written
     const n1 = (S.rpcCalls || []).length;
     const R2 = await p.evaluate(async () => seqReconcile(['P1'], new Set(['WO-50', 'WO-58'].map(woKey))));
-    rec('run again: 0 matched, 0 added, 6 to confirm, nothing written', R2 && R2.matched === 0 && R2.added === 0 && R2.confirm === 6 && (S.rpcCalls || []).slice(n1).length === 0, JSON.stringify([R2, (S.rpcCalls || []).slice(n1).map(c => c.fn)]));
+    rec('run again: 0 matched, 0 added, 7 to confirm (round 4), nothing written', R2 && R2.matched === 0 && R2.added === 0 && R2.confirm === 7 && (S.rpcCalls || []).slice(n1).length === 0, JSON.stringify([R2, (S.rpcCalls || []).slice(n1).map(c => c.fn)]));
     // ---- another PC matches first: a refusal is no error, the WO stays on one row
     X.seqRow(S, 'U20', 'P1', { floor: 'T09', unit: '60', product: 'K8', name: 'HOUSE TYPE E', kind: 'kitchen', src: 'upload' });
     X.seqRow(S, 'U21', 'P1', { floor: 'T09', unit: '61', product: 'K8', name: 'HOUSE TYPE E', kind: 'kitchen', src: 'upload' });

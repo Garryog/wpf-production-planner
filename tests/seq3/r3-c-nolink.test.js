@@ -1,4 +1,5 @@
 // Tester round 3 (11 Dec) — jobs that get NO number because their customer is not linked to (exactly one active) project.
+// Round 4 re-point (Garry 11 Dec "All jobs need a customer"): those jobs are now numbered in a customer run; 0 live jobs without a number.
 // Live-LIKE fixture (no live data read): 1,196 jobs; 40 projects made 10 Nov, one per customer; ASSUMED: 300 shipped, 6 newer
 // customers (60 live jobs) with no project, one older customer that now has TWO active projects (a second phase, 30 live jobs with
 // no pid of their own), one project set inactive (20 live jobs). Prints the count per reason + the read-only line to paste in the
@@ -24,15 +25,27 @@ const { H, D, rec, sleep } = X;
     DB.orders = os; seqMapsDrop();
     const live = DB.orders.filter(o => !o.manual && o.wo && !woFinished(o) && !isOnHold(o));
     const none = live.filter(o => !seqNoTxt(o));
-    const why = {}; none.forEach(o => { const many = []; const pr = projForCust(o.customer, lsProjects(true), many); const k = !pr && many.length ? 'customer fits 2+ projects' : pr && pr.active === false ? 'project inactive' : !projForCust(o.customer, lsProjects(true)) ? 'customer not linked to any project' : 'other'; why[k] = (why[k] || 0) + 1; });
-    const odd = live.filter(o => /^ /.test(o.customer)).every(o => !!seqNoTxt(o) || !keyProj({ customer: o.customer.trim() }));
-    return { live: live.length, numbered: live.length - none.length, none: none.length, why, spacesCaseOk: odd };
+    // round 4: recount the expected customer runs FROM THE FIXTURE ITSELF (not from the app): Cust 5 = two active projects,
+    // Cust 39 = its only project inactive, New Cust 0..5 = no project; everybody else = their own project
+    const expWhy = o => { const c = o.customer.trim().toLowerCase(); if (/^new cust /.test(c)) return 'none'; if (c === 'cust 5') return 'many'; if (c === 'cust 39') return 'inactive'; return ''; };
+    const exp = {}, expRuns = {}; live.forEach(o => { const w = expWhy(o); if (!w) return; exp[w] = (exp[w] || 0) + 1; const k = o.customer.trim().toLowerCase(); expRuns[k] = (expRuns[k] || 0) + 1; });
+    const got = {}, gotRuns = {}, tipsBad = []; live.forEach(o => { const x = seqNoOf(o); if (!x || !x.cust) return; got[x.why] = (got[x.why] || 0) + 1; gotRuns[x.project.toLowerCase()] = x.of;
+      const t = seqNoTip(x); if (!/^Customer sequence \d+ of \d+ · /.test(t)) tipsBad.push(o.wo + ' ' + t); });
+    const wrongGroup = live.filter(o => { const x = seqNoOf(o); return x && (!!x.cust) !== !!expWhy(o); }).map(o => o.wo + ' ' + o.customer);
+    const runsOk = Object.keys(expRuns).every(k => gotRuns[k] === expRuns[k]) && Object.keys(gotRuns).length === Object.keys(expRuns).length;
+    const odd = live.filter(o => /^ /.test(o.customer)).every(o => !!seqNoTxt(o));
+    const pn = seqCustHTML(); const pm = /🔢 (\d+) jobs? numbered by customer only — not in a project sequence \((\d+) customers?\)/.exec(pn.replace(/<[^>]+>/g, ''));
+    return { live: live.length, numbered: live.length - none.length, none: none.length, exp, got, expRuns, gotRuns, runsOk, wrongGroup: wrongGroup.slice(0, 5), tipsBad: tipsBad.slice(0, 3), spacesCaseOk: odd, panel: pm ? [+pm[1], +pm[2]] : null };
   });
   console.log('NO-LINK ' + JSON.stringify(r));
-  rec('live-like: ' + r.none + ' of ' + r.live + ' live jobs get NO number (' + JSON.stringify(r.why) + ')', r.none === Object.values(r.why).reduce((a, b) => a + b, 0) && r.why['customer not linked to any project'] === 60 + 21 /* 6 new customers + the inactive project's jobs */, JSON.stringify(r));
-  rec('customer written with extra spaces / capitals (" CUST 3  ") still finds its project', r.spacesCaseOk);
-  rec('[MEDIUM, report] a customer that now has TWO active projects: its jobs with no project of their own get no number at all (' + (r.why['customer fits 2+ projects'] || 0) + ' jobs here)', !(r.why['customer fits 2+ projects'] > 0), JSON.stringify(r.why));
+  const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  rec('live-like (round 4): 0 of ' + r.live + ' live jobs get NO number', r.none === 0 && r.numbered === r.live, JSON.stringify({ none: r.none, live: r.live }));
+  rec('customer runs match the fixture recount: ' + JSON.stringify(r.exp) + ' (not linked = 6 new customers; two+ projects = Cust 5; inactive = Cust 39)', JSON.stringify(Object.keys(r.exp).sort().map(k => [k, r.exp[k]])) === JSON.stringify(Object.keys(r.got).sort().map(k => [k, r.got[k]])) && !r.wrongGroup.length, JSON.stringify({ exp: r.exp, got: r.got, wrongGroup: r.wrongGroup }));
+  rec('each customer run is "of" = its own job count (' + Object.keys(r.expRuns).length + ' customers)', r.runsOk, JSON.stringify({ exp: r.expRuns, got: r.gotRuns }));
+  rec('every customer-run hover starts "Customer sequence n of m · "', !r.tipsBad.length, JSON.stringify(r.tipsBad));
+  rec('Lists home panel: "🔢 ' + sum(r.exp) + ' jobs numbered by customer only … (' + Object.keys(r.expRuns).length + ' customers)"', r.panel && r.panel[0] === sum(r.exp) && r.panel[1] === Object.keys(r.expRuns).length, JSON.stringify(r.panel));
+  rec('customer written with extra spaces / capitals (" CUST 3  ") still gets a number (project or customer run)', r.spacesCaseOk);
   console.log('LIVE CONSOLE (read-only, paste on the live site, office screen): ' +
-    "(()=>{seqMapsDrop();const L=DB.orders.filter(o=>!o.manual&&o.wo&&!woFinished(o)&&!isOnHold(o));const N=L.filter(o=>!seqNoTxt(o));const c={};N.forEach(o=>{const m=[];const p=projForCust(o.customer,lsProjects(true),m);const k=!p&&m.length?'two+ projects':p&&p.active===false?'inactive':!p?'not linked':'other';c[k]=(c[k]||0)+1;});return {live:L.length,noNumber:N.length,why:c,customers:[...new Set(N.map(o=>o.customer))].length};})()");
+    "(()=>{seqMapsDrop();const L=DB.orders.filter(o=>!o.manual&&o.wo&&!woFinished(o)&&!isOnHold(o));const N=L.filter(o=>!seqNoTxt(o));const c={};L.forEach(o=>{const x=seqNoOf(o);if(x&&x.cust)c[x.why]=(c[x.why]||0)+1;});return {live:L.length,noNumber:N.length,customerRun:c,customers:seqNoMap().cg.size};})()");
   await t.close(); await browser.close(); X.finish();
 })().catch(e => { console.error(e); process.exit(1); });

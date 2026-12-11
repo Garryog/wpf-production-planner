@@ -40,8 +40,8 @@ const bad = a => a.filter(x => x.txt !== x.want);
   // ---- office: board, Deliveries, Cutting Lists, Shipped
   const t = await X.dev(browser, S, 'office'); const p = t.page;
   const want = await p.evaluate(() => { seqMapsDrop(); const o = {}; DB.orders.forEach(j => { o[j.wo] = seqNoTxt(j); }); return o; });
-  rec('expected numbers (P1 rows 4,2,wait,5shipped,1 → WO-4 #1, WO-2 #2, WO-1 #4; not placed WO-3 #5, WO-7 #6, WO-8 #7, WO-10 #8; P3 WO-13 #1)',
-    want['WO-4'] === '#1' && want['WO-2'] === '#2' && want['WO-1'] === '#4' && want['WO-3'] === '#5' && want['WO-7'] === '#6' && want['WO-8'] === '#7' && want['WO-10'] === '#8' && want['WO-13'] === '#1' && want['WO-5'] === '' && want['WO-15'] === '' && want['WO-16'] === '', JSON.stringify(want));
+  rec('expected numbers (P1 rows 4,2,wait,5shipped,1 → WO-4 #1, WO-2 #2, WO-1 #4; not placed WO-3 #5, WO-7 #6, WO-8 #7, WO-10 #8; P3 WO-13 #1; round 4: not-linked "Nobody Ltd" WO-16 #1 in its customer run)',
+    want['WO-4'] === '#1' && want['WO-2'] === '#2' && want['WO-1'] === '#4' && want['WO-3'] === '#5' && want['WO-7'] === '#6' && want['WO-8'] === '#7' && want['WO-10'] === '#8' && want['WO-13'] === '#1' && want['WO-5'] === '' && want['WO-15'] === '' && want['WO-16'] === '#1', JSON.stringify(want));
   for (const tb of ['b', 'd', 'l', 's']) {
     await p.evaluate(tb => showTab(tb), tb); await sleep(400);
     const a = await pills(p); add('office-' + tb, a);
