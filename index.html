@@ -5089,6 +5089,9 @@ function seqRows(pid){return[...LST.sq.values()].filter(r=>r.project_id===pid&&r
 function seqDone(o){return !!o&&woFinished(o);}
 function seqRowsAll(pid){return seqRows(pid);}
 const seqWoK=w=>String(w||'').normalize('NFKC').trim().toUpperCase();
+// (round 5) the CUSTOMER RUN key only: projForCust's reading (sgNorm + phase words) with accents folded to their base letter first
+// ("Ó Néill Homes" = "O Neill Homes", "Séan Ltd" ≠ "Sían Ltd"); '' = no letters or digits (blank, "-", "???"). projForCust unchanged.
+const seqCustK=c=>sgPh(sgNorm(String(c==null?'':c).normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
 // (Manager condition 3) one WO → job map and one WO → live row map per redraw: built on first use, dropped at the end of the
 // current task, so a page of 300 rows never scans every job per row
 const SEQ_M={jobs:null,rows:null};
@@ -5112,37 +5115,43 @@ function seqNoMap(){
   if(!seqVis())return m;
   const J=seqMaps().jobs,byP=new Map(),cnt=new Map(),gone=seqWoGone();
   LST.sq.forEach(r=>{if(r.state==='removed'||!r.project_id)return;if(!byP.has(r.project_id))byP.set(r.project_id,[]);byP.get(r.project_id).push(r);});
-  byP.forEach((rs,pid)=>{rs.sort(seqRowCmp);let n=0;
+  const ina=[]; // (round 5) jobs placed in a project that is set INACTIVE → their customer run, placed ones first in row order
+  [...byP.keys()].sort().forEach(pid=>{const rs=byP.get(pid);rs.sort(seqRowCmp);let n=0;const P=LST.p.get(String(pid)),off=!!P&&P.active===false;
     rs.forEach(r=>{const k=r.wo?seqWoK(r.wo):'',o=k?J.get(k):null;
       if(o&&(woFinished(o)||isOnHold(o)||o.manual)){m.row.set(r.id,{n:0,st:o.manual?'':isOnHold(o)&&!woFinished(o)?'hold':'shipped'});return;}
-      n++;m.row.set(r.id,{n,st:''});if(o&&!m.wo.has(k))m.wo.set(k,{n,pid,placed:true});});
+      n++;m.row.set(r.id,{n,st:''});if(o&&!m.wo.has(k)){if(off)ina.push([k,o,P.name||'']);else m.wo.set(k,{n,pid,placed:true});}});
     cnt.set(pid,n);});
   /* (Garry 11 Dec: "All jobs need a customer") a live job with no usable project — customer not linked to any active project,
      customer fits two or more active projects equally (and the job has no pid of its own), or its own project is set inactive —
      is numbered in a run per CUSTOMER (key 'cust:' + the customer as projForCust reads it: spaces / capitals / "&" ignored),
      1..n in WO-number order, the same not-placed rule. A blank customer = one run "(no customer)". m.cg: key → {name, why}.
-     The number changes when the customer is later linked / the job placed (accepted). */
+     The number changes when the customer is later linked / the job placed (accepted).
+     Round 5: the run key is seqCustK (accents folded: "Ó Néill" = "O Neill", "Séan" ≠ "Sían"; projForCust is unchanged);
+     a customer with no letters or digits ("-", "???") = blank → "(no customer)". A project set inactive: ALL its live jobs
+     (placed or not) go to their customer runs — placed ones first in row order, then not-placed in WO order — so no customer
+     shows two "#1"; re-activated = back to the project's numbers. */
   const rowK=seqMaps().rows,np=new Map(),pc=new Map(),wy=new Map(),kp=o=>{
     if(o.pid){const P=LST.p.get(String(o.pid));if(!P||P.active!==false)return String(o.pid);} // its own project (unless set inactive)
-    const c=String(o.customer||'');
-    if(!o.pid){if(!pc.has(c)){const mn=[],p=c.trim()?projForCust(c,lsProjects(),mn):null;const ip=p||mn.length||!c.trim()?null:projForCust(c,lsProjects(true).filter(q=>q.active===false).map(q=>Object.assign({},q,{active:true}))); // only an inactive project fits
-        pc.set(c,p&&p.id?{p:String(p.id)}:{pn:mn.length,ip:ip&&ip.name||''});} // one project look-up per customer, not per job
-      const x=pc.get(c);if(x.p)return x.p;if(x.pn>1)wy.set(o,{why:'many',pn:x.pn});else if(x.ip)wy.set(o,{why:'inactive',pn:0,ip:x.ip});}
-    if(!wy.has(o))wy.set(o,!c.trim()?{why:'blank'}:o.pid?{why:'inactive',ip:lsProjName(String(o.pid))}:{why:'none'});
-    return 'cust:'+sgPh(sgNorm(c));};
+    const c=String(o.customer||''),ck=seqCustK(c);
+    if(!o.pid){if(!pc.has(c)){const mn=[],p=ck?projForCust(c,lsProjects(),mn):null;const ip=p||mn.length||!ck?null:projForCust(c,lsProjects(true).filter(q=>q.active===false).map(q=>Object.assign({},q,{active:true}))); // only an inactive project fits
+        pc.set(c,p&&p.id?{p:String(p.id)}:{pn:mn.length,pns:mn.map(q=>q.name||''),ip:ip&&ip.name||''});} // one project look-up per customer, not per job
+      const x=pc.get(c);if(x.p)return x.p;if(x.pn>1)wy.set(o,{why:'many',pn:x.pn,pns:x.pns});else if(x.ip)wy.set(o,{why:'inactive',pn:0,ip:x.ip});}
+    if(!wy.has(o))wy.set(o,o.pid?{why:'inactive',ip:lsProjName(String(o.pid)),own:true}:!ck?{why:'blank'}:{why:'none'}); // own pid inactive: linking the customer cannot help
+    return 'cust:'+ck;};
   const best=new Map();DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o))return; // round 2 M3: brought back to the board (shipBack) = live again
     const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const y=best.get(k);if(!y||seqJobPick(o,y))best.set(k,o);}); // L3: one record per WO, same on every PC
+  const plc=new Map();ina.forEach(([k,o,pn])=>{if(m.wo.has(k))return;const p='cust:'+seqCustK(o.customer);wy.set(o,{why:'inactive',ip:pn,own:true});if(!plc.has(p))plc.set(p,[]);plc.get(p).push(o);if(!np.has(p))np.set(p,new Map());});
   best.forEach((o,k)=>{const p=kp(o);if(!p||(gone.get(p)&&gone.get(p).has(k)))return;if(!np.has(p))np.set(p,new Map());np.get(p).set(k,o);});
-  np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const a=[...js.values()].sort(woCmp),cu=pid.startsWith('cust:');
-    if(cu)m.cg.set(pid,{name:String(a[0].customer||'').trim()||'(no customer)',jobs:a});
+  np.forEach((js,pid)=>{let n=cnt.get(pid)||0;const cu=pid.startsWith('cust:'),a=(cu?plc.get(pid)||[]:[]).concat([...js.values()].sort(woCmp));
+    if(cu)m.cg.set(pid,{name:pid==='cust:'?'(no customer)':String(a[0].customer||'').trim(),jobs:a});
     a.forEach(o=>{n++;m.wo.set(seqWoK(o.wo),cu?Object.assign({n,pid,placed:false,cust:true},wy.get(o)):{n,pid,placed:false});});cnt.set(pid,n);if(!cu)m.np.set(pid,a);});
   m.of=cnt;return m;}
 // → {n, of, pid, project, placed} or null; takes a WO string or a job (a hand job never has a number)
 // a customer run (cust): project = the customer's name (Deliveries sort, hover), why = 'none' | 'inactive' | 'many' (pn projects) | 'blank'
 function seqNoOf(w){if(w&&typeof w==='object'){if(w.manual)return null;w=w.wo;}const m=seqNoMap(),x=m.wo.get(seqWoK(w));if(!x)return null;
-  if(x.cust)return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:(m.cg.get(x.pid)||{}).name||'',placed:false,cust:true,why:x.why,pn:x.pn||0,ip:x.ip||''};
+  if(x.cust)return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:(m.cg.get(x.pid)||{}).name||'',placed:false,cust:true,why:x.why,pn:x.pn||0,pns:x.pns||[],ip:x.ip||'',own:!!x.own};
   return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:lsProjName(x.pid)||'',placed:x.placed};}
-function seqNoTip(x){if(x.cust)return 'Customer sequence '+x.n+' of '+x.of+' · '+x.project+' · '+(x.why==='many'?'this customer has '+x.pn+' projects — pick the project for this job':x.why==='blank'?'no customer on this job — add the customer in Cienapps':x.why==='inactive'?'its project'+(x.ip?' '+x.ip:'')+' is set inactive — tick Active on 🏗 Projects to place it in the project\'s sequence':'not linked to a project yet — link the customer to a project to place it in the project\'s sequence');
+function seqNoTip(x){if(x.cust)return 'Customer sequence '+x.n+' of '+x.of+' · '+x.project+' · '+(x.why==='many'?'this customer has '+x.pn+' projects'+(x.pns&&x.pns.length?' ('+x.pns.join(', ')+')':'')+' — the Cienapps customer must name the site / phase, or set the finished project inactive':x.why==='blank'?'no customer on this job — add the customer in Cienapps':x.why==='inactive'?'its project'+(x.ip?' '+x.ip:'')+' is set inactive — tick Active on 🏗 Projects to place it in the project\'s sequence'+(x.own?' (the job belongs to that project — linking the customer cannot help)':''):'not linked to a project yet — link the customer to a project to place it in the project\'s sequence');
   return 'Project sequence '+x.n+' of '+x.of+(x.project?' · '+x.project:'')+' · shipped not counted'+(x.placed?'':' · not placed by the PM yet');}
 // the navy "#7" pill, straight after the WO number (never in exports, search text, copy buttons or data-* values)
 function seqBadge(w){const x=seqNoOf(w);return x?`<span class="seq-no" title="${escA(seqNoTip(x))}">#${x.n}</span>`:'';}
@@ -6395,8 +6404,10 @@ function seqCustHTML(){if(!seqVis())return'';const cg=seqNoMap().cg;if(!cg.size)
     inactive:'its project is set inactive — tick "Active" on 🏗 Projects (or link the customer to the live project)',
     blank:'no customer on these jobs — add the customer in Cienapps; the next import brings it',
     many:''};
-  const line=g=>{const ws=new Map();g.jobs.forEach(o=>{const x=seqNoOf(o);const w=x&&x.why||'none';if(!ws.has(w))ws.set(w,[]);ws.get(w).push(o);});
-    return [...ws].map(([w,js])=>{let t=fix[w]||fix.none;
+  const line=g=>{const ws=new Map(),ips=new Map();g.jobs.forEach(o=>{const x=seqNoOf(o);const w=x?x.why+(x.own?':own':''):'none';if(!ws.has(w)){ws.set(w,[]);ips.set(w,new Set());}ws.get(w).push(o);if(x&&x.ip)ips.get(w).add(x.ip);});
+    return [...ws].map(([w,js])=>{const ip=[...ips.get(w)];let t=fix[w]||fix.none;
+      if(w==='inactive'&&ip.length)t='its project '+ip.join(', ')+' is set inactive — tick "Active" on 🏗 Projects (or link the customer to the live project)';
+      if(w==='inactive:own')t='these jobs belong to '+(ip.length?ip.join(', '):'a project')+', which is set inactive — tick "Active" on '+(ip.length>1?'them':'it')+' on 🏗 Projects (linking the customer cannot help: the job is that project\'s)';
       if(w==='many'){const mn=[];projForCust(g.name,lsProjects(),mn);t='this customer fits '+(mn.length||2)+' projects'+(mn.length?' ('+mn.map(p=>p.name).join(', ')+')':'')+' — the planner cannot pick the project for one job: the office must make the Cienapps customer name the phase / site (or set the finished project inactive on 🏗 Projects)';}
       return `<div class="seq-cu" style="margin:4px 0;font-size:13px"><b>${E(g.name)}</b> — ${js.length} job${js.length!==1?'s':''}: <span style="color:#7a4a00">${E(t)}</span><div style="font-size:12px;color:var(--t3);overflow-wrap:anywhere">${js.slice(0,40).map(o=>E(o.wo)).join(', ')}${js.length>40?' … +'+(js.length-40)+' more':''}</div></div>`;}).join('');};
   return `<details class="seq-cust" id="lh-seqcu"${LH.seqcu?' open':''} style="background:#fff8e6;border:1px solid #e0a43a;border-radius:6px;padding:6px 9px;margin-bottom:10px"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#7a4a00">🔢 ${n} job${n!==1?'s':''} numbered by customer only — not in a project sequence (${gs.length} customer${gs.length!==1?'s':''})</summary>
