@@ -2251,7 +2251,7 @@ function renderBoard(app){
       case 'hours':return String(o.hours);
       case 'dueDate':return (o.dueDate||'')+' '+(o.dueDate?fmt(o.dueDate)+' wk'+wkNum(o.dueDate):'');
       case 'value':return String(Math.round(o.value||0));
-      case 'step':return o.step||'';
+      case 'step':return (o.step||'(no step)')+(o.cienNoStep?' no cienapps step':''); // F6: a job with no step is findable ("no step")
       case 'plannedWeek':return o.plannedWeek?(o.plannedWeek+' '+wkLbl(o.plannedWeek)):'unscheduled';
     }
     return '';
@@ -2318,7 +2318,8 @@ function renderBoard(app){
           <td><select class="step-sel" data-stepsel="${escA(o.wo)}" style="font-size:11px;padding:3px 4px;border-radius:6px;border:1px solid var(--b2);background:#fff;color:var(--text);max-width:120px">
             ${getSteps().map(s=>`<option value="${escA(s)}"${String(o.step||'').trim()===s?' selected':''}>${escA(stepShort(s))}</option>`).join('')}
             ${getSteps().includes(String(o.step||'').trim())||!(o.step||'')?'':`<option value="${escA(o.step)}" selected>${escA(stepShort(o.step))}</option>`}
-          </select></td>
+            ${String(o.step||'').trim()?'':'<option value="" selected disabled>— no step —</option>'}
+          </select>${o.cienNoStep?`<span class="cien-nostep" title="Cienapps sent no step for this job — check in Cienapps" style="display:inline-block;margin-left:4px;font-size:10px;font-weight:800;color:#8a1c10;background:#fdecea;border:1px solid #e57368;border-radius:4px;padding:0 4px;white-space:nowrap">⚠ no Cienapps step</span>`:''}</td>
           <td><select class="week-sel" data-wsel="${escA(o.wo)}">${weekOpts(o.plannedWeek||'',false)}</select></td>
           <td style="text-align:center"><button style="background:none;border:none;color:var(--t3);font-size:14px;padding:0 2px;cursor:pointer;line-height:1" data-del="${escA(o.wo)}" title="Delete order">🗑</button></td>
         </tr>`;
@@ -12385,6 +12386,7 @@ function analyzeImport(input,source){
     const impJobs=[]; /*L4b: the Cienapps jobs in this file (new and existing) — a P-number for the same house is offered for merging*/
     let unchanged=0,excluded=0;
     const sh=s=>String(s||'—').replace(/^\d+\.\s*/,'');
+    const fileStep=recs.some(r=>r.has&&r.has.step); // F6: the file has Cienapps steps at all (a file with no Step column flags nothing)
     recs.forEach(r=>{
       const ex=board.get(r.key);
       const cs=r.has.step?r.step:'';
@@ -12413,7 +12415,7 @@ function analyzeImport(input,source){
         const o={wo:r.key,ref:r.ref||'',floor:r.floor||'',unit:r.unit||'',title:r.title||r.ref||r.wo,customer:r.customer||'',
           hours:hr.hours,hoursEstimated:hr.hoursEstimated,hoursSrc:hr.hoursSrc,dueDate:r.dueDate||'',origDueDate:r.dueDate||'',step:cs,
           salesRep:r.salesRep||'',orderNo:r.orderNo||'',value:val,plannedWeek:'',notes:'',colour:''};
-        if(cs)o.cienStep=cs;
+        if(cs)o.cienStep=cs;else o.cienNoStep=todayLocal(); /*F6: board marker "⚠ no Cienapps step" until an import brings one*/
         if(isHoldC){o.cienHold=true;if(!isDraw)unsched.push(r.key);}
         else if(r.dueBad){if(!isDraw)unsched.push(r.key);flags.push('new job with an unreadable due date — left unscheduled (not put in this week)');}
         if(stepAutoDeliv(cs)){o.delv=true;if(!isDraw)autoTag.push(o.wo);} // 7 ASSEMBLY COMPLETE / 8 PALLETED → on the delivery board (no van/day)
@@ -12480,6 +12482,10 @@ function analyzeImport(input,source){
         /*round 5: not when this same import ships it (9/10/11) — it goes to Shipped, no To plan tick and no rebook note*/
         set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
+      /*F6 (Garry 11 Dec: "flag"): an existing job whose Cienapps step cell is blank — flagged in the preview and marked on the board
+        (cienNoStep = the day first seen) until an import brings a step. The planner's step is never changed by a blank cell.*/
+      if(!cs&&fileStep&&!r.synth){flags.push('no Cienapps step — check in Cienapps');if(!ex.cienNoStep)fill.cienNoStep=todayLocal();}
+      else if(cs&&ex.cienNoStep)fill.cienNoStep=undefined;
       if(cs&&!isHoldC&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag (12 ON HOLD is not progress: the untag waits for the release step)
       if(cs&&ex.completeOverride&&!ovrHolds(ex.completeOverride,cs))fill.completeOverride=undefined;
       if(cs&&ex.stepHand&&(stepCmp(cs,ex.stepHand.to)??-1)>=0)fill.stepHand=undefined; /*S1: Cienapps has caught up with a step set by hand — it is Cienapps' now*/
