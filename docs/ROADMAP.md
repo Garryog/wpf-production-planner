@@ -48,7 +48,7 @@ Rule: cap each release at one area of the floor. Nothing new is decided until th
 
 ### Decisions 22 Oct 2026 (before Garry's holiday 23 Oct – 2 Nov)
 - Stage 1 go-live waits until Garry is back (3 Nov). Nothing merges to main while he is away; agents plan/build/test on branches.
-- Shipped jobs move OFF the main board to a "Shipped" tab (kept until installation is complete; searchable; a job returns to view when it has follow-ons/snags).
+- Shipped jobs move OFF the main board to a "Shipped" tab (kept until installation is complete; searchable; a job returns to view when it has follow-ons/snags — **replaced 10 Dec 2026 (Garry): a shipped job drops off every other page straight away and never comes back onto the board for a waiting line**).
 - Cutting/fittings lists are the MOST CRITICAL part of the move to the planner. Production Manager must see: structured saving, a database of lists, create a new list, template lists per project (per type), pick a project's list and attach it to a work order — seamless.
 - Templates are created/maintained by the Production Manager and the design office; everyone else picks and attaches.
 - Authority while away: agents may BUILD the cutting-list system on top of the Stage 3 design (new tables, permanent line IDs) following the Architect's plan without further sign-off; Garry reviews plan + build + tests on 3 Nov.
@@ -501,6 +501,24 @@ house until the next import) — to be closed in this release.
   everywhere the WO shows; a shipped job drops off the table and the rest renumber; shipped rows behind a "Show shipped (n)" link.
 - **Build order (Garry 26 Nov):** 1) coded work orders, 2) sequence numbers, 3) Saw and Stores day buttons + missed lists.
 
+### 2 Dec 2026 (Garry) — Saw and Stores: scheduled jobs only (branch feature/saw-stores-scheduled, plan docs/PLAN-saw-stores-scheduled.md)
+Garry: "we need to clean out the saw and stores pages. we need to start clean. any jobs that are at shipped stage should not appear
+on these pages." … "Jobs only appear on saw and store page when they are scheduled for delivery. Only other time is when a job is
+sent directly to saw." Stores: "same as saw. only jobs that are scheduled for delivery."
+- **Scheduled = booked on a van AND a day** on 🚚 Deliveries (any week). Ticked 🚚 but still in "To plan" does NOT count.
+- **Sent directly** (Cutting Lists → ➜ Send) = on BOTH Saw and Stores straight away, booked or not, until finished.
+- **Shipped jobs never show** on Saw / Stores (TO DO, Work ahead, DONE, WAITING, sheets, prints, Management tiles).
+- Snag lists with a deliver-by date: unchanged. Work already started on a side (ticked / waiting / released / signed off) stays
+  while the job is live, so nothing started vanishes. A booking taken off a van with nothing started: the list leaves again.
+- Bench dates come from the van booking (cut by = the day before the earliest van day); old due dates of shipped houses ignored.
+- No "Start clean" button; no data changed or deleted. Live numbers on 2 Dec: 174 lists on Saw/Stores today → about 15 booked + 1 sent.
+- Go-live: reload every Saw / Stores screen (old tabs keep the old view until reloaded).
+- Built 2 Dec (Coder): a booking taken off a van with nothing started on that side → the list leaves that page; anything started
+  (ticked / waiting / released / signed off) → it stays on that side while the job is live. ➜ Send is on every unsent live list
+  (was drafts only). The saw's amber "n jobs waiting for a cutting list" line is gone (booked jobs only, the red box). Full suite:
+  10,731 pass / 236 fail (main 10,678 / 236), nothing newly failing. Open for Garry: snag lists keep the old rule even on a
+  shipped house; a list signed off long ago on a job that never ships in the planner stays in DONE.
+
 ### Deliveries: shipped jobs off, one-line van cards (Garry 30 Nov / 1 Dec 2026) — plan docs/PLAN-deliveries-shipped-compact.md
 Garry (30 Nov): "completed and shipped jobs cannot appear on the deliveries pages… they are clogging the deliveries page" and
 "when the work orders are placed on the vehicle we need to really condense the card: location, customer and title is all that
@@ -527,9 +545,12 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
 - **(Garry 4 Dec)** "work order number needs to be with all jobs on delivery page" → the WO number is first after the tick on every
   Deliveries row (van rows too; van day columns about 320 px, grid scrolls sideways inside its panel). Confirmed: office and the
   Production Manager can ship from the board; any step can be shipped, with the cutting-list warning.
+- **(Garry 4 Dec, after go-live) "job shipped is still appearing on delivery page" → shipped jobs NEVER show on Deliveries, no
+  exceptions** (any week, booked / loaded / on the road / delivered). Close week still files them for their week. Delivered but not
+  yet shipped (Cienapps 7 / 8) stays until the week is closed. Branch hotfix/deliveries-shipped-always-off.
 - **(Garry 7 Dec)** "all these jobs shipped should not appear on the deliveries page" → a shipped / delivered job that is NOT on a van
   (no day booked) never shows on 🚚 Deliveries, whatever its loaded / on-the-road / delivered ticks (display only — nothing wiped).
-  Jobs on a van are unchanged: they stay on that van until 🔒 Close week. (Before: a job ticked delivered in To plan stayed there for ever.)
+  Jobs on a van are unchanged: they stay on that van until 🔒 Close week (**since 10 Dec this applies only to a job delivered but NOT shipped; a shipped job is never on a van — see 10 Dec**). (Before: a job ticked delivered in To plan stayed there for ever.)
 - **(Garry 7 Dec, follow-up)** "if it is ticked on planner as delivered we need to see it on the export changes so we can update
   cienapps. we should be able to place a job back on the delivery board if a mistake is made" → Export Changes has a new list
   "✓ Delivered in the planner — set 9. JOB SHIPPED in Cienapps" (every Cienapps job ticked delivered — driver or office — while
@@ -537,6 +558,41 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   Changes Excel). Ticking DELIVERED on a job not on a van: the toast says it is off Deliveries and on the 📦 Shipped tab, with a 10 s
   ↩ Undo. The 📦 Shipped tab lists it under "✓ Delivered — not yet shipped in Cienapps" with ↩ Back to Deliveries (back in To plan,
   marked "brought back — rebook"). Before (and on main): a delivered tick never showed on Export Changes.
+- **(Garry 10 Dec)** "can you check that the cutting list and the delivery pages are updating with the steps from the import for
+  cienapps. the job shipped work orders need to fall off these pages." Tester traced it (tests/stage2/step-follow.test.js). Garry's
+  answers: "1. yes [saw/stores fix into the Deliveries branch]. 2. To plan. 3. yes [keep shipped, list on Export Changes as a mismatch]".
+  - **1.** A cutting list whose tagged jobs are ALL shipped / delivered leaves Saw and Stores TO DO / work ahead, "Print today" /
+    "Next 3 days", the sheets-needed panel, the Management tiles and the "waiting on material" counts. A side already signed off
+    stays on DONE. Part-shipped lists stay (shipped chips say JOB SHIPPED); ↩ Back to board makes the list live again at once.
+    List data is never changed; still in the Lists library under "show finished". Lists with no WO behave as before.
+  - **2.** A job released from ON HOLD goes back on 🚚 Deliveries in **To plan** on the import that releases it (step 6/7/8, or it
+    was on Deliveries when it went on hold). The old van / day is not restored; if it had one the row says
+    "⏸ back from hold — was <van · day> — rebook".
+  - **3.** A step going backwards in Cienapps (8 → 6, shipment reversed 9 → 7): the planner keeps its step (a shipped job stays
+    shipped). Export Changes lists it under "⬆ Planner is ahead of Cienapps — set these steps in Cienapps" (also a sheet
+    "Ahead of Cienapps" in the Changes Excel) until an import brings the same step or later. Never listed twice (Changes This
+    Session step line / Delivered list win). The import preview flags "shipment reversed in Cienapps".
+  - Also merged (7 Dec fix): an import flags a NEW job with a blank Cienapps step "no Cienapps step — check in Cienapps".
+- **(Garry 10 Dec)** "when a job is shipped it goes straight onto shipped page and drops from other pages straight away" → PR #27
+  (hotfix/deliveries-shipped-always-off) merged into this branch: a SHIPPED job (📦 Shipped tab, or Cienapps 9 / 10 / 11 not brought
+  back) never shows on 🚚 Deliveries — no "stays on this week's van with 📦 until Close week" any more; Close week still files it once.
+  DELIVERED but not shipped (Cienapps 7 / 8): not on a van → off Deliveries (Shipped tab "✓ Delivered — not yet shipped", Export
+  Changes, ↩ Back to Deliveries, 10 s Undo); on a van → stays green until Close week. A shipped job with a "waiting on material"
+  line does not come back onto the Capacity Board.
+- **(Garry 10 Dec) Pull request 2 of 3 — built on branch feature/saw-stores-van-or-sent (PR #23 merged onto this branch):**
+  "saw/store only see when on a van or when straight to saw button is used". Saw and Stores show a list only when a LIVE job on
+  it is booked on a van and a day on 🚚 Deliveries, or the list was sent with "➜ Send to saw & stores" on Cutting Lists (Garry's
+  "straight to saw button"); also kept: work already started on that side, a job a Cienapps date change took off its van ("to be
+  rebooked", red), snag lists with a deliver-by date. A list whose jobs have ALL shipped / delivered never shows (sent, started or
+  with a leftover van booking — shipped wins); a side already signed off stays on DONE with "📦 job shipped". Cut-by = the
+  working day before the van day. One rule (listOnBench) for both pages, Print today / Next 3 days, sheets needed, WAITING,
+  Management tiles, phone and the chip on Cutting Lists. Display only — no Supabase change, nothing deleted. Day one: the pages
+  go from ~174 lists to roughly the booked + sent ones (about 16 on 2 Dec). Plan: docs/PLAN-saw-stores-scheduled.md.
+- **(Garry 10 Dec)** "i can do pulls one by one" — pull requests go to Garry one at a time.
+- **Open questions for Garry (Manager, 10 Dec, PR #28 — not blockers, fix in the next pull request):**
+  1. Driver mid-run: a loaded job set to step 9 (by hand or by an import) vanishes from the driver's phone within 2 minutes, he cannot tick it and the delivery gets no who / when (Close week files it "shipped — not ticked"). Should a shipped job that is already loaded or on the road stay on the driver's phone only, marked 📦, until he ticks it or the week is closed? (Manager recommends yes.) Until then: don't set step 9 or run a Cienapps import while vans are out.
+  2. Scorecard: shipped jobs drop out of "on time this week" while the week is open, and a shipped-not-ticked job counts as late after Close week. Should a job Cienapps says is shipped count as delivered on time? (Manager recommends yes.)
+  3. Items to follow: a shipped job's "waiting on material" rows on a list with no other live job now show nowhere (data kept). Should such a list stay on Saw / Stores for its waiting rows only? (Manager recommends yes.) Live check 10 Dec (read-only): no live job is in this state — the only waiting rows are the two October example lists L201 / L203.
 
 ### Project sequence number on every page (Garry 7 Dec 2026) — plan docs/PLAN-seq-number-everywhere.md, branch feature/seq-number-everywhere
 Garry (7 Dec): "i need the project sequence number prominent on all pages - capacity, deliveries and cutting list". His answers:

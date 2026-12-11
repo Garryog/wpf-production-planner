@@ -202,6 +202,7 @@ button.due-tag{cursor:pointer;min-height:26px}button.due-tag:hover{outline:2px s
 .lst-tbl th{background:#f4f6f9;text-align:left;padding:6px 8px;font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:var(--t3);border-bottom:1px solid var(--border)}
 .lst-tbl td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}
 .lst-chip{display:inline-block;background:#eef2f8;border:1px solid var(--b2);border-radius:5px;padding:1px 7px;font-size:11px;font-family:monospace;margin:1px 3px 1px 0;white-space:nowrap}
+.lst-chip.lh-bench{white-space:normal;font-family:inherit;max-width:16em;line-height:1.25}
 .lst-chip button{border:none;background:none;cursor:pointer;color:var(--t3);font-size:11px;padding:0 0 0 3px}
 .lst-chip.p-wo,.wl-h .lst-chip.p-wo{background:#f3e8ff;color:#5b21b6;border-color:#c4b5fd} /* a planner P-number: not from Cienapps */
 .lst-done{color:#0d6e46;font-weight:700;font-size:11px;white-space:nowrap}
@@ -214,6 +215,7 @@ button.due-tag{cursor:pointer;min-height:26px}button.due-tag:hover{outline:2px s
 .wl-h .wn{font-size:19px;font-weight:800}
 .wl-h .wd{font-size:13px;opacity:.9}
 .wl-due{background:#e8b931;color:#14335c;font-weight:800;font-size:13px;border-radius:6px;padding:3px 10px;white-space:nowrap}
+.wl-bk{background:#fff;color:#14335c;font-weight:800;font-size:13px;border-radius:6px;padding:3px 10px;overflow-wrap:anywhere}.wl-bk.wl-sent{background:#e0ecff;font-weight:700}
 .wl-h .lst-chip{background:rgba(255,255,255,.95);color:#14335c;border-color:transparent;font-weight:700}
 .wl-tbl{width:100%;border-collapse:collapse;font-size:15px}
 .wl-tbl th{background:#f4f6f9;text-align:left;padding:6px 10px;font-size:11px;text-transform:uppercase;color:var(--t3);border-bottom:1px solid var(--border)}
@@ -587,7 +589,6 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .ship-undo button{background:#ffd27a;color:#14335c;border:none;border-radius:6px;font-weight:800;padding:6px 12px;min-height:32px;cursor:pointer}
 .dcell-cust{contain:inline-size;font-size:12px;font-weight:800;color:#fff;background:#14335c;border-radius:4px;padding:2px 6px;margin:0 0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dcard-dlg .dchip{width:100%;cursor:default}
-.dchip .rdy-tag.dship{background:#e4ecf7;color:#14335c;border:1px solid #9cbce8}/*E: shipped, still on a van*/
 .rdy-green .rdy-tag{background:#0d6e46;color:#fff}.rdy-amber .rdy-tag{background:#8a5a00;color:#fff}.rdy-red .rdy-tag{background:#b42318;color:#fff}
 .dmoved{display:inline-block;margin:3px 0 0 4px;font-size:10px;font-weight:700;color:#4a5568}
 .dchip .dinfo{font-size:14px;color:#14335c}
@@ -701,7 +702,7 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .wl-card{margin-bottom:8px;border-radius:7px}
 .wl-h{padding:5px 10px;gap:8px}
 .wl-h .wn{font-size:16px}.wl-h .wd{font-size:12px}
-.wl-due{font-size:11px;padding:2px 8px}
+.wl-due{font-size:11px;padding:2px 8px}.wl-bk{font-size:11px;padding:2px 8px}
 .wl-h .lst-chip{font-size:10px;padding:1px 5px}
 .wl-chk{width:30px;height:30px;font-size:15px;border-radius:6px}
 .wl-tbl{font-size:13px}
@@ -1224,7 +1225,8 @@ function mDel(b,m,t,path,N,o,u){
     coming back restores none of it). Loaded / on the road / delivered is never touched.*/
   if(r.holdDel&&(m.cienHold||t.cienHold)&&!ts(r)&&(r.delv||r.delVeh||r.delDay||r.delRebook)){
     const was=desc(r);r.delv=false;r.delVeh='';r.delDay='';delete r.delWk;delete r.delRebook;
-    N.push({path:path.concat('delivery'),kept:'went on hold on another screen — booking cleared',lost:was});}
+    const hNow=!!m.cienHold===!!(b&&b.cienHold)?!!t.cienHold:!!m.cienHold; // round 5: wording only — is it still on hold after this merge?
+    N.push({path:path.concat('delivery'),kept:hNow?'went on hold on another screen — booking cleared':'back from hold, but another screen still had it on hold — booking cleared, check Deliveries',lost:was});}
   if(!r.delv&&(r.delVeh||r.delDay||r.delRebook)){r.delv=true;
     N.push({path:path.concat('delivery'),kept:desc(r)+' (kept on Deliveries)',lost:'taken off the board on another screen — kept booked, check'});}
   return r;
@@ -1764,10 +1766,10 @@ function updSaveBar(){
   const lq=LQ.q.length>0&&(LQ.memOnly||!!LQ.err); // line queue can't keep / can't send / can't place (only ever non-empty after the switch was on)
   const on=!!(DB.saveFailed||DB.remoteBroken||lq);
   b.hidden=!on;
-  if(on&&lq&&!DB.saveFailed&&!DB.remoteBroken){b.textContent=LQ.memOnly
-    ?'⚠ NOT KEPT ON THIS DEVICE — storage is full or blocked, so '+LQ.q.length+' tick'+(LQ.q.length!==1?'s are':' is')+' only on this open page. Keep this page open and in signal until this bar goes.'
-    :/switched back/.test(LQ.err)?'⚠ THE LISTS ARE BEING SWITCHED BACK — '+LQ.q.length+' tick'+(LQ.q.length!==1?'s are':' is')+' held on this device and will go into the lists automatically when it finishes. Keep this page open.'
-    :'⚠ NOT SENT YET — '+LQ.q.length+' tick'+(LQ.q.length!==1?'s':'')+' waiting for signal. '+(LQ.q.length!==1?'They are':'It is')+' kept on this device and will be sent automatically. Keep this page open.';return;}
+  if(on&&lq&&!DB.saveFailed&&!DB.remoteBroken){const tk=LQ.q.every(y=>y.t==='line')?' tick':' change';b.textContent=LQ.memOnly
+    ?'⚠ NOT KEPT ON THIS DEVICE — storage is full or blocked, so '+LQ.q.length+tk+(LQ.q.length!==1?'s are':' is')+' only on this open page. Keep this page open and in signal until this bar goes.'
+    :/switched back/.test(LQ.err)?'⚠ THE LISTS ARE BEING SWITCHED BACK — '+LQ.q.length+tk+(LQ.q.length!==1?'s are':' is')+' held on this device and will go into the lists automatically when it finishes. Keep this page open.'
+    :'⚠ NOT SENT YET — '+LQ.q.length+tk+(LQ.q.length!==1?'s':'')+' waiting for signal. '+(LQ.q.length!==1?'They are':'It is')+' kept on this device and will be sent automatically. Keep this page open.';return;}
   const kept=DB.pendFail?'This device could NOT keep a copy of your changes ('+(DB.pendWhy==='full'?'its storage for the planner is full — fix: Settings → Storage on this device':DB.pendWhy==='blocked'?'this browser is blocking storage — use a normal Chrome window':'storage full or blocked')+') — keep this page open and in signal until this bar goes.':'Your changes are kept on this device';
   if(on)b.textContent=DB.remoteBroken
     ?'⚠ NOT SAVING — the planner database came back empty or damaged ('+DB.remoteBroken+'). Nothing is being written over it. '+kept+(DB.pendFail?'':'. Tell the office.')
@@ -1831,8 +1833,8 @@ function get8Wks(){const w=[];let d=new Date(wkOf(todayLocal())+'T00:00:00Z');fo
 function wkCap(k){return DB.weekCaps&&DB.weekCaps[k]?DB.weekCaps[k]:WCAP;}
 /* Shipped (Cienapps shipped/invoiced): off the Capacity Board and out of every week total, but kept — the Shipped tab
    holds it until installation is complete. E (Garry 30 Nov): it leaves Deliveries too (delShipOff — hidden, never untagged),
-   except a job on a van — loaded / on the road / delivered, or booked this week — which stays until the driver confirms or the week
-   is closed. Not on a van (pool) it is hidden whatever its stamps (Garry 7 Dec). */
+   with no exceptions (Garry 4 Dec; 10 Dec: "when a job is shipped it goes straight onto shipped page and drops from other pages
+   straight away") — a booked one is filed by 🔒 Close week. Delivered but not shipped: off Deliveries unless it is on a van (Garry 7 Dec). */
 function isShipped(o){return !!(o&&o.shippedAt);}
 /* 12 ON HOLD / DELETE in Cienapps (o.cienHold): out of sight — off the board, week totals, capacity, PM lists,
    part-load and "lists needed"; listed in the On hold section of the Shipped tab. Never deleted: the next import
@@ -1843,13 +1845,16 @@ function planOrders(){return DB.orders.filter(o=>!isShipped(o)&&!isOnHold(o));}
 function attnMap(){
   const m=new Map();
   lists().forEach(l=>{
+    if(listShipOff(l))return; // shipped job's list: its waiting rows don't count (same as allHolds); they come back with ↩ Back to board
     const n=Object.keys(holdsOf(l.id)).filter(k=>heldRow(l,k)).length;
     if(n)(l.wos||[]).forEach(w=>m.set(w,(m.get(w)||0)+n));
   });
   return m;
 }
 function needsAttention(o,m){return ((m||attnMap()).get(o.wo)||0)>0;}
-function boardOrders(){const m=attnMap();return DB.orders.filter(o=>!isOnHold(o)&&(!isShipped(o)||needsAttention(o,m)));}
+/* Garry 10 Dec ("when a job is shipped it goes straight onto shipped page and drops from other pages straight away"): a shipped job is never
+   back on the board because of a waiting line — also when its list is shared with a live job (the waiting count still shows on the 📦 Shipped tab) */
+function boardOrders(){return DB.orders.filter(o=>!isOnHold(o)&&!isShipped(o));}
 function wkHrs(k){return planOrders().filter(o=>o.plannedWeek===k).reduce((a,o)=>a+(+o.hours||0),0);}
 function wkVal(k){return planOrders().filter(o=>o.plannedWeek===k).reduce((a,o)=>a+(o.value||0),0);}
 function wkCnt(k){return planOrders().filter(o=>o.plannedWeek===k).length;}
@@ -2649,14 +2654,14 @@ function renderBoard(app){
 /* S1 (Garry 10 Nov; Part 3 plan, Q10 ASSUMED): the office moves a job to 9. JOB SHIPPED / 10. INSTALLED TO BE INVOICE /
    11. COMPLETED AND INVOICED by hand. Confirmed first. The job then leaves the board and the week totals exactly like one
    Cienapps called shipped (shippedAt / shippedStep), 10 and 11 mark it installed, 11 also "Installation complete". It leaves
-   Deliveries unless it is on a van this week / loaded / on the road (same rule as an import — delShipOff). The step holds until a Cienapps import moves
+   Deliveries at once (Garry 4 Dec — delShipOff). The step holds until a Cienapps import moves
    the job on (steps only move forward; while Cienapps is behind it is listed in Export Changes). Logged in the job's history;
    stepHand = what it was, so "↩ Bring back to board" can put the old step back. Never deletes anything. */
 function stepShipHand(o,v){
   const n=stepNo(v),was=String(o.step||'').trim(),c=was?stepCmp(v,was):1;
   if(c!==null&&c<0&&isShipped(o)){toast('Steps only move forward — '+o.wo+' is already at '+stepShort(was));render();return;}
   const what=n===9?'Job shipped':n===10?'Installed (to be invoiced)':'Completed and invoiced';
-  if(!confirm('Set '+o.wo+' to "'+v+'"?\n\n'+what+(isShipped(o)?'.':' — it leaves the Capacity Board and the week totals and goes to the 📦 Shipped tab'+(o.delv&&!o.delDelivAt&&!o.delDone?(dStage(o)&&o.delDay?' (it stays on '+slotLblO(o)+' on 🚚 Deliveries until the driver confirms)':o.delDay&&slotWk(o)<=thisWk()?' (it stays on '+slotLblO(o)+' on 🚚 Deliveries until the week is closed)':' (it leaves 🚚 Deliveries now)'):'')+'.')
+  if(!confirm('Set '+o.wo+' to "'+v+'"?\n\n'+what+(isShipped(o)?'.':' — it leaves the Capacity Board and the week totals and goes to the 📦 Shipped tab'+(o.delv||o.delDay?' (it leaves 🚚 Deliveries now)':'')+'.')
 +'\n\nCienapps is not changed — it is listed in Export Changes until Cienapps has it.')){render();return;}
   officeWho(by=>{stepShipApply(o,v,by,nowISO());sched();render();toast(o.wo+' — '+stepShort(v).toLowerCase()+(isShipped(o)?' · now on the 📦 Shipped tab':''));},()=>render());
 }
@@ -2739,7 +2744,7 @@ function renderShipped(app){
       ${shFiltHTML(all.concat(heldAll))}
       <label class="sh-chk"><input type="checkbox" id="sh-done"${shDone?' checked':''}> Show completed (${nDone})</label>
     </div>
-    <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board and out of the week totals, and off 🚚 Deliveries — except a job on a van this week, which stays on the van until the driver confirms or the week is closed.</div>
+    <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).</div>
     ${shown.length?shown.map(card).join(''):`<div class="empty">${all.length?'No shipped jobs match.':'No shipped jobs yet — they arrive here when a Cienapps import says shipped or invoiced.'}</div>`}
     ${os.length>shown.length?`<div style="font-size:12px;color:var(--t3);padding:6px 0">…and ${os.length-shown.length} more — search to narrow down</div>`:''}
     ${dvAll.length?`<div id="sh-dlv" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
@@ -2837,33 +2842,33 @@ let delBarVeh='',delBarDay=''; /*d19-3: the selection bar's van and day pickers 
 /* On hold in Cienapps (12): off the Deliveries board and badge. A job already loaded / on the road / delivered stays —
    it is physically on a van and the driver must not lose it. delHoldOff = that rule alone (the import's holdUntag uses it). */
 function delHoldOff(o){return isOnHold(o)&&!o.delLoadedAt&&!o.delDispAt&&!o.delDelivAt&&!o.delDone;}
-/* E (Garry 30 Nov: "completed and shipped jobs cannot appear on the deliveries pages"): a Cienapps / P-number job that is finished
-   (woFinished — shipped / installed / invoiced) and not loaded / on the road / delivered is hidden from Deliveries — display only,
-   its tag, van and day are never wiped. Exception: booked on a van THIS week (or an earlier week not closed yet) — it stays there,
-   marked 📦 SHIPPED, until 🔒 Close week files it in 📚 Past weeks as "shipped — not ticked". A hand job (delx) is never hidden. */
-/* Tester round 1 (rule 1): "on its van" = it was on that van when it shipped — the booking's week is not later than the week it
-   shipped (shippedAt; Cienapps 9–11 with no shippedAt: this week). A booking in a later week never shows (now or when that week
-   comes); Close week of that week files it "shipped — not ticked". */
-/* Garry 7 Dec ("all these jobs shipped should not appear on the deliveries page"): a finished job NOT booked on a van (no delDay) is
-   hidden whatever its loaded / on the road / delivered stamps — before, a job ticked delivered in the pool stayed there for ever
-   (Close week only files van jobs). Display only: tag, stamps and data are kept. A job on a van that is loaded / on the road /
-   delivered still stays on that van until Close week (the driver must not lose it). Hand jobs and shipBack jobs not delivered
-   again (woFinished false) still show.
+/* Garry 4 Dec ("job shipped is still appearing on delivery page" — shipped = gone, no exceptions; again 10 Dec: "when a job is shipped
+   it goes straight onto shipped page and drops from other pages straight away"): a Cienapps / P-number job that is SHIPPED — on the
+   📦 Shipped tab (shippedAt), or Cienapps step 9 / 10 / 11 and not brought back (shipBack) — never shows on Deliveries: pool, Later,
+   any van in any week, driver run, floor screen, prints, export, counts — booked, loaded, on the road or delivered. Display only: its
+   tag, van, day and stamps are kept; 🔒 Close week files a booked one for its week (closeWeekJobs). A hand job (delx) is never hidden. */
+/* Garry 7 Dec ("all these jobs shipped should not appear on the deliveries page"): DELIVERED by the driver but NOT shipped (Cienapps
+   still 7 / 8 — woFinished through delDelivAt / delDone) and NOT booked on a van (no delDay) is hidden too — before, a job ticked
+   delivered in the pool stayed there for ever. On a van it stays green until Close week (the driver must not lose it).
+   Display only: tag, stamps and data are kept. Hand jobs and shipBack jobs not delivered again (woFinished false) still show.
    Garry 7 Dec (follow-up): ticked DELIVERED from the status menu on such a job → toast says it is off Deliveries and on the
    📦 Shipped tab, plus a 10 s ↩ Undo line (delDelivUndoLine); after that it is under "✓ Delivered — not yet shipped in Cienapps"
    on the 📦 Shipped tab (delivNotShipped) with ↩ Back to Deliveries; and it is on Export Changes until Cienapps has 9+ (delivCienRows). */
+function delIsShipped(o){return !!o&&(isShipped(o)||(!o.shipBack&&stepIsShipped(o.step)));}
 function delShipWk(o){const s=o&&o.shippedAt?wkOf(isoOf(new Date(o.shippedAt))):'';return s&&s<thisWk()?s:thisWk();}
-function delShipKeep(o){return !!(o&&o.delDay)&&!o.delShipD&&slotWk(o)<=delShipWk(o);} // G2: shipped from Deliveries (delShipD) never stays
-function delShipOff(o){return !!o&&!o.manual&&woFinished(o)&&(dStage(o)===''?!delShipKeep(o):!o.delDay);}
+function delShipOff(o){return !!o&&!o.manual&&(delIsShipped(o)||(woFinished(o)&&!o.delDay));}
 function delHidden(o){return delHoldOff(o)||delShipOff(o);}
 /* Garry 7 Dec ("we should be able to place a job back on the delivery board if a mistake is made"): a job ticked DELIVERED that is
    not on Deliveries (not on a van, or its week closed) and not shipped in Cienapps yet — listed on the 📦 Shipped tab under
    "✓ Delivered — not yet shipped in Cienapps" with ↩ Back to Deliveries (delBackAsk: stamps cleared, so woFinished is false again). */
 function delivNotShipped(o){return !!o&&DB.orders.includes(o)&&!o.manual&&!isShipped(o)&&!isOnHold(o)&&dStage(o)==='deliv'&&woFinished(o)&&!delOnPage(o)&&(!!o.delv||!pIsP(o.wo));} // a P-number (never in Cienapps) only until Close week files it
-/* E: shipped, still on a van (this week or an earlier unclosed one), no driver tick — the card's 📦 SHIPPED mark; Close week files it as "shipped — not ticked" */
-function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)===''&&woFinished(o);}
+/* shipped, booked on a van, no "delivered" tick — Close week files it as "shipped — not ticked" (or "shipped from Deliveries by …") */
+function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)!=='deliv'&&delIsShipped(o);}
 /* Planner overrides an import respects until the Cienapps step moves beyond the step they were made at:
    delvOverride — untagged from delivery by hand (stops the 7/8 auto-tag); completeOverride — "Undo complete" (stops 11 re-completing). */
+// health 10 Dec: was the job on Deliveries when THIS hold took it off? (holdDelAt missing = saved before 10 Dec: trust holdDel)
+function holdWasTagged(o){return !!(o&&o.holdDel&&(!o.holdDelAt||!o.holdAt||o.holdDelAt===o.holdAt));}
+function holdWasBooked(o){return holdWasTagged(o)&&o.holdDel!=='tagged, no van/day';}
 function delvMark(o){if(o.delv)delete o.delvOverride;else o.delvOverride=o.step||o.cienStep||'(none)';}
 function ovrHolds(ov,cs){if(!ov)return false;const a=stepRank(cs),b=stepRank(ov);return !(a!==null&&b!==null&&a>b);}
 /* Garry, 4 Nov: a job whose step is set to 7 ASSEMBLY COMPLETE or 8 PALLETED in the planner is ticked for delivery
@@ -3456,7 +3461,7 @@ function listSetDone(l,mode,on,by,why){ // sign-off; off = "Undo" on the bench, 
   if(on){markListDone([l.id],mode,by);return;}
   const was=listDone(l.id)[mode];
   if(DB.listDone&&DB.listDone[l.id])delete DB.listDone[l.id][mode];
-  if(why!=null){l.log=(l.log||[]);l.log.push({at:nowISO(),by,what:(mode==='saw'?'Sent back for re-cutting':'Sent back for re-picking')+(was?' (was done '+new Date(was.at).toLocaleDateString('en-IE')+(was.by?' by '+was.by:'')+')':''),why});}
+  if(why!=null||was){l.log=(l.log||[]);l.log.push({at:nowISO(),by,what:(mode==='saw'?'Sent back for re-cutting':'Sent back for re-picking')+(was?' (was done '+new Date(was.at).toLocaleDateString('en-IE')+(was.by?' by '+was.by:'')+')':''),why:why==null?'Undo on the bench':why});}
 }
 function listSetFlag(l,f,on,by){ // f: 'noCut' | 'noFit'
   if(V2()){lqList({t:'done',list:l.id,mode:f==='noCut'?'no_cut':'no_fit',on:!!on,by});return;}
@@ -3768,6 +3773,7 @@ async function lsSaveManual(d,by,ex){
   if(!ex&&!d.tpl&&d.replaces&&d.replaces.id){pl.replaces=d.replaces.id;if(d.replaces.lines)pl.replaces_lines=d.replaces.lines;}
   if(!ex&&d.replaces&&d.replaces.id)reason='Made with "Make new list from this" from "'+String(d.replaces.name||'').trim()+'" — replaces list '+d.replaces.id; // lsReplOf reads the id back
   let res;const on='"'+String((d.replaces||{}).name||'the old list').trim()+'"';
+  const carry=pl.replaces?lsReplCarry(lsList(pl.replaces)):false; // read BEFORE the save archives the old list
   const save=()=>lsSaveList(pl,lines,by,reason||(ex?(d.why||'List edited'):null),{onLost:d.onLost}); // a template's "what changed" goes in its History
   try{try{res=await save();}
     catch(e){if(!pl.replaces||!/replaced list changed/.test(e.message))throw e; // nothing saved: ask, then save again (same id)
@@ -3783,7 +3789,11 @@ async function lsSaveManual(d,by,ex){
     else{try{await lsReloadList(pl.replaces);const ol=lsList(pl.replaces);r=!ol?'missing':ol.archived?'archived':'live';}catch(e){r='unknown';}} // our own earlier save (its reply was lost)
     d.retiredMsg={archived:' The old list '+on+' is archived (off the saw).',already:' The old list '+on+' was already archived on another screen — left as it is.',
       missing:' The old list '+on+' is no longer there — nothing archived.',kept:' The old list '+on+' was changed on another screen meanwhile — left with the saw: check it and archive it from Lists.',
-      live:' ⚠ The old list '+on+' is still with the saw — check it and archive it from Lists.',unknown:' ⚠ The old list '+on+' could not be checked — if it is still with the saw, archive it from Lists.'}[r]||'';}
+      live:' ⚠ The old list '+on+' is still with the saw — check it and archive it from Lists.',unknown:' ⚠ The old list '+on+' could not be checked — if it is still with the saw, archive it from Lists.'}[r]||'';
+    // (Tester vs1 6c) the old list was on Saw / Stores because it was SENT or work had started — not because of a van booking.
+    // The database's save cannot stamp sent_at, so the new list is sent with the same call as ➜ Send (the line queue: kept on
+    // this device and retried until it lands) — it takes the old list's place on the saw and stores, never silently drops off.
+    if(carry&&r==='archived'&&!(lsList(id)||{}).sentAt){lqList({t:'done',list:id,mode:'send',on:true,by});d.retiredMsg+=' The new list is sent to the saw and stores in its place.';}}
   lsEditAfter(ex,id,d.wo,by,res.diff);
   return lsList(id)||lsAdapt(res.list);
 }
@@ -5031,6 +5041,26 @@ function delivWho(o,m){if(o.delDelivAt||o.delivBy||dStage(o)!=='deliv')return{de
 function delivSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Delivered By','When'],
   ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||o.step||'','9. JOB SHIPPED',o.delivBy||'',o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE'):''])]);
   ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:16},{wch:14},{wch:18}];return ws;}
+/* health 10 Dec (Garry: a shipment reversed in Cienapps stays shipped in the planner and is listed on Export Changes as a mismatch):
+   every job whose planner step is further on than the step the last Cienapps import brought (cienStep) — set by hand, or
+   Cienapps went backwards (8 → 6, 9 → 7). Worked out live, nothing stored: a line drops off by itself when an import brings
+   the same step or later, or the planner step is changed back. Not repeated here when the step is already a line on
+   "Changes This Session" (step was ≠ step now) or the job is on the Delivered / Processed list. P-numbers, hand jobs, on-hold jobs and
+   jobs with no Cienapps step are left out. */
+function aheadRows(){const dl=new Set(delivCienRows().map(o=>o.wo).concat(preCienRows().map(x=>x.o.wo))); // never on two Cienapps lists at once
+  return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dl.has(o.wo))return false;
+    if(origStep[o.wo]!==undefined&&origStep[o.wo]!==(o.step||''))return false;
+    const a=stepRank(String(o.step||'').trim()),b=stepRank(String(o.cienStep||'').trim());
+    return a!=null&&b!=null&&a>b;}).sort(woCmp).map(o=>Object.assign({},o,aheadWho(o)));}
+/* who / when the planner got its step: the hand step (stepHand), else the newest history line that set it, else when it was shipped */
+function aheadWho(o){const s=String(o.step||'').trim(),ss=s.replace(/^\d+\.\s*/,''),h=o.stepHand;
+  if(h&&h.to===s)return{aBy:h.by||'',aAt:h.at||''};
+  const l=(o.log||[]).slice().reverse().find(x=>x&&/step/i.test(String(x.what||''))&&(String(x.what).includes('→ '+s)||String(x.what).includes('→ '+ss)));
+  if(l)return{aBy:l.by==='(import)'?'Cienapps import':(l.by||''),aAt:l.at||''};
+  return{aBy:'',aAt:o.shippedAt||''};}
+function aheadSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To (planner step)','Planner Step Set By','When'],
+  ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||'',o.step||'',o.aBy||'',o.aAt?new Date(o.aAt).toLocaleString('en-IE'):''])]);
+  ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:24},{wch:16},{wch:18}];return ws;}
 /* ---------- The sequence page (B6): one list per project, every work order in the order the site needs them. ----------
    Rows live in project_seq; a matched row's dates are the JOB's (o.delivDate / o.dueDate in the planner record, moved only
    by moveDates) — the table never holds a second copy. Waiting rows (no WO yet) carry their own req_date. */
@@ -6214,6 +6244,19 @@ function lpfBarHTML(){
 }
 // An archived list that another list replaced ("Make new list from this"): shown "Superseded (view only)" — no Edit
 function lsSupersededBy(l){if(!V2()||!l||!l.archived||l.tpl)return null;return lsCache().all.find(x=>x.id!==l.id&&!x.tpl&&lsReplOf(x.id)===l.id)||null;}
+// Cutting Lists page (Garry, 2 Dec): where a list stands for the Saw / Stores, so the office can see why it is (not) there
+function lsBenchChip(l){
+  if(!V2()||!l||l.tpl||l.archived)return'';
+  const w=listBenchWhy(l),wc=lsWaitCheck(l)?' (the saw sees it once it is checked)':'',ch=(t,bg,fg)=>`<div><span class="lst-chip lh-bench" style="background:${bg};color:${fg}">${escA(t+(fg==='#0d6e46'?wc:''))}</span></div>`;
+  if(w==='fin')return'';
+  if(listParked(l))return ch('Not on saw/stores — job on hold','#f1f3f6','#5b6b82');
+  if(w==='booked'){const o=listBookWo(l);return ch('On saw/stores: 🚚 booked '+o.delDay+' '+dShort(slotDate(o)),'#e3f6ec','#0d6e46');}
+  if(w==='sent')return ch('On saw/stores: sent','#e3f6ec','#0d6e46');
+  if(w==='snag')return ch('On saw/stores: snag list, deliver by '+fmt(l.deliverBy),'#e3f6ec','#0d6e46');
+  if(w==='started'){const s=['saw','fit'].filter(m=>listStarted(l,m));return ch('On '+(s.length>1?'saw and stores':s[0]==='saw'?'saw':'stores')+': work started','#e3f6ec','#0d6e46');}
+  if(w==='rebook')return ch('On saw/stores: '+listRebookTxt(l).replace(/^🚚 /,''),'#fdecea','#a31515');
+  return ch('Not on saw/stores yet — not booked','#fff4d6','#7a5200');
+}
 function lsState(l){if(l.archived)return'archived';if(listFinished(l))return'done';return lsLocked(l)?'live':'draft';}
 const LS_STATE={draft:['Draft','#5b6b82'],live:['Live','#1a56db'],done:['Done','#0d6e46'],archived:['Archived','#8e99ab']};
 function lsHomeLists(allProj){
@@ -6239,8 +6282,8 @@ function lsHomeHTML(){
   const prog=(l,m)=>{const n=m==='saw'?l.saw:l.fit;if(!n)return(m==='saw'?l.noCut:l.noFit)?'n/a':'—';if(listDone(l.id)[m])return'✓';const t=Object.values(rowTicks(l.id)).filter(x=>x.m===m).length;return t+'/'+n;};
   const row=l=>{const sup=lsSupersededBy(l);const[st,col]=sup?['Superseded (view only)','#8e99ab']:LS_STATE[lsState(l)];return `<tr data-lhrow="${escA(l.id)}"${!l.archived&&!l.tpl&&(l.wos||[]).length&&(l.wos||[]).every(woListOk)?' class="lst-ok"':''}><td><b>${escA(l.name)}</b><div class="lh-pj">${lpfTag(l.pid?lsProjName(l.pid)||l.project:'')}</div>${sup?`<div class="lh-sup" style="font-size:11px;color:#5b6b82">replaced by "${escA(sup.name)}"</div>`:''}${l.tpl?' <span class="lst-chip" style="background:#efe7ff;color:#5b21b6">TEMPLATE'+(l.typeName?' · '+escA(l.typeName):'')+'</span>':''}</td>
     <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||'<span style="color:var(--t3)">—</span>'}</td>${lsFuTds(l)}
-    <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
-    <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&lsState(l)==='draft'?` <button class="btn btn-s" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px">➜ Send to saw</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
+    <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}${lsBenchChip(l)}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
+    <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&!l.sentAt&&!listFinished(l)&&!listParked(l)?` <button class="btn btn-s lh-send" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px;font-weight:700;color:#1a56db;border-color:#1a56db" title="Put this list on the Saw and Stores now, even if the job is not booked on a van">➜ Send to saw &amp; stores</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
   return `<div class="exp-panel" id="lh">${pFlagsHTML()}
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
       <div style="font-size:15px;font-weight:700;color:#14335c">📋 Lists — ${ls0.length}</div>
@@ -6296,7 +6339,10 @@ function lsHomeBind(){
   document.querySelectorAll('[data-lhhist]').forEach(b=>b.onclick=()=>lsTplHistory(b.dataset.lhhist));
   document.querySelectorAll('[data-lhview]').forEach(b=>b.onclick=()=>lsViewDlg(b.dataset.lhview));
   document.querySelectorAll('[data-lhchk]').forEach(b=>b.onclick=()=>lsViewDlg(b.dataset.lhchk,{check:true})); // h19: ✓ Check opens the whole list first; only Confirm checks it
-  document.querySelectorAll('[data-lhsend]').forEach(b=>b.onclick=()=>{const l=lsList(b.dataset.lhsend);if(!l)return;lqList({t:'done',list:l.id,mode:'send',on:true,by:whoNow()});render();toast('"'+l.name+'" sent to the saw — later changes make a new revision');});
+  document.querySelectorAll('[data-lhsend]').forEach(b=>b.onclick=()=>{const l=lsList(b.dataset.lhsend);if(!l)return;
+    const hold=listParked(l); // (Tester vs1 1x) a job on hold is parked: sent or not, it is not on the saw until it comes off hold
+    if(!confirm('Send "'+l.name+'" to the saw and stores?\n\n'+(hold?'The job is ON HOLD — the list goes on Saw and Stores when the job comes off hold, not now.':'It shows on Saw and Stores now, even if the job is not booked on a van.')+' The list locks — later changes make a new revision.'))return;
+    lqList({t:'done',list:l.id,mode:'send',on:true,by:whoNow()});render();toast('"'+l.name+'" sent — '+(hold?'the job is on hold: it shows on Saw and Stores when it comes off hold.':'it shows on Saw and Stores now.')+' Later changes make a new revision',hold);});
   document.querySelectorAll('[data-lharc]').forEach(b=>b.onclick=()=>{const l=lsList(b.dataset.lharc);if(!l)return;
     if(l.tpl&&!lsTplPinOk())return; // templates: Drawing office or Admin only (Garry Q3)
     if(!confirm('Archive the list "'+l.name+'" ('+(l.project||'')+')? The saw and stores will no longer see it. Nothing is deleted.'))return;
@@ -6413,7 +6459,8 @@ let sawWaitOpen=false;
 function waitListHTML(){
   if(!V2())return'';
   const today=todayLocal();
-  const rows=listsNeeded(true).map(o=>lsNeedInfo(o,today)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')); // earliest "list due by" first
+  // Saw (Garry, 2 Dec): only jobs booked on a van + day
+  const rows=listsNeeded(true).filter(woBooked).map(o=>lsNeedInfo(o,today)).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')); // earliest "list due by" first
   if(!rows.length)return'';
   const red=rows.filter(r=>r.onDel),amb=rows.filter(r=>!r.onDel),late=amb.filter(r=>r.late).length;
   const line=({o,cut,due,late,onDel})=>`<div class="wl-drow wait-row" data-waitwo="${escA(o.wo)}" style="${late?'background:#c0392b;color:#fff;':''}border-radius:5px;padding:5px 8px;flex-wrap:wrap"><b>${escA(o.wo)}</b>${stepBadge(o)}<span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-t">${fuHTML(o)}</span><span class="dsh-x">${onDel?'<b>🚚 '+escA(slotLblO(o))+'</b> · ':''}${late?'⚠ OVERDUE · ':''}cut by ${cut?fmt(cut):'—'} · list due by ${due?fmt(due):'—'} · owner ${escA(lsOwnerFor(o))}</span></div>`;
@@ -7621,7 +7668,7 @@ function openListEditor2(listId,presetWo,presetPid,opt){
       if(isOnHold(o)){say(o.wo+' is on hold in Cienapps — it cannot go on a van until it is off hold.',true);return;}
       if(dStage(o)==='deliv'){say(o.wo+' is already DELIVERED'+(o.delDelivAt?' ('+fmt(o.delDelivAt)+')':'')+' — not booked again. If that is wrong, change it on the Deliveries page.',true);return;} // (attack4 D1)
       if(d<todayLocal()){say(fmt(d)+' has already gone — pick today or a later day.',true);return;} // (attack4 D2) never booked into the past (it would show at once as a missed delivery)
-      if(isShipped(o)&&!confirm(o.wo+' is SHIPPED in Cienapps ('+fmt(o.shippedAt)+').\n\nBook it on a van anyway?')){say('Not booked — nothing changed.');return;} // (attack4 S1)
+      if(!o.manual&&delIsShipped(o)){say(o.wo+' is SHIPPED'+(o.shippedAt?' ('+fmt(o.shippedAt)+')':'')+' — a shipped job is never on 🚚 Deliveries (Garry 10 Dec). If that is wrong, ↩ Bring back to board on the 📦 Shipped tab first.',true);return;} // (attack4 S1; was "Book it anyway?" — the booking could never show)
       const wasD=!!o.delv,hadOv=Object.prototype.hasOwnProperty.call(o,'delvOverride'),ov0=o.delvOverride;
       if(!wasD){o.delv=true;delvMark(o);} // booking a van puts the job on the Deliveries page (Garry 16 Nov) — taken back if the booking is cancelled
       st.delD=null;st.delV=null;say('Booking…');
@@ -8645,7 +8692,7 @@ function renderPMV2(app){
 function lsLocked(l){
   if(!l||l.tpl)return false;
   if(l.locked||l.sentAt)return true;
-  const d=listDeadline(l);return !!d&&lsSawDay(d)<=nextWorkDay(todayLocal()); // the saw cuts it today or the next working day
+  const d=listDeadline(l,true);return !!d&&lsSawDay(d)<=nextWorkDay(todayLocal()); // the saw cuts it today or the next working day — the bench's own date (the van day), as the queue (tS1 4i)
 }
 function lsRevInfo(id,mode){
   const r=LST.l.get(id),rev=+((r||{}).rev)||1,ls0=lsLinesOf(id).filter(x=>x.kind!=='hdr'&&(!mode||x.kind===mode));
@@ -8970,8 +9017,14 @@ function lists(){if(V2())return lsCache().all.filter(l=>!l.archived&&!l.tpl);ret
 function listRows(l){if(V2())return lsView(l.id,true).rows;const wb=(DB.listWBs||{})[l.wb];return wb&&wb.sheets&&wb.sheets[l.sheet]?wb.sheets[l.sheet]:[];}
 function listDone(id){if(V2()){const a=lsList(id);return a?a.done:{};}return (DB.listDone||{})[id]||{};}
 function listLead(){return DB.listLead>0?DB.listLead:5;}
-function listDueKey(l){ // earliest due date among tagged WOs — the ONLY thing that orders the queues
+function listDueKey(l,bench){ // earliest due date among tagged WOs — the ONLY thing that orders the queues
   let best='';
+  if(bench&&!l.deliverBy){ // Saw / Stores (Garry 2 Dec): a booked list goes by its van day; a shipped house's old due date is ignored while a live one is left
+    const bk=listBookDay(l);if(bk)return bk;
+    const os=(l.wos||[]).map(w=>DB.orders.find(x=>x.wo===w)).filter(Boolean),live=os.filter(o=>!woFinished(o));
+    (live.length?live:os).forEach(o=>{if(o.dueDate&&(!best||o.dueDate<best))best=o.dueDate;});
+    return best;
+  }
   (l.wos||[]).forEach(w=>{const o=DB.orders.find(x=>x.wo===w);if(o&&o.dueDate&&(!best||o.dueDate<best))best=o.dueDate;});
   if(l.deliverBy&&(!best||l.deliverBy<best))best=l.deliverBy; // V2: a snag list has no WO — its deliver-by date puts it on the saw
   return best;
@@ -8980,14 +9033,17 @@ function listDueKey2(arr){let b='';arr.forEach(l=>{const k=listDueKey(l);if(k&&(
 function listCust(l){for(const w of (l.wos||[])){const o=DB.orders.find(x=>x.wo===w);if(o&&o.customer)return o.customer;}return'';}
 // The factory rule: cutting and fittings must be finished THE DAY BEFORE delivery.
 function todayLocal(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
-function listDeadline(l){ // calendar day before delivery — local-date arithmetic (UTC ms slipped a day when the clocks change)
-  const d=listDueKey(l);if(!d)return'';
+function listDeadline(l,bench){ // calendar day before delivery — local-date arithmetic (UTC ms slipped a day when the clocks change)
+  // Saw / Stores, list booked on a van: the WORKING day before the earliest van day (Garry 10 Dec — Monday van → Friday;
+  // weekends, bank holidays, Christmas skipped). One date for the card, prints, sheets panel, queue (dueToday) and tiles.
+  if(bench&&!l.deliverBy){const bk=listBookDay(l);if(bk)return prevWorkDay(bk);}
+  const d=listDueKey(l,bench);if(!d)return'';
   const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
   const t=m?new Date(+m[1],+m[2]-1,+m[3],12):new Date(d);if(isNaN(t))return'';
   t.setDate(t.getDate()-1);
   return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
 }
-function listOverdue(l){const dl=listDeadline(l);return !!dl&&dl<todayLocal();}
+function listOverdue(l,bench){const dl=listDeadline(l,bench);return !!dl&&dl<todayLocal();}
 /* Nothing left for the factory: on the Shipped tab, Cienapps step 9/10/11 (stepIsShipped — the one rule), or delivered.
    A job brought back to the board from Shipped is live again (its lists show, it can need a list) until it is
    delivered again or Cienapps moves it on (which ships it again). */
@@ -9012,7 +9068,61 @@ function listParked(l){
   const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));
   return ws.some(o=>o&&isOnHold(o))&&ws.every(o=>!o||isOnHold(o)||woFinished(o));
 }
-function workLists(){return lists().filter(l=>!listParked(l));}
+/* health 10 Dec (Garry: "the job shipped work orders need to fall off these pages"): every tagged job is shipped / delivered
+   (woFinished) — nothing left to cut or pick. Only this case: a list with no WO signed off on both sides is untouched (DONE tab as before). */
+function listShipOff(l){const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));return ws.some(o=>o)&&ws.every(o=>!o||woFinished(o));}
+// a shipped job's list leaves TO DO / work ahead / prints / sheets / tiles; a side already signed off stays on DONE ("📦 job shipped", no Undo). List data never changed.
+/* mode 'saw' | 'fit': what that bench sees — its lists ON the bench (listOnBench, the ONE rule) plus, on DONE only, a side
+   already signed off on a list whose jobs have all shipped (health 10 Dec: "📦 job shipped", no Undo). No mode: every list
+   not parked and not shipped-and-untouched (Lists page tools, tests). */
+function workLists(mode){return lists().filter(l=>!listParked(l)&&(mode?listOnBench(l,mode)||listShipOff(l)&&!!listDone(l.id)[mode]:(!listShipOff(l)||(d=>!!(d.saw||d.fit))(listDone(l.id)))));}
+/* Saw and Stores show scheduled work only (Garry, 2 Dec: "Jobs only appear on saw and store page when they are scheduled for
+   delivery. Only other time is when a job is sent directly to saw."; 10 Dec: "saw/store only see when on a van or when straight
+   to saw button is used") — a display rule, nothing is changed or deleted.
+   Booked = on a van AND a day on Deliveries (the same test as the Deliveries page: ticked, not hidden on hold, van + day);
+   a job ticked but still in "To plan" is not booked. A shipped job's leftover booking never counts (listBookWos: live jobs only). */
+function woBooked(o){return !!(o&&o.delv&&o.delVeh&&o.delDay&&!delHoldOff(o));} // on hold = not booked; shipped is judged by woFinished in the bench rule (Deliveries' shipped hiding, delShipOff, is not used here)
+function listWoObjs(l){return (l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));}
+function listBookWos(l){return listWoObjs(l).filter(o=>o&&!woFinished(o)&&woBooked(o));}
+function listBookDay(l){let b='';listBookWos(l).forEach(o=>{const d=slotDate(o);if(d&&(!b||d<b))b=d;});return b;} // earliest van day of its live booked jobs
+function listBookWo(l){const d=listBookDay(l);return d?listBookWos(l).find(o=>slotDate(o)===d):null;}
+// work already started on this side of the bench: signed off, a line ticked, or a line waiting on / released from material
+function listStarted(l,mode){
+  if(listDone(l.id)[mode]||listSideTouched(l,mode))return true;
+  const tk=rowTicks(l.id);if(Object.keys(tk).some(k=>tk[k]&&tk[k].m===mode))return true;
+  return listHoldRows(l,mode).length>0;
+}
+// a side signed off before (or sent back / Undone) — from the list's own history (V2: written by the database; this tablet's
+// unsent sign-off / Undo counts at once). An Undo clears the ticks, so without this the list would vanish (Tester tS1 2c).
+function listSideTouched(l,mode){
+  const re=mode==='saw'?/^(Cut complete|Sent back for re-cutting)/:/^(Fittings picked|Sent back for re-picking)/;
+  if((l.log||[]).some(x=>x&&re.test(String(x.what||''))))return true;
+  return V2()&&LQ.q.some(e=>e&&e.t==='done'&&e.list===l.id&&e.mode===mode);
+}
+// a job a Cienapps date change took off the van (or not delivered) and still waiting to be rebooked: still the bench's work (tS1 3b)
+function woRebook(o){return !!(o&&o.delv&&o.delRebook&&!o.delRebook.back&&!o.delDay&&!delHoldOff(o));}
+// why it waits to be rebooked, in the saw's words (Garry: hold / not delivered / date change read differently)
+function woRebookTxt(o){const r=(o&&o.delRebook)||{};return r.hold?'⏸ back from hold — to be rebooked':r.nd?'🚚 not delivered — to be rebooked':'🚚 taken off the van — to be rebooked';}
+function listRebookTxt(l){const o=listWoObjs(l).find(x=>x&&!woFinished(x)&&woRebook(x));return o?woRebookTxt(o):'';}
+// why a list is (or is not) on the Saw / Stores: 'snag' | 'fin' | 'booked' | 'rebook' | 'sent' | 'started' | '' (not on)
+function listBenchWhy(l,mode){
+  if(l.deliverBy)return'snag';                 // (c) snag list with a deliver-by date — exactly as before
+  if(listShipOff(l))return'fin';               // every job found shipped / delivered: never on the bench — booked, sent or started (shipped wins, health 10 Dec)
+  const ws=listWoObjs(l),miss=l.sentAt&&ws.some(o=>!o); // a SENT list whose WO is not in the planner (hand job, typo): missing is not shipped
+  if(listBookWos(l).length)return'booked';     // (a) a live job booked on a van + day
+  if(ws.some(o=>o&&!woFinished(o)&&woRebook(o)))return'rebook'; // taken off the van by a date change, waiting to be rebooked
+  if(!miss&&listFinished(l))return'fin';       // no job (or none in the planner, unsent), both sides signed off
+  if(l.sentAt)return'sent';                    // (b) sent directly from Cutting Lists ("➜ Send to saw & stores") — both sides
+  if(mode?listStarted(l,mode):(listStarted(l,'saw')||listStarted(l,'fit')))return'started'; // (d) nothing started ever silently vanishes
+  return'';
+}
+// THE one rule for "is this list on the Saw / Stores": screens, prints, sheets panel, tiles, WAITING, phone, Lists chip
+function listOnBench(l,mode){const w=listBenchWhy(l,mode);return !!w&&w!=='fin';}
+// "Make new list from this": the old list is on the bench for a reason its replacement would not have — sent, or work started
+// (a booking, a date change or a snag date belong to the job / list type and carry over by themselves). Shipped: nothing to carry.
+// Really SENT carries even when booked (Tester vs2 E1b: dragged off the van by hand the old sent list stays on, so must the new);
+// booked and never sent: not marked sent (A5) — the booking carries over by itself.
+function lsReplCarry(o){if(!o||o.archived||o.tpl||o.deliverBy)return false;const w=listBenchWhy(o);if(!w||w==='fin')return false;return !!o.sentAt||(w!=='booked'&&(listStarted(o,'saw')||listStarted(o,'fit')));}
 let lstShowFin=false; // library: completed lists hidden unless asked for
 function listsNeeded(soon){ // WOs with NO cutting list tagged. soon = true: only those the floor is waiting on (on the delivery board, due inside the lead time, or at steps 5-8) — the saw / stores line and the Today / Management tiles; default: every live job (s26)
   const tagged=new Set();lists().forEach(l=>(l.wos||[]).forEach(w=>tagged.add(w)));
@@ -9149,22 +9259,24 @@ function phDlg(wo){
 // Saw / Stores: one "Photo list" card per job — tap the photo to open it, ONE tick for the whole job (no per-line ticks)
 // phL(o): a photo job seen as a one-WO list, so it follows exactly the typed lists' date rule (listDeadline / dueToday)
 function phL(o){return{wos:[o.wo]};}
+// Saw / Stores (Garry, 2 Dec): a photo job is on the bench when it is booked on a van + day; once done on a side it stays in that side's DONE
+function phBench(mode){return phJobs().filter(o=>woBooked(o)||!!phDone(o,mode));}
 // the photo jobs still to cut / pick, split like the typed lists: due now (today + overdue) and later / undated
-function phOpen(mode,t){const js=phJobs().filter(o=>!phDone(o,mode)).sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999')||woCmp(a,b));
-  return{now:js.filter(o=>dueToday(phL(o),t)),later:js.filter(o=>!dueToday(phL(o),t))};}
+function phOpen(mode,t){const js=phBench(mode).filter(o=>!phDone(o,mode)).sort((a,b)=>(listDueKey(phL(a),true)||'9999').localeCompare(listDueKey(phL(b),true)||'9999')||woCmp(a,b));
+  return{now:js.filter(o=>dueToday(phL(o),t,true)),later:js.filter(o=>!dueToday(phL(o),t,true))};}
 function phCardsHTML(mode,js){
   const saw=mode==='saw';
   if(!js||!js.length)return'';
   return js.map(o=>`<div class="wl-card ph-card" data-phcard="${escA(o.wo)}">
     <div class="wl-h"><div><span class="wn">📷 Photo list</span> <span class="wd">${escA(o.wo)}</span>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'lst-chip')}<div class="wl-wt">${escA(o.title||'')}${o.customer?' · '+escA(o.customer):''}</div></div>
-      ${(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${o.delv&&o.delDay?'DELIVERS '+escA(slotLblO(o)):o.dueDate?'DUE '+fmt(o.dueDate):''}</span>`)(listOverdue(phL(o)))}</div>
+      ${(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${o.delv&&o.delDay?'DELIVERS '+escA(slotLblO(o)):o.dueDate?'DUE '+fmt(o.dueDate):''}</span>`)(listOverdue(phL(o),true))}</div>
     ${movedBanner(o)}${lists().some(l=>(l.wos||[]).includes(o.wo))?'<div class="hold-note">⚠ This job also has a typed list — check with the office before cutting or picking it twice.</div>':''}
     <div class="ph-strip">${phThumbs(o)}</div>
     <div class="wl-act"><span style="font-size:13px;color:var(--t2)">Tap the photo to open it full screen — pinch to zoom. ${saw?'Cut everything on it':'Pick everything on it'}, then tick once.</span>
       <button class="wl-btn" data-phdone="${escA(o.wo)}">${saw?'✓ CUT COMPLETE':'✓ FITTINGS PICKED'}</button></div></div>`).join('');
 }
 function phDoneRows(mode){
-  return phJobs().filter(o=>phDone(o,mode)).sort((a,b)=>String(phDone(b,mode).at).localeCompare(String(phDone(a,mode).at))).map(o=>{const d=phDone(o,mode);
+  return phBench(mode).filter(o=>phDone(o,mode)).sort((a,b)=>String(phDone(b,mode).at).localeCompare(String(phDone(a,mode).at))).map(o=>{const d=phDone(o,mode);
     return `<div class="wl-drow"><b>📷 ${escA(o.wo)}</b>${stepBadge(o)}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="wl-donelbl" style="font-size:13px">✓ ${fmt(d.at)} ${hhmm(d.at)}${d.by?' · '+escA(d.by):''}</span><button class="wl-undo" data-phundo="${escA(o.wo)}">Undo</button></div>`;}).join('');
 }
 function phBindWork(mode){
@@ -9406,7 +9518,7 @@ function renderLists(app){
     e.stopPropagation();
     const[id,wo]=b.dataset.attdo.split('|');const l=lists().find(x=>x.id===id);if(!l)return;
     listTag(l,wo,true);
-    lstAttachOpen=null;lsSched();render();toast(wo+' attached to "'+l.name+'" — it\'s now on the saw and stores queues');
+    lstAttachOpen=null;lsSched();render();toast(wo+' attached to "'+l.name+'"'+((lu=>lu&&(listOnBench(lu,'saw')||listOnBench(lu,'fit')))(lists().find(x=>x.id===id))?' — it is on the saw and stores queues now':' — it shows on the saw and stores when the job is booked on a van, or send it from Cutting Lists'));
   });
   document.querySelectorAll('[data-attsel]').forEach(b=>b.onclick=e=>{
     e.stopPropagation();
@@ -9492,7 +9604,7 @@ function nextWorkDay(iso){let d=addDayISO(iso,1);while(!isWorkDay(d))d=addDayISO
 // Last cut-by date that is today's work: a cut-by on a weekend / bank holiday is done the working day before it.
 // ONE rule for the Saw/Stores queue, "Print today" and the sheets panel.
 function cutTodayEnd(t){t=t||todayLocal();return addDayISO(nextWorkDay(t),-1);}
-function dueToday(l,t){const d=listDeadline(l);return !!d&&d<=cutTodayEnd(t);}
+function dueToday(l,t,bench){const d=listDeadline(l,bench);return !!d&&d<=cutTodayEnd(t);}
 // ls: lists to look at; a list counts when its cut-by date is within [fromISO,toISO] ('' = open-ended).
 // opt.cutSince (YYYY-MM-DD): lines/lists finished before that day are left out; lines cut on or after it still count.
 // Lines waiting on material are left out. Dims are mm. Returns {mats:[{mat,m2,sheets,lines,check}],noSize,noQty,lines,sheets}.
@@ -9506,7 +9618,7 @@ function sheetNeed(ls,fromISO,toISO,opt){
   const num=v=>{const n=parseFloat(String(v==null?'':v).replace(',','.'));return isFinite(n)?n:NaN;};
   const by={};let noSize=0,noQty=0,badQty=0,lines=0;
   (ls||[]).forEach(l=>{
-    const d=listDeadline(l);if(!d||(fromISO&&d<fromISO)||(toISO&&d>toISO))return;
+    const d=listDeadline(l,opt.bench);if(!d||(fromISO&&d<fromISO)||(toISO&&d>toISO))return;
     const dn=listDone(l.id).saw,hb=holdsOf(l.id),tk=rowTicks(l.id);
     const oldDone=!!(dn&&since&&day(dn.at)<since); // signed off on an earlier day: only rows released since count
     listRows(l).filter(r=>r.k==='saw').forEach(r=>{
@@ -9537,8 +9649,8 @@ function sheetNeedBox(title,sub,r){
 function sheetNeedHTML(){
   // A cut-by date on a weekend / bank holiday has to be cut on the working day before it: so "today" runs up to the
   // day before the next working day, and "next working day" up to the day before the one after.
-  const t=todayLocal(),nx=nextWorkDay(t),nx2=nextWorkDay(nx),ls2=workLists().filter(l=>!lsWaitCheck(l)),tEnd=cutTodayEnd(t);
-  const a=sheetNeed(ls2,'',tEnd,{cutSince:t}),b=sheetNeed(ls2,nx,addDayISO(nx2,-1),{cutSince:t});
+  const t=todayLocal(),nx=nextWorkDay(t),nx2=nextWorkDay(nx),ls2=workLists('saw').filter(l=>!lsWaitCheck(l)),tEnd=cutTodayEnd(t);
+  const a=sheetNeed(ls2,'',tEnd,{cutSince:t,bench:true}),b=sheetNeed(ls2,nx,addDayISO(nx2,-1),{cutSince:t,bench:true});
   const short=iso=>new Date(iso+'T12:00:00').toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'});
   return `<div class="sn-wrap">${sheetNeedBox('today','incl. overdue'+(tEnd>t?' + cut-by to '+short(tEnd)+' (not a working day)':''),a)}${sheetNeedBox('next working day',new Date(nx+'T12:00:00').toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'}),b)}</div>
     <div class="sn-ft" style="margin:-8px 0 12px">Full ${SHEET_M2} m² boards + ${Math.round(SHEET_WASTE*100)}% for offcuts, rounded up. Lines already cut today still count; lines waiting on material don't.</div>`;
@@ -9735,18 +9847,18 @@ function printLabels(lsArr,mode){
 function renderWorkList(app,mode){
   const cfg=mode==='saw'?{icon:'🪚',title:'SAW — Cutting Queue',done:'✓ CUT COMPLETE',cnt:l=>l.saw||0}
                         :{icon:'🧰',title:'STORES — Fittings Queue',done:'✓ FITTINGS PICKED',cnt:l=>l.fit||0};
-  const rel=workLists().filter(l=>cfg.cnt(l)>0&&!(mode==='saw'&&lsWaitCheck(l))); // the saw never sees a list waiting for its check (Garry, 4 Nov)
+  const rel=workLists(mode).filter(l=>cfg.cnt(l)>0&&!(mode==='saw'&&lsWaitCheck(l))); // the saw never sees a list waiting for its check (Garry, 4 Nov); only booked / sent / started lists (Garry, 2 Dec)
   const todayISO=todayLocal();
-  const srtDue=(a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999');
+  const srtDue=(a,b)=>(listDueKey(a,true)||'9999').localeCompare(listDueKey(b,true)||'9999');
   const relRows=l=>listHoldRows(l,mode,'rel').length;
-  const open=rel.filter(l=>!listDone(l.id)[mode]||relOpen(l,mode)).sort(srtDue);
-  const closed=rel.filter(l=>listDone(l.id)[mode]&&!relOpen(l,mode)).sort((a,b)=>String(listDone(b.id)[mode].at).localeCompare(String(listDone(a.id)[mode].at)));
+  const open=rel.filter(l=>(!listDone(l.id)[mode]||relOpen(l,mode))&&listOnBench(l,mode)).sort(srtDue); // a shipped list (signed off) is on DONE only
+  const closed=rel.filter(l=>listDone(l.id)[mode]&&(!relOpen(l,mode)||!listOnBench(l,mode))).sort((a,b)=>String(listDone(b.id)[mode].at).localeCompare(String(listDone(a.id)[mode].at)));
   // The bench sees TODAY's work plus anything not cleared from past days — nothing else.
-  const dueNow=open.filter(l=>dueToday(l,todayISO));                              // cut/pick by today, incl. overdue + cut-by on the non-working days ahead
-  const upcoming=open.filter(l=>listDeadline(l)&&!dueToday(l,todayISO));           // later days — hidden unless peeked
-  const undated=open.filter(l=>!listDeadline(l));                                  // no delivery date yet (office to tag)
+  const dueNow=open.filter(l=>dueToday(l,todayISO,true));                         // cut/pick by today, incl. overdue + cut-by on the non-working days ahead
+  const upcoming=open.filter(l=>listDeadline(l,true)&&!dueToday(l,todayISO,true)); // later days — hidden unless peeked
+  const undated=open.filter(l=>!listDeadline(l,true));                             // no delivery date yet (office to tag)
   const holdModes=mode==='saw'?['saw']:['fit','saw']; // stores books material in, so it can release saw holds too
-  const nHold=allHolds(holdModes,'hold').length;
+  const nHold=allHolds(holdModes,'hold',true).length;
   const visAll=(wlShowDone||wlShowHold)?[]:(wlShowUpcoming?[...dueNow,...upcoming,...undated]:dueNow);
   // photo-list jobs follow the same rule: due now on the TO DO, later days behind "Work ahead", the Customer filter applies
   const phO=phOpen(mode,todayISO),phAll=(wlShowDone||wlShowHold)?[]:(wlShowUpcoming?[...phO.now,...phO.later]:phO.now);
@@ -9755,18 +9867,18 @@ function renderWorkList(app,mode){
   if(wlCust&&!custs.includes(wlCust))wlCust='';
   const visible=wlCust?visAll.filter(l=>(listCust(l)||'(no customer)')===wlCust):visAll;
   const phVis=wlCust?phAll.filter(o=>phCu(o)===wlCust):phAll,phCards=phCardsHTML(mode,phVis);
-  const nNow=dueNow.length+phO.now.length,nOd=dueNow.filter(listOverdue).length+phO.now.filter(o=>listOverdue(phL(o))).length,nLater=upcoming.length+undated.length+phO.later.length;
+  const nNow=dueNow.length+phO.now.length,nOd=dueNow.filter(l=>listOverdue(l,true)).length+phO.now.filter(o=>listOverdue(phL(o),true)).length,nLater=upcoming.length+undated.length+phO.later.length;
   [...wlSel].forEach(id=>{if(!visible.some(l=>l.id===id))wlSel.delete(id);}); // selections only valid while visible in the queue
   const selLists=visible.filter(l=>wlSel.has(l.id));
-  const woChips=l=>(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wl-wo">${woChip(w)}${o&&fuLbl(o)?fuHTML(o,'lst-chip'):''}${o&&o.title?`<div class="wl-wt">${escA(o.title)}</div>`:''}</div>`;}).join('');
-  const card=(l,isDone)=>{const dn=listDone(l.id)[mode];const due=listDueKey(l);const relOnly=!isDone&&!!dn&&relOpen(l,mode);const nh=listHoldRows(l,mode,'hold').length;return `<div class="wl-card${isDone?' cdone':''}">
+  const woChips=l=>(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return `<div class="wl-wo">${woChip(w)}${o&&woFinished(o)?'<span class="lst-chip wl-shp" style="background:#e5e7eb;color:#4b5563" title="This house has shipped — nothing to do for it">SHIPPED</span>':''}${o&&fuLbl(o)?fuHTML(o,'lst-chip'):''}${o&&o.title?`<div class="wl-wt">${escA(o.title)}</div>`:''}</div>`;}).join('');
+  const card=(l,isDone)=>{const dn=listDone(l.id)[mode];const due=listDueKey(l,true),bk=listBookWo(l);const relOnly=!isDone&&!!dn&&relOpen(l,mode);const nh=listHoldRows(l,mode,'hold').length;return `<div class="wl-card${isDone?' cdone':''}">
     <div class="wl-h"><div style="display:flex;gap:10px;align-items:flex-start">${!isDone?`<button class="wl-chk${wlSel.has(l.id)?' on':''}" data-wlsel="${escA(l.id)}" title="Select for batch cutting across houses">${wlSel.has(l.id)?'✓':''}</button>`:''}<div><span class="wn">${escA(l.name)}</span> <span class="wd">${escA(l.project||'')}${(c=>c&&c!==l.project?' · '+escA(c):'')(listCust(l))}</span><div>${woChips(l)}</div></div></div>
-    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l)):'<span class="wd">no delivery date yet</span>'}</div>
+    ${due?(od=>`<span class="wl-due"${od?' style="background:#c0392b;color:#fff"':''}>${od?'⚠ OVERDUE — ':''}${mode==='saw'?'CUT':'PICK'} BY ${fmt(listDeadline(l,true))} · DELIVERS ${fmt(due)}</span>`)(!isDone&&listOverdue(l,true)):'<span class="wd">no delivery date yet</span>'}${bk?`<span class="wl-bk">🚚 ${escA(slotLblO(bk))}</span>`:listRebookTxt(l)?'<span class="wl-bk wl-rebook" style="background:#c0392b;color:#fff">'+escA(listRebookTxt(l))+'</span>':l.sentAt&&!l.deliverBy?'<span class="wl-bk wl-sent">➜ sent to the saw — not booked on a van yet</span>':''}</div>
     ${pTwinWarn(l.wos)}${movedBanners(l.wos)}${relOnly?`<div class="rel-note">▶ MATERIAL HAS ARRIVED — ${relRows(l)} row${relRows(l)!==1?'s':''} released from the waiting list. The rest of this house was done ${new Date(dn.at).toLocaleDateString('en-IE')}${dn.by?' by '+escA(dn.by):''}.</div>`:''}
     ${lsRevBannerBoth(l)}${lsRevBanner(l,mode)}${V2()?((t,sc)=>t.length||sc||lsIssuedHTML(l)?`<div class="chk-bar">${lsIssuedHTML(l)}${sc}${lsTbcChip(t,true)}</div>`:'')(lsTbc(lsView(l.id).rows),specChip(l.pid,true)):''}
     ${nh?`<div class="hold-note">⏸ ${nh} row${nh!==1?'s':''} waiting on ${mode==='saw'?'material':'stock'} — ${mode==='saw'?'cut':'pick'} the rest and tap ${cfg.done}; the waiting rows come back when released.</div>`:''}
     ${listTableHTML(l,mode,{relOnly,tick:!isDone})}
-    <div class="wl-act">${isDone?`<span class="wl-donelbl">${cfg.done} — ${new Date(dn.at).toLocaleDateString('en-IE')} ${hhmm(dn.at)}${dn.by?' by '+escA(dn.by):''}</span><button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`
+    <div class="wl-act">${isDone?`<span class="wl-donelbl">${cfg.done} — ${new Date(dn.at).toLocaleDateString('en-IE')} ${hhmm(dn.at)}${dn.by?' by '+escA(dn.by):''}</span>${!listOnBench(l,mode)?`<span style="font-size:12px;color:var(--t3)" title="Every job on this list has shipped — Undo would take it off every tab and clear its ticks">📦 job shipped</span>`:`<button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`}`
       :`<span style="font-size:12px;color:var(--t3)">${(n=>n.filter(r=>rowTicked(l.id,rowKey(r))).length)(tickableRows(l,mode))} of ${tickableRows(l,mode).length} ticked</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button class="wl-undo" data-wlhold="${escA(l.id)}" title="Material or stock not in — park these rows until it arrives">⏸ ${mode==='saw'?'Material':'Stock'} not in</button><button class="wl-undo" data-wllbl="${escA(l.id)}" title="Print a label for every pack and item, marked with this house">🏷 Labels</button><button class="wl-btn" data-wldone="${escA(l.id)}">${cfg.done}</button></span>`}</div>
   </div>`;};
   // DONE screen: everything signed off, newest first, grouped under its date stamp
@@ -9783,7 +9895,7 @@ function renderWorkList(app,mode){
       byDay[k].push(l);
     });
     return order.map(k=>`<div class="wl-dday">${k===new Date().toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'short'})?'TODAY — '+escA(k):escA(k)}</div>`+
-      byDay[k].map(l=>{const dn=listDone(l.id)[mode];return `<div class="wl-drow"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="wl-donelbl" style="font-size:13px">✓ ${hhmm(dn.at)}${dn.by?' · '+escA(dn.by):''}</span><button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button></div>`;}).join('')).join('');
+      byDay[k].map(l=>{const dn=listDone(l.id)[mode];return `<div class="wl-drow"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="wl-donelbl" style="font-size:13px">✓ ${hhmm(dn.at)}${dn.by?' · '+escA(dn.by):''}</span>${!listOnBench(l,mode)?`<span style="font-size:12px;color:var(--t3)" title="Every job on this list has shipped — Undo would take it off every tab and clear its ticks">📦 job shipped</span>`:`<button class="wl-undo" data-wlundo="${escA(l.id)}">Undo</button>`}</div>`;}).join('')).join('');
   };
   app.innerHTML=`<div class="wl"><h1>${cfg.icon} ${cfg.title}<span>today + anything not cleared · updates automatically</span></h1>
     ${mode==='fit'?dkBarHTML():''}<div class="wl-tabs">
@@ -9792,7 +9904,7 @@ function renderWorkList(app,mode){
       <button id="wl-tab-done" class="${wlShowDone?'on':''}">✓ DONE — ${closed.length}</button>
       <span class="wl-print"><button id="wl-pr1" title="Paper fallback — today's work and anything overdue, with tick boxes and initials">🖨 Print today</button><button id="wl-pr3" title="Paper fallback for a longer outage — the next 3 days">🖨 Next 3 days</button></span>
     </div>
-    ${wlShowHold?`<div class="wl-hint">Rows parked because ${mode==='saw'?'the material':'stock'} isn't in. When it arrives, tap <b>ARRIVED — RELEASE</b> and the rows go straight back on the ${mode==='saw'?'saw':'stores'} queue as due work.</div>`+holdBookHTML(holdModes):wlShowDone?doneScreen():`
+    ${wlShowHold?`<div class="wl-hint">Rows parked because ${mode==='saw'?'the material':'stock'} isn't in. When it arrives, tap <b>ARRIVED — RELEASE</b> and the rows go straight back on the ${mode==='saw'?'saw':'stores'} queue as due work.</div>`+holdBookHTML(holdModes,true):wlShowDone?doneScreen():`
     ${mode==='saw'?sawNewListHTML(open)+waitListHTML()+sheetNeedHTML():''}
     ${custs.length>1?`<div class="wl-cust"><span>Customer:</span><button class="${!wlCust?'on':''}" data-wlc="">All · ${visAll.length+phAll.length}</button>${custs.map(c=>`<button class="${wlCust===c?'on':''}" data-wlc="${escA(c)}">${escA(c)} · ${nCu(c)}</button>`).join('')}</div>`:''}
     ${visible.length>1?`<div style="font-size:12px;color:var(--t3);margin:-4px 0 10px">Cutting several houses together? Tick the box on each list for a combined table with per-house quantities and location labels.</div>`:''}
@@ -9801,7 +9913,7 @@ function renderWorkList(app,mode){
       <button class="btn3" id="wl-lblsel">🏷 Labels for selected</button>
       <button class="btn3" id="wl-clrsel">✕ Clear</button></div>`:''}
     ${phCards}
-    ${visible.length?visible.map(l=>card(l,false)).join(''):phCards?'':`<div class="flr-none">Nothing to ${mode==='saw'?'cut':'pick'} for today — all clear ✓${upcoming.length+phO.later.length?`<div style="font-size:13px;margin-top:6px;color:var(--t3)">${upcoming.length+phO.later.length} list${upcoming.length+phO.later.length!==1?'s':''} due on later days</div>`:''}</div>`}
+    ${visible.length?visible.map(l=>card(l,false)).join(''):phCards?'':!(nNow+nLater)&&!wlCust?`<div class="flr-none wl-empty">Nothing scheduled — lists appear here when the job is booked on a van on 🚚 Deliveries, or when a list is sent to the saw.</div>`:`<div class="flr-none">Nothing to ${mode==='saw'?'cut':'pick'} for today — all clear ✓${upcoming.length+phO.later.length?`<div style="font-size:13px;margin-top:6px;color:var(--t3)">${upcoming.length+phO.later.length} list${upcoming.length+phO.later.length!==1?'s':''} due on later days</div>`:''}</div>`}
     ${nLater?`<div style="text-align:center;margin:12px 0"><button class="btn btn-s" id="wl-upc">${wlShowUpcoming?'▴ Hide later days':'▾ Work ahead — show '+nLater+' list'+(nLater!==1?'s':'')+' due on later days'}</button></div>`:''}`}
     <div class="flr-ft">Last update ${hhmm(new Date().toISOString())}</div></div>`;
   const wtg=document.getElementById('wait-tog');if(wtg)wtg.onclick=()=>{sawWaitOpen=!sawWaitOpen;render();};
@@ -9815,7 +9927,7 @@ function renderWorkList(app,mode){
   const pr3=document.getElementById('wl-pr3');if(pr3)pr3.onclick=()=>printWorkList(mode,3);
   if(mode==='fit')dkBarBind();
   phBindWork(mode);
-  if(wlShowHold)bindHoldBook(holdModes,(what,cb)=>pickName(mode,what,cb));
+  if(wlShowHold)bindHoldBook(holdModes,(what,cb)=>pickName(mode,what,cb),true);
   document.querySelectorAll('[data-wlhold]').forEach(b=>b.onclick=()=>{const l=lists().find(x=>x.id===b.dataset.wlhold);if(l)openHold(l,mode);});
   document.querySelectorAll('[data-wlc]').forEach(b=>b.onclick=()=>{wlCust=b.dataset.wlc;render();});
   // Per-row tick: the device's remembered name goes on the row (asked once); the last row ticked signs the house off
@@ -10154,7 +10266,9 @@ async function dkSendDlg(){
   const v2=V2();
   const ov=lsDlg('<div id="dk-body"><div style="font-weight:800;color:#14335c;font-size:17px">🚚 Send to site</div><div style="padding:10px 0;color:var(--t3)">Loading…</div></div>',980);
   ov.id='dk-send-dlg';
-  const S={pr:null,rows:[],sent:{},sel:new Map(),free:[],site:'',instr:'',msg:'',bad:{},busy:false,cid:'',pend:'',loading:false};
+  const S={pr:null,rows:[],sent:{},sel:new Map(),free:[],site:'',instr:'',msg:'',bad:{},busy:false,cid:'',pend:'',loading:false,shp:false};
+  // (Garry, 2 Dec) lines of lists whose jobs have all shipped are hidden unless "Include shipped jobs" is ticked
+  const vis=()=>S.shp?S.rows:S.rows.filter(o=>!listShipOff(o.l)),nShp=()=>S.rows.filter(o=>listShipOff(o.l)).length;
   // pend: the tap id of a Make docket whose reply was lost. Edits don't clear it; the next tap first asks the database
   // whether that docket landed (A5b: an edit after a lost reply used to make a second docket).
   if(v2&&!LST.loaded){try{await lsLoad();}catch(e){}}
@@ -10173,7 +10287,7 @@ async function dkSendDlg(){
     const rows=dkProjLines(S.pr.id);S.sent=await dkSentFor(rows.map(o=>o.x.id));S.rows=rows.filter(o=>left(o)!==0);};
   const draw=()=>{
     const ch=dkProjChoices(),E=escA,pr=S.pr;
-    const tick=S.rows.filter(o=>S.sel.has(o.x.id)).length,nf=S.free.filter(f=>f.item.trim()).length;
+    const tick=vis().filter(o=>S.sel.has(o.x.id)).length,nf=S.free.filter(f=>f.item.trim()).length;
     const row=o=>{const x=o.x,s=S.sent[x.id],tot=dkNum(x.qty),lf=left(o),wait=o.st==='waiting',on=S.sel.has(x.id),spec=[x.material,lsEdgeTxt(x),x.note].map(v=>String(v||'').trim()).filter(Boolean).join(' · ');
       return `<tr class="${wait?'dk-wait':on?'dk-on':''}" data-dkrow="${E(x.id)}"><td class="dk-c">${wait?'':`<input type="checkbox" class="dk-chk" data-dksel="${E(x.id)}"${on?' checked':''} aria-label="Send">`}</td>
         <td data-l="WO" class="dk-nw">${E(woPTxt(o.info.wo))||'—'}</td><td data-l="Floor">${E(o.info.floor)}</td><td data-l="Unit">${E(o.info.unit)}</td><td data-l="Title" class="dk-ti" title="${E(o.info.title)}">${E(o.info.title)}</td>
@@ -10188,10 +10302,11 @@ async function dkSendDlg(){
       <label class="dk-f" for="dk-proj">Project</label><select id="dk-proj" class="dk-in"><option value="">— pick the project —</option>${ch.map(p=>`<option value="${E(v2?p.id:p.name)}"${pr&&(v2?p.id===pr.id:p.name===pr.name)?' selected':''}>${E(p.name)}${p.customer&&p.customer!==p.name?' — '+E(p.customer):''}</option>`).join('')}</select>
       ${!pr?'':`<div class="dk-two"><div><label class="dk-f" for="dk-site">Deliver to (site address)</label><textarea id="dk-site" class="dk-in" rows="2" placeholder="Site address">${E(S.site)}</textarea></div>
         <div><label class="dk-f" for="dk-instr">Delivery instructions</label><textarea id="dk-instr" class="dk-in" rows="2" placeholder="e.g. Block C, ground floor — ask for the site foreman">${E(S.instr)}</textarea></div></div>
-      ${v2?`<div class="dk-h">Fittings not yet got out${S.loading?' — loading…':' · '+S.rows.length}</div>
-        ${S.rows.length?`<div style="margin:2px 0 4px"><button class="btn btn-s" id="dk-all" style="font-size:12px">Tick all ready</button> <button class="btn btn-s" id="dk-none" style="font-size:12px">Untick all</button></div>
-        <table class="lst-tbl dk-tbl"><thead><tr><th></th><th>WO</th><th>Floor</th><th>Unit</th><th>Title</th><th>Item</th><th>Spec</th><th>Send</th><th>Sent</th></tr></thead><tbody>${S.rows.map(row).join('')}</tbody></table>`
-        :S.loading?'':'<div style="font-size:13px;color:var(--t3);padding:6px 0">No fittings left to send on this project\'s lists.</div>'}`:''}
+      ${v2?`<div class="dk-h">Fittings not yet got out${S.loading?' — loading…':' · '+vis().length}</div>
+        ${!S.loading&&nShp()?`<label class="dk-shp" style="display:inline-flex;gap:6px;align-items:center;font-size:13px;margin:2px 0 4px;cursor:pointer"><input type="checkbox" id="dk-shp"${S.shp?' checked':''}> Include shipped jobs (${nShp()} line${nShp()!==1?'s':''})</label>`:''}
+        ${vis().length?`<div style="margin:2px 0 4px"><button class="btn btn-s" id="dk-all" style="font-size:12px">Tick all ready</button> <button class="btn btn-s" id="dk-none" style="font-size:12px">Untick all</button></div>
+        <table class="lst-tbl dk-tbl"><thead><tr><th></th><th>WO</th><th>Floor</th><th>Unit</th><th>Title</th><th>Item</th><th>Spec</th><th>Send</th><th>Sent</th></tr></thead><tbody>${vis().map(row).join('')}</tbody></table>`
+        :S.loading?'':`<div style="font-size:13px;color:var(--t3);padding:6px 0">No fittings left to send on this project's lists${nShp()&&!S.shp?' (except on shipped jobs)':''}.</div>`}`:''}
       <div class="dk-h">${v2?'Items not on a list (typed)':'Items'}</div>
       <table class="lst-tbl dk-tbl dk-ftbl"><thead><tr><th></th><th>WO</th><th>Floor</th><th>Unit</th><th>Title</th><th>Item</th><th>Spec</th><th>Qty</th><th></th></tr></thead><tbody>${S.free.map(fr).join('')}</tbody></table>
       <datalist id="dk-wos">${dkWosFor(pr).map(w=>`<option value="${E(w)}">`).join('')}</datalist>
@@ -10209,14 +10324,15 @@ async function dkSendDlg(){
     b.querySelectorAll('[data-dkf]').forEach(inp=>inp.oninput=()=>{const[i,k]=inp.dataset.dkf.split('|');S.free[+i][k]=inp.value;S.cid='';
       if(k==='wo'){const o=DB.orders.find(x=>x.wo===inp.value.trim()),f=S.free[+i];if(o){const tr=inp.closest('tr');[['floor',fuF(o)],['unit',fuU(o)],['title',o.title||'']].forEach(([kk,v])=>{if(!f[kk]){f[kk]=String(v||'');const e=tr.querySelector('[data-dkf="'+i+'|'+kk+'"]');if(e)e.value=f[kk];}});}}
       upd();});
-    const all=b.querySelector('#dk-all');if(all)all.onclick=()=>{keep();S.rows.forEach(o=>{if(o.st!=='waiting'&&!S.sel.has(o.x.id)){const q=b.querySelector('[data-dkq="'+o.x.id+'"]');S.sel.set(o.x.id,q?q.value:'');}});S.cid='';draw();};
+    const shp=b.querySelector('#dk-shp');if(shp)shp.onchange=()=>{keep();S.shp=shp.checked;if(!S.shp)S.rows.forEach(o=>{if(listShipOff(o.l))S.sel.delete(o.x.id);});S.cid='';draw();};
+    const all=b.querySelector('#dk-all');if(all)all.onclick=()=>{keep();vis().forEach(o=>{if(o.st!=='waiting'&&!S.sel.has(o.x.id)){const q=b.querySelector('[data-dkq="'+o.x.id+'"]');S.sel.set(o.x.id,q?q.value:'');}});S.cid='';draw();};
     const none=b.querySelector('#dk-none');if(none)none.onclick=()=>{keep();S.sel.clear();S.cid='';draw();};
     const af=b.querySelector('#dk-addf');if(af)af.onclick=()=>{keep();S.free.push(freeBlank());draw();};
     const mk=b.querySelector('#dk-make');if(mk)mk.onclick=()=>{keep();make();};
   };
   const make=()=>{
     if(S.busy||!S.pr)return;
-    const items=[...S.rows.filter(o=>S.sel.has(o.x.id)).map(o=>({line_id:o.x.id,qty:String(S.sel.get(o.x.id)||'').trim()||(dkNum(o.x.qty)==null?'1':''),wo:o.info.wo,floor:o.info.floor,unit:o.info.unit,title:o.info.title})),
+    const items=[...vis().filter(o=>S.sel.has(o.x.id)).map(o=>({line_id:o.x.id,qty:String(S.sel.get(o.x.id)||'').trim()||(dkNum(o.x.qty)==null?'1':''),wo:o.info.wo,floor:o.info.floor,unit:o.info.unit,title:o.info.title})),
       ...S.free.filter(f=>f.item.trim()).map(f=>({item:f.item.trim(),qty:f.qty.trim(),wo:f.wo.trim(),floor:f.floor.trim(),unit:f.unit.trim(),title:f.title.trim(),spec:f.spec.trim()}))];
     if(!items.length){S.msg='Tick or type at least one item.';draw();return;}
     const noQ=items.find(i=>!i.line_id&&!i.qty);if(noQ){S.msg='Type how many for "'+noQ.item+'".';draw();return;}
@@ -10267,19 +10383,20 @@ function renderDash(app){
   const loadedNotGone=all.filter(o=>st(o)==='load');
   const missed=gone.filter(o=>st(o)!=='deliv');
   const val=a=>a.reduce((s,o)=>s+(+o.value||0),0);
-  const sawOpen=workLists().filter(l=>(l.saw||0)>0&&!listDone(l.id).saw);
-  const sawDone=workLists().filter(l=>(l.saw||0)>0&&listDone(l.id).saw);
-  const fitOpen=workLists().filter(l=>(l.fit||0)>0&&!listDone(l.id).fit);
-  const fitDone=workLists().filter(l=>(l.fit||0)>0&&listDone(l.id).fit);
+  const wlS=workLists('saw'),wlF=workLists('fit'); // only what is on the Saw / Stores (booked, sent or started — Garry, 2 Dec)
+  const sawOpen=wlS.filter(l=>(l.saw||0)>0&&!listDone(l.id).saw);
+  const sawDone=wlS.filter(l=>(l.saw||0)>0&&listDone(l.id).saw);
+  const fitOpen=wlF.filter(l=>(l.fit||0)>0&&!listDone(l.id).fit);
+  const fitDone=wlF.filter(l=>(l.fit||0)>0&&listDone(l.id).fit);
   const needed=listsNeeded(true);
-  const srt=(a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999');
+  const srt=(a,b)=>(listDueKey(a,true)||'9999').localeCompare(listDueKey(b,true)||'9999');
   const tile=(n,lbl,sub,color)=>`<div class="dsh-tile" style="border-top:4px solid ${color}"><div class="dsh-n" style="color:${color}">${n}</div><div class="dsh-l">${lbl}</div>${sub?`<div class="dsh-s">${sub}</div>`:''}</div>`;
   const jrow=o=>`<div class="dsh-row"><b>${escA(o.wo)}</b>${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${escA(slotLblO(o))}</span></div>`;
   const panel=(title,color,rows,empty)=>`<div class="dsh-p"><div class="dsh-ph" style="background:${color}">${title}</div>${rows.length?rows.join(''):`<div class="dsh-row" style="color:var(--t3);font-style:italic">${empty}</div>`}</div>`;
   const perf=weekPerf(liveWeekJobs(),todayIx);
   const movedJ=all.filter(o=>(o.delMoves||[]).length);
   const neverJ=gone.filter(o=>!o.delLoadedAt&&!o.delDispAt&&!o.delDelivAt&&!o.delDone);
-  const held=allHolds(['saw','fit'],'hold');
+  const held=allHolds(['saw','fit'],'hold',true);
   app.innerHTML=`<div class="dsh">
     <div class="dsh-tiles">
       ${tile(perf.pct===null?'—':perf.pct+'%','ON TIME THIS WEEK',perf.due?perf.onTime+' of '+perf.due+' due so far':'nothing due yet',perf.pct!==null&&perf.pct<90?'#c0392b':'#0d6e46')}
@@ -10292,8 +10409,8 @@ function renderDash(app){
       ${tile(loadedNotGone.length,'LOADED IN YARD','on a van, not yet dispatched','#8a6d00')}
       ${tile(delivered.length,'DELIVERED','this week · €'+Math.round(val(delivered)).toLocaleString(),'#0d6e46')}
       ${tile(planned.length,'ON DELIVERY BOARD','planned this week · €'+Math.round(val(planned)).toLocaleString(),'#14335c')}
-      ${tile(sawOpen.length,'CUTTING LISTS OPEN',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(sawOpen.filter(listOverdue).length)+sawDone.length+' cut complete','#7c5cd6')}
-      ${tile(fitOpen.length,'FITTINGS TO PICK',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(fitOpen.filter(listOverdue).length)+fitDone.length+' picked','#0e7490')}
+      ${tile(sawOpen.length,'CUTTING LISTS OPEN',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(sawOpen.filter(l=>listOverdue(l,true)).length)+sawDone.length+' cut complete','#7c5cd6')}
+      ${tile(fitOpen.length,'FITTINGS TO PICK',(n=>n?`<b style="color:#c0392b">${n} OVERDUE</b> · `:'')(fitOpen.filter(l=>listOverdue(l,true)).length)+fitDone.length+' picked','#0e7490')}
       ${V2()?(n=>tile(n,'LISTS LATE','past the list due date',n?'#c0392b':'#5b6b82'))(needed.filter(o=>lsNeedInfo(o).late).length)+(n=>tile(n,'LISTS TO ISSUE','processed or due soon, no cutting list',n?'#d4880f':'#5b6b82'))(needed.filter(o=>!lsNeedInfo(o).late).length)
         :tile(needed.length,'LISTS MISSING','jobs scheduled with no cutting list',needed.length?'#c0392b':'#5b6b82')}
     </div>
@@ -10301,8 +10418,8 @@ function renderDash(app){
       ${panel('⚠ MISSED — planned for a day already gone, not delivered','#c0392b',missed.sort((a,b)=>slotDate(a).localeCompare(slotDate(b))).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#c0392b;font-weight:800">${escA(o.delDay+' '+dShort(slotDate(o)))} · ${st(o)?dStageLbl[st(o)]:'NEVER LOADED'}</span></div>`),'None — every planned delivery is on time ✓')}
       ${panel('🚚 ON TRUCKS NOW','#1450a8',onTruck.map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${escA(vehLbl(o.delVeh)||'')} · out since ${dStageTime(o)}</span></div>`),'Nothing out for delivery right now')}
       ${panel('✓ DELIVERED THIS WEEK','#0d6e46',delivered.sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||''))).slice(0,20).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}</span></div>`),'No confirmed deliveries yet this week')}
-      ${panel('🪚 CUTTING — next up (cut by the day before delivery)','#7c5cd6',sawOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l)?(listOverdue(l)?`<span style="color:#c0392b;font-weight:800">cut by ${fmt(listDeadline(l))} — OVERDUE</span>`:'cut by '+fmt(listDeadline(l))):'no date'}</span></div>`),'Cutting queue is clear ✓')}
-      ${panel('🧰 STORES — next up (pick by the day before delivery)','#0e7490',fitOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l)?(listOverdue(l)?`<span style="color:#c0392b;font-weight:800">pick by ${fmt(listDeadline(l))} — OVERDUE</span>`:'pick by '+fmt(listDeadline(l))):'no date'}</span></div>`),'Stores queue is clear ✓')}
+      ${panel('🪚 CUTTING — next up (cut by the day before delivery)','#7c5cd6',sawOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l,true)?(listOverdue(l,true)?`<span style="color:#c0392b;font-weight:800">cut by ${fmt(listDeadline(l,true))} — OVERDUE</span>`:'cut by '+fmt(listDeadline(l,true))):'no date'}</span></div>`),'Cutting queue is clear ✓')}
+      ${panel('🧰 STORES — next up (pick by the day before delivery)','#0e7490',fitOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l,true)?(listOverdue(l,true)?`<span style="color:#c0392b;font-weight:800">pick by ${fmt(listDeadline(l,true))} — OVERDUE</span>`:'pick by '+fmt(listDeadline(l,true))):'no date'}</span></div>`),'Stores queue is clear ✓')}
       ${panel('📋 LISTS MISSING — scheduled, no cutting list','#c0392b',needed.slice(0,8).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${fmt(o.dueDate)}</span></div>`),'Every scheduled job has its list ✓')}
       ${panel('🔁 MOVED THIS WEEK — why, and who','#5b6b82',movedJ.map(o=>{const m=o.delMoves[o.delMoves.length-1];const lb=k=>{const[v,d,w]=String(k||'').split('|');return d?slotLbl(v,d,w):'pool';};return `<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(lb(m.from))} → ${escA(lb(m.to))}</span><span class="dsh-x"><b>${escA(m.why||'—')}</b> · ${escA(m.by||'')}${o.delMoves.length>1?' · '+o.delMoves.length+' moves':''}</span></div>`;}),'No deliveries moved this week')}
       ${panel('◐ PARTIAL RUNS — some drops not delivered','#c0392b',perf.partial.map(r=>`<div class="dsh-row"><b>${escA(slotLbl(r.v,r.d))}</b><span class="dsh-t">${r.made.length} delivered · <b style="color:#b42318">${r.missed.length} not</b>: ${r.missed.map(j=>escA(j.wo)).join(', ')}</span><span class="dsh-x">${r.missed.map(j=>j.mw&&j.mw.why?escA(j.mw.why):'').filter(Boolean).join(' · ')||'<span style="color:#b42318">reason needed</span>'}</span></div>`),'No partial runs this week ✓')}
@@ -10330,7 +10447,7 @@ function renderPM(app){
     const delivWk=mine.filter(o=>dStage(o)==='deliv').sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||'')));
     const past=Object.values(DB.delArchive||{}).flatMap(a=>a.jobs.filter(j=>(j.c||'')===c&&j.vAt).map(j=>({...j,_at:j.vAt})))
       .sort((a,b)=>String(b._at).localeCompare(String(a._at))).slice(0,15);
-    const coming=DB.orders.filter(o=>(o.customer||'')===c&&!o.delDay&&!o.delDone&&!isShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate>=todayISO)
+    const coming=DB.orders.filter(o=>(o.customer||'')===c&&!o.delDay&&!o.delDone&&!delIsShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate>=todayISO)
       .sort((a,b)=>a.dueDate.localeCompare(b.dueDate)).slice(0,12);
     if(!sched.length&&!delivWk.length&&!past.length&&!coming.length)return'';
         return `<div class="dsh-p" style="margin-bottom:14px">
@@ -10364,7 +10481,7 @@ function renderFloor(app){
   const col=(s,label)=>{const day=s.d;
     const vehs=DEL_VEH.map(v=>({v,jobs:delAll().filter(o=>o.delVeh===v.k&&slotIn(o,s.wk,day)).sort(woCmp)})).filter(x=>x.jobs.length);
     const inner=vehs.length?vehs.map(x=>`<div class="flr-veh"><div class="flr-vh">${escA(x.v.n)}<span>${x.jobs.length} job${x.jobs.length!==1?'s':''}${x.v.sub?' · '+escA(x.v.sub):''}</span></div>
-      ${x.jobs.map(o=>{const st=dStage(o);return`<div class="flr-job"><b>${escA(o.wo)}</b>${seqBadge(o)}${fuHTML(o,'flr-fu')}<span class="flr-t">${escA(o.title)||'—'}<div class="flr-c">${escA(o.customer||'')}</div>${delShipNT(o)?'<div class="flr-c" style="color:#14335c;font-weight:800">📦 SHIPPED — not ticked</div>':''}</span><span class="flr-st s-${st}">${st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'TO LOAD'}</span></div>`;}).join('')}
+      ${x.jobs.map(o=>{const st=dStage(o);return`<div class="flr-job"><b>${escA(o.wo)}</b>${seqBadge(o)}${fuHTML(o,'flr-fu')}<span class="flr-t">${escA(o.title)||'—'}<div class="flr-c">${escA(o.customer||'')}</div></span><span class="flr-st s-${st}">${st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'TO LOAD'}</span></div>`;}).join('')}
     </div>`).join(''):`<div class="flr-none">No deliveries planned for ${day} ${dShort(s.date)}</div>`;
     return `<div class="flr-col"><h2>${label}<span>${day} ${dShort(s.date)}</span></h2>${inner}</div>`;
   };
@@ -10500,7 +10617,7 @@ function renderDriver(app){
       <div class="drv-stat"><span><b>${escA(vehLbl(veh))} — ${escA(dayL)}</b> · ${jobs.length} job${jobs.length!==1?'s':''}</span><span>${onVan}/${jobs.length} on van · ${delivd} delivered</span></div>
       ${jobs.map(o=>{const st=dStage(o);return`<div class="drv-job${st==='deliv'?' done':st==='disp'?' disp':st?' on':''}">
         <div class="drv-ji"><b>${escA(o.wo)}</b>${seqBadge(o)}${o.manual?'':stepBadge(o)}${fuHTML(o,'drv-fu')}
-          <div class="drv-jt">${escA(o.title)||'—'}</div>${delShipNT(o)?'<div class="drv-jc" style="color:#14335c;font-weight:800">📦 SHIPPED in Cienapps — tick it if it is on the van</div>':''}<div class="drv-jc">${escA(o.customer||'')}${st==='deliv'?' · ✓ delivered '+dStageTime(o)+(o.delivBy?' by '+escA(o.delivBy):''):st==='disp'?' · dispatched '+dStageTime(o):''}</div>${st==='deliv'?'':listStatHTML(o.wo)}</div>
+          <div class="drv-jt">${escA(o.title)||'—'}</div><div class="drv-jc">${escA(o.customer||'')}${st==='deliv'?' · ✓ delivered '+dStageTime(o)+(o.delivBy?' by '+escA(o.delivBy):''):st==='disp'?' · dispatched '+dStageTime(o):''}</div>${st==='deliv'?'':listStatHTML(o.wo)}</div>
         ${st==='deliv'?`<div style="font-size:28px;color:#0b7e44;flex-shrink:0">✓</div>`:`<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
           <button class="drv-tick${st?' on':''}" data-dl="${escA(o.wo)}">${st?'ON VAN ✓':'ON VAN'}</button>
           ${st?`<button class="drv-tick" style="background:#0b7e44;border-color:#0b7e44;color:#fff" data-ddv="${escA(o.wo)}" title="Mark just this drop delivered">DELIVERED ✓</button>`:''}
@@ -10636,7 +10753,6 @@ function dlBind(root){
    WO number: hover text and the ⋯ window. A hand job (no floor / unit) shows its reference instead. Pool / Later cards unchanged. */
 function delAttn(o){const st=dStage(o),a=[];
   if(isOnHold(o))a.push('On hold in Cienapps');
-  if(delShipNT(o))a.push('📦 Shipped in Cienapps — the driver has not ticked it');
   if(o.dueMv&&o.dueMv.loaded&&st&&st!=='deliv')a.push('Date moved after loading — check');
   if(!o.manual&&delivMvOn(o))a.push('Delivery date moved — not the booked day');
   const s=siteState(o);if(s&&s.k!=='ok')a.push(s.k==='again'?'Site confirmed for another date — confirm again':'Site not confirmed');
@@ -10660,12 +10776,12 @@ function dRowCls(o){const st=dStage(o),man=!!o.manual;let rd=(!st&&!man)?woReady
   return{rd,cls:`${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${man?' manual':''}${delSel.has(o.wo)?' sel':''}${!man&&woListOk(o)?' lst-ok':''}${isOnHold(o)?' dhold':''}`};}
 function dRowTip(o,rd){const st=dStage(o);return [o.wo+(o.manual?' (added by hand)':''),String(o.customer||'').trim(),o.title||'',fuLbl(o),o.manual?'':String(o.step||'').trim(),
   st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',dRebookTxt(o),...delAttn(o)].filter(Boolean).join(' · ')+' — click to select · drag onto a day · ⋯ full card';}
-function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
+function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.hold?'⏸ back from hold — was '+(r.was||'booked')+' — rebook':r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
 /* the ⋯ button turns red when something needs a look (reasons in its hover text) — no extra field on the line */
 function dMoreBtn(o,t){const a=delAttn(o).filter(x=>!/^No cutting list/.test(x)),rb=dRebookTxt(o),w=[...(rb?[rb]:[]),...a];
   return `<button class="dv-more${a.length?' warn':''}" data-dcard="${escA(o.wo)}" title="${escA((w.length?w.join(' · ')+' — ':'')+t)}" aria-label="Full card${a.length?' — needs a look':''}">⋯</button>`;}
-function dStatusBtn(o){const st=dStage(o),ns=delShipNT(o);
-  return `<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${ns?'📦 shipped, not ticked by the driver':dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':ns?'📦':'·'}</button>`;}
+function dStatusBtn(o){const st=dStage(o);
+  return `<button class="dchk${st?' on':''}" data-dd="${escA(o.wo)}" title="Status: ${dStageLbl[st]||'planned'} — tap to update (opens a menu)">${st==='deliv'?'✓':st==='disp'?'D':st==='load'?'L':'·'}</button>`;}
 function dTick(o){const sel=delSel.has(o.wo);return `<span class="dtick" role="checkbox" aria-checked="${sel?'true':'false'}" title="Tick to select">${sel?'☑':'☐'}</span>`;}
 function dchipRow(o,noCust){ /*G: To plan / Later — one aligned row: tick · WO (Garry 4 Dec) · Customer · Title · Floor · Unit · step · list · status · ⋯ (noCust: inside a customer group the heading is the customer — the column is left out)*/
   const {rd,cls}=dRowCls(o),f=fuF(o),u=fuU(o),cu=String(o.customer||'').trim(),sq=seqBadge(o);
@@ -10722,7 +10838,7 @@ function dchip(o,van,noCust){ /*d19-1: the customer band is on every card now (s
     ${wkBtnsOk(o)?(nw=>`<div class="dchip-wkb"><button class="dwk-btn" data-wknext="${escA(o.wo)}" data-wk="${escA(nw)}" title="Move the due date${o.delivDate?' and the delivery date':''} one week on — asks why">→ Wk ${wkNum(nw)}</button><button class="dwk-btn" data-wkpick="${escA(o.wo)}" title="Pick any week — asks why">Move to week…</button></div>`)(wkPlus(delPoolWk(o),1)):''}${o.delRebook&&!o.delDay?`<div class="dm-moved" title="${escA('Taken off '+(o.delRebook.was||'').split('|').slice(0,2).join(' ')+' by '+(o.delRebook.by||'')+(o.delRebook.why?' — '+o.delRebook.why:''))}">${o.delRebook.back?'↩ brought back — rebook':o.delRebook.nd?'🚚 not delivered Wk '+escA(o.delRebook.nd)+' — rebook':'📅 date moved — rebook'}</div>`:''}${o.dueMv&&o.dueMv.loaded&&dStage(o)&&dStage(o)!=='deliv'?`<div class="dm-moved" style="color:#b42318">📅 date moved after loading — check</div>`:''}
     ${st==='deliv'?'':dlBadge(o,st)}
     ${st?`<div class="dstg s-${st}">${dStageLbl[st]}${dStageTime(o)?' '+dStageTime(o):''}${st==='deliv'&&o.delivBy?' — '+escA(o.delivBy):st==='load'&&o.ldBy?' — '+escA(o.ldBy):''}</div>`:''}
-    ${isOnHold(o)?`<div class="rdy-tag" style="background:#fde8e8;color:#b42318" title="Step 12 in Cienapps — kept here because it's already loaded / on the road">⏸ ON HOLD in Cienapps</div>`:''}${delShipNT(o)?`<div class="rdy-tag dship" title="Shipped in Cienapps (or set by hand) but the driver has not ticked it — stays on this van until 🔒 Close week, then filed in 📚 Past weeks as shipped — not ticked">📦 SHIPPED</div>`:''}${rd?`<div class="rdy-tag">${RDY_LBL[rd.lvl]}</div>`:''}${(o.delMoves||[]).length?`<div class="dmoved" title="${escA(o.delMoves.map(m=>m.why+' — '+m.by).join(' | '))}">🚚 rebooked ×${o.delMoves.length}</div>`:''}
+    ${isOnHold(o)?`<div class="rdy-tag" style="background:#fde8e8;color:#b42318" title="Step 12 in Cienapps — kept here because it's already loaded / on the road">⏸ ON HOLD in Cienapps</div>`:''}${rd?`<div class="rdy-tag">${RDY_LBL[rd.lvl]}</div>`:''}${(o.delMoves||[]).length?`<div class="dmoved" title="${escA(o.delMoves.map(m=>m.why+' — '+m.by).join(' | '))}">🚚 rebooked ×${o.delMoves.length}</div>`:''}
     ${!o.manual&&(afterDelivOn(o)||delivMvOn(o))?`<div>${delivFlagChips(o)}</div>`:''}${siteChip(o)}
   </div>`;
 }
@@ -10740,7 +10856,7 @@ function delStatusMenu(o){
     <button class="rbtn" data-st="disp" ${st==='disp'||st==='deliv'?dis:''} style="justify-content:center">🚚 Mark DISPATCHED — left the factory</button>
     <button class="rbtn" data-st="deliv" ${st==='deliv'?dis:''} style="justify-content:center">✅ Mark DELIVERED (records who)</button>
     ${st?`<button class="rbtn" data-st="clear" style="justify-content:center">↩ Clear status</button>`:''}
-    ${delShipCan(o)?`<button class="rbtn" data-st="ship" ${st?dis:''} style="justify-content:center" title="${st?'Loaded / on the road / delivered — the driver\'s tick decides':'Sets 9. JOB SHIPPED (listed in Export Changes) — it leaves Deliveries now'}">📦 Shipped — off Deliveries${st?' (not once loaded)':''}</button>`:''}
+    ${delShipCan(o)?`<button class="rbtn" data-st="ship" ${st?dis:''} style="justify-content:center" title="${st?'Loaded / on the road / delivered — not marked shipped from here (setting 9. JOB SHIPPED on the board or in Cienapps still takes it off Deliveries)':'Sets 9. JOB SHIPPED (listed in Export Changes) — it leaves Deliveries now'}">📦 Shipped — off Deliveries${st?' (not once loaded)':''}</button>`:''}
     <div style="text-align:right;margin-top:6px"><button class="btn btn-s" id="pod-x">Cancel</button></div></div>`;
   document.body.appendChild(ov);
   ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
@@ -10779,8 +10895,8 @@ function delStatusMenu(o){
 }
 /* G2 (Garry 3 Dec: "i need to be able to update the status on this board to shipped and it fall off the board"): 📦 Shipped in the
    status menu (and "📦 Mark shipped (n)" in the blue bar) — the same as setting 9. JOB SHIPPED by hand (stepShipApply: step, shippedAt,
-   logged, Export Changes until Cienapps has it), then it leaves Deliveries AT ONCE, even on a van this week (delShipD — a deliberate act
-   here, so no "stays on its van"). Close week files a booked one in 📚 Past weeks "shipped from Deliveries by <name>" (no rebook).
+   logged, Export Changes until Cienapps has it), then it leaves Deliveries AT ONCE, off its van too — like every shipped job
+   (Garry 4 Dec / 10 Dec: no "stays on its van"). Close week files a booked one in 📚 Past weeks "shipped from Deliveries by <name>" (no rebook).
    Undo (10 s bar) puts back exactly what it had. Cienapps / P-number jobs only, not loaded / on the road / delivered; hand jobs never. */
 function delShipRole(){return ROLE==='office'||ROLE==='prod'||!ROLE;} // office and Production Manager only (Garry to confirm the Production Manager)
 function delShipCan(o){return delShipRole()&&!!o&&!o.manual&&DB.orders.includes(o)&&!isOnHold(o)&&!o.delShipD&&!o.delDelivAt&&!o.delDone;}
@@ -10844,7 +10960,7 @@ function renderDeliveries(app){
   /*dates: week tabs. Past weeks still holding bookings (not closed yet) and any week booked beyond +3 get their own tab.*/
   const W0=thisWk(),W3=wkPlus(W0,3);
   const offOf=w=>String(Math.round((new Date(w+'T12:00:00')-new Date(W0+'T12:00:00'))/604800000));
-  const bookedWks=[...new Set(tagged.filter(o=>o.delDay).map(slotWk))];
+  const bookedWks=[...new Set([...tagged.filter(o=>o.delDay).map(slotWk),...DB.orders.filter(o=>o.delv&&o.delDay&&delShipOff(o)).map(slotWk).filter(w=>w<W0)])]; // + past weeks holding only hidden shipped bookings, so they can still be closed
   const tabs0=[...new Set(['0','1','2','3',...bookedWks.map(offOf)])].sort((a,b)=>+a-+b);
   /*v-deliv D2: Prev / Next walk every week from the earliest open past week to +12; a week outside the strip gets a temporary tab*/
   /*v-deliv attack4: the walk is earliest open past week … +12 → Later, and stops there (Next greyed on Later; Prev on Later = +12).
@@ -11289,16 +11405,15 @@ function closeWeekJobs(wk){
   // the week's bookings + delivered cards left in the pool (delivered in or before that week)
   // loaded / on the road but not confirmed delivered: physically on a van — they stay on it until the driver confirms (Tester round 1)
   return delAll().filter(o=>o.delDay?slotWk(o)===wk&&!(dStage(o)==='load'||dStage(o)==='disp'):(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk)))
-    .concat(DB.orders.filter(o=>o.delv&&o.delDay&&slotWk(o)===wk&&!delHoldOff(o)&&delShipOff(o))) // rule 1: a shipped job booked in that week but hidden (booked after it shipped) — filed "shipped — not ticked", van / day cleared
-    .concat(DB.orders.filter(o=>o.delv&&!o.delDay&&dStage(o)==='deliv'&&delShipOff(o)&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))); // Garry 7 Dec: a delivered job not on a van is hidden now — still filed in 📚 Past weeks by Close week, as before
+    .concat(DB.orders.filter(o=>o.delv&&delShipOff(o)&&( /*shipped wins over on hold: filed too*/o.delDay?slotWk(o)===wk:(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))))); // hidden jobs are still filed for their week, once (delAll above never holds a delShipOff job): shipped and booked (Garry 4 Dec — any stage: delivered → "delivered", else "shipped — not ticked"), and delivered in the pool — shipped, or delivered not on a van (Garry 7 Dec)
 }
 function closeWeekOnVan(wk){return delAll().filter(o=>o.delDay&&slotWk(o)===wk&&(dStage(o)==='load'||dStage(o)==='disp'));}
 function closeWeek(wk){
   wk=wk||thisWk();
   if(wk>thisWk()){toast('Only this week or a week already gone can be closed');return;}
   const N=wkNum(wk),jobs=closeWeekJobs(wk);
-  const nD=jobs.filter(o=>dStage(o)==='deliv').length,nDH=jobs.filter(o=>!o.delDay&&dStage(o)==='deliv'&&!delOnPage(o)).length,nS=jobs.filter(delShipNT).length,nU=jobs.length-nD-nS,nV=closeWeekOnVan(wk).length;
-  if(!confirm('Close Wk '+N+' (Mon '+dShort(wk)+' – Sat '+dShort(addDayISO(wk,5))+')?\n\nA safety backup of the whole plan is saved to the database first, and the week is ARCHIVED (📚 Past weeks keeps every job, timestamp, name and note).\n\n• '+nD+' delivered — off the board'+(nDH?' ('+nDH+' of them not on a van — already off 🚚 Deliveries)':'')+'\n• '+nU+' booked but not delivered — back to To plan, marked "not delivered Wk '+N+' — rebook"'+(nS?'\n• '+nS+' shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked" (not back to To plan)':'')+(nV?'\n• '+nV+' loaded / on the road, not confirmed delivered — stay on their van (close the week again once the driver confirms)':'')+'\n\nOther weeks, the jobs still to plan and their notes are not touched.'))return;
+  const nD=jobs.filter(o=>dStage(o)==='deliv').length,nDH=jobs.filter(o=>dStage(o)==='deliv'&&!delOnPage(o)).length,nS=jobs.filter(delShipNT).length,nU=jobs.length-nD-nS,nV=closeWeekOnVan(wk).length;
+  if(!confirm('Close Wk '+N+' (Mon '+dShort(wk)+' – Sat '+dShort(addDayISO(wk,5))+')?\n\nA safety backup of the whole plan is saved to the database first, and the week is ARCHIVED (📚 Past weeks keeps every job, timestamp, name and note).\n\n• '+nD+' delivered — off the board'+(nDH?' ('+nDH+' of them already off 🚚 Deliveries — shipped, or not on a van)':'')+'\n• '+nU+' booked but not delivered — back to To plan, marked "not delivered Wk '+N+' — rebook"'+(nS?'\n• '+nS+' shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked" (not back to To plan)':'')+(nV?'\n• '+nV+' loaded / on the road, not confirmed delivered — stay on their van (close the week again once the driver confirms)':'')+'\n\nOther weeks, the jobs still to plan and their notes are not touched.'))return;
   officeWho(async by=>{
     if(!await backupFirst('Close week Wk '+N))return;
     // work on the latest database copy — a driver may have confirmed a delivery on his phone a moment ago
@@ -12301,6 +12416,7 @@ function analyzeImport(input,source){
         const why=isWOD?'WO-D':isDrawC?'drawing':isShipC?(stepInvoiced(cs)?'invoiced':'shipped')+' (not on the board)':'';
         const isDraw=why==='WO-D'||why==='drawing'; // (Garry 17 Nov) at drawing stage: listed for a decision, brought in only if ticked
         if(why&&!isDraw){excluded++;exCounts[why]=(exCounts[why]||0)+1;return;}
+        if(!cs)flags.push('no Cienapps step — check in Cienapps'); /*health 7 Dec: a new job with a blank / missing step cell is shown, never given a made-up step*/
         const val=value===undefined?0:value;
         let hr=importHours(r.key,cs,val,r);
         if(r.adds&&r.has.hours)hr={...hr,hours:Math.round((r.hours+addsSum(r.adds,'hours'))*100)/100};
@@ -12356,13 +12472,19 @@ function analyzeImport(input,source){
           if(stepAutoDeliv(cs)&&!ex.delv&&!ex.shippedAt){
             if(ovrHolds(ex.delvOverride,cs))flags.push('untagged from delivery by hand at '+sh(ex.delvOverride)+' — not auto-tagged');
             else{set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery');}}} // never untags
-        else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — stays on the Export Changes list for Cienapps'});}
+        else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — nothing moves back; listed on Export Changes until Cienapps catches up'}); /*health 10 Dec: now true (aheadRows)*/
+          if((isShipped(ex)||stepIsShipped(ps))&&!stepIsShipped(cs))flags.push('shipment reversed in Cienapps ('+sh(cs)+') — the planner keeps it '+sh(ps)+' (Garry 10 Dec); listed on Export Changes as a mismatch');}
         else stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'same stage, different wording — nothing moved'});
       }else if(cs&&cs===ps&&origStep[ex.wo]!==undefined&&origStep[ex.wo]!==cs)synced.push({wo:ex.wo,key:r.key,step:cs}); // Cienapps has caught up
       // s26: a job ALREADY at Job Cut / Assembly Complete / Palleted and never ticked is ticked at this import (same cut-off as the catch-up: due from 1 Nov 2026 — older ones are long delivered); a hand-untick is respected
       if(!set.delv&&!ex.delv&&!ex.shippedAt&&!isHoldC&&!isOnHold(ex)&&stepAutoDeliv(set.step||ps)&&!ovrHolds(ex.delvOverride,set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM){set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery (already at '+sh(set.step||ps)+')');}
+      /*health 10 Dec (Garry: "To plan"): released from ON HOLD by THIS import — the job is judged as it is after the import (no longer held):
+        back on 🚚 Deliveries in To plan when its step auto-ticks (6/7/8) or it was tagged when it went on hold. The old van / day is never restored.*/
+      else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!(isShipC&&!(ex.shipBack&&ex.shipBack.cs===cs))&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
+        /*round 5: not when this same import ships it (9/10/11) — it goes to Shipped, no To plan tick and no rebook note*/
+        set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
-      if(cs&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag
+      if(cs&&!isHoldC&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag (12 ON HOLD is not progress: the untag waits for the release step)
       if(cs&&ex.completeOverride&&!ovrHolds(ex.completeOverride,cs))fill.completeOverride=undefined;
       if(cs&&ex.stepHand&&(stepCmp(cs,ex.stepHand.to)??-1)>=0)fill.stepHand=undefined; /*S1: Cienapps has caught up with a step set by hand — it is Cienapps' now*/
       // hours: planner-set hours always win
@@ -12400,7 +12522,7 @@ function analyzeImport(input,source){
       // shipped / invoiced in Cienapps → the Shipped tab (once; "Bring back to board" is respected until Cienapps moves on)
       if(isShipC&&!ex.shippedAt&&!(ex.shipBack&&ex.shipBack.cs===cs)){
         const onVan=!!((ex.delv||ex.delLoadedAt||ex.delDispAt)&&!ex.delDelivAt&&!ex.delDone);
-        shipped.push({wo:ex.wo,key:r.key,title:ex.title||'',customer:ex.customer||'',cs,onVan,keep:onVan&&!!(ex.delLoadedAt||ex.delDispAt||(ex.delDay&&slotWk(ex)<=thisWk()))}); // E: keep = stays on its van (loaded / on the road / booked this week)
+        shipped.push({wo:ex.wo,key:r.key,title:ex.title||'',customer:ex.customer||'',cs,onVan,keep:false}); // Garry 4 / 10 Dec: a shipped job never stays on its van (keep kept for old readers, always false)
         if(onVan)inTransit.push({wo:ex.wo,title:ex.title||'',reason:stepInvoiced(cs)?'invoiced':'shipped',veh:vehLbl(ex.delVeh)||'',day:ex.delDay?ex.delDay+' '+dShort(slotDate(ex)):''});
         if(!ex.delDispAt&&!ex.delDelivAt&&!ex.delDone)dispGaps.push({wo:ex.wo,title:ex.title||'',customer:ex.customer||'',floor:ex.floor||'',unit:ex.unit||'',reason:stepInvoiced(cs)?'invoiced':'shipped'});
       }
@@ -12527,7 +12649,7 @@ function renderImportPreview(plan){
       ${sd.slice(0,40).map(s=>line(s.wo,s.title,'planner '+escA(sh(s.planner))+' · Cienapps '+escA(sh(s.cien))+' — '+escA(s.why))).join('')}
       ${sd.length>40?`<div style="font-size:11px;color:#8a6d00">…and ${sd.length-40} more</div>`:''}`:''}
     </div>`:''}
-    ${section('📦 Moving to the Shipped tab — shipped/invoiced in Cienapps (off the Capacity Board; kept until installation is complete)','#b9cdec','#eef3fb',plan.shipped,s=>line(s.wo,s.title,escA(sh(s.cs))+(s.onVan?(s.keep?' · <b>stays on its van on Deliveries until the driver confirms</b>':' · leaves 🚚 Deliveries'):'')),15)}
+    ${section('📦 Moving to the Shipped tab — shipped/invoiced in Cienapps (off the Capacity Board; kept until installation is complete)','#b9cdec','#eef3fb',plan.shipped,s=>line(s.wo,s.title,escA(sh(s.cs))+(s.onVan?' · leaves 🚚 Deliveries':'')),15)}
     ${section('➕ Additions — A/C lines folded into their base work order','#c9b6f0','#f6f2fd',(plan.folds||[]).filter(f=>!f.code),f=>line(f.wo,f.title,'→ '+escA(f.base)+' · +€'+Math.round(f.value||0).toLocaleString()+(f.hours!=null?' · +'+f.hours+'h':'')),15)}
     ${section('🔗 Same job twice — WO-BI- / WO-PF- / WO-E- lines folded into their main work order (value counted once)','#b7cdea','#eef6ff',(plan.folds||[]).filter(f=>f.code),f=>line(f.wo,f.title,'→ '+escA(f.base)+' · not added as a job of its own'),15)}
     ${(plan.dups||[]).length?`<div id="imp-dups" style="background:#fdf3f2;border:1px solid #e57368;border-radius:8px;padding:10px 13px;margin-bottom:10px">
@@ -12673,7 +12795,8 @@ function holdUntag(ex){
   if(!ex.delv&&!ex.delVeh&&!ex.delDay)return;
   if(!delHoldOff(ex))return; // E: the on-hold rule only — a shipped job hidden from Deliveries is never untagged here
   const was=[ex.delVeh?vehLbl(ex.delVeh)||ex.delVeh:'',ex.delDay||''].filter(Boolean).join(' · ')||'tagged, no van/day';
-  ex.holdDel=was;ex.delv=false;ex.delVeh='';ex.delDay='';delete ex.delWk;delete ex.delRebook;
+  ex.holdDel=was;ex.holdDelAt=ex.holdAt||nowISO(); // health 10 Dec: which hold took it off (a later hold of an untagged job keeps an old holdDel)
+ex.delv=false;ex.delVeh='';ex.delDay='';delete ex.delWk;delete ex.delRebook;
   logEdit(ex,'On hold in Cienapps — taken off Deliveries (was '+was+')','(import)');
 }
 function applyImport(plan){
@@ -12695,7 +12818,9 @@ function applyImport(plan){
       if('delivDate' in s){if(!ex.origDelivDate&&oldDeliv)ex.origDelivDate=oldDeliv;delete ex.delivKeep; /*dates phase 2: counts as a move, history kept*/
         if(oldDeliv)ex.dueHist=(ex.dueHist||[]).concat({at,by:'(import)',f:'deliv',from:oldDeliv,to:s.delivDate,why:'Cienapps import',note:'',src:'cienapps'}).slice(-DUE_HIST_MAX);}
       if('step' in s)storeStamp(ex,at); /*dates: first reached 7/8*/
-      if('cienHold' in s){if(s.cienHold){ex.holdAt=at;holdUntag(ex);}else{delete ex.cienHold;delete ex.holdAt;ex.holdBack=at;}}
+      if('cienHold' in s){if(s.cienHold){ex.holdAt=at;holdUntag(ex);}else{
+        if(s.delv&&holdWasBooked(ex)&&!ex.delDay&&!ex.delRebook)ex.delRebook={at,by:'(import)',why:'Back from on hold — was booked '+ex.holdDel,was:ex.holdDel,hold:1}; // health 10 Dec: To plan, the old booking shown, never restored
+        delete ex.cienHold;delete ex.holdAt;ex.holdBack=at;}}
       if('dueDate' in s){
         if(dec[u.wo]==='keep')ex.dueKeep=s.dueDate; // planner date kept; this Cienapps date won't be asked about again
         else{ /*dates: Take goes through the date engine — history, off the van, saw/stores banner. The build week is left to the "Move to" choice above (an import never moves the week by itself).*/
@@ -12836,6 +12961,12 @@ function renderExport(app){
     <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Delivered by</th><th>When</th></tr></thead>
       <tbody>${dl.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||o.step||'—')}</td><td>${escA(o.delivBy||'')}</td><td style="font-size:12px">${escA(o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
     <button class="btn btn-g" id="btn-xdlv">Download Delivered Excel</button></div>`:'')(delivCienRows())}
+  ${(ah=>ah.length?`<div class="exp-panel" id="ahd-exp">
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">⬆ Planner is ahead of Cienapps — set these steps in Cienapps (${ah.length})</div>
+    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">The planner's step is further on than the last Cienapps import (set in the planner, or Cienapps went back — e.g. a shipment reversed). The planner keeps its step. Each line drops off by itself when an import brings the same step or later, or if the planner step is changed. Jobs already on Changes This Session or on the Delivered / Processed lists are not repeated here.</p>
+    <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Planner step</th><th>Set by</th><th>When</th></tr></thead>
+      <tbody>${ah.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||'—')}</td><td style="font-size:12px;font-weight:700;color:#14335c">${escA(o.step||'—')}</td><td>${escA(o.aBy||'')}</td><td style="font-size:12px">${escA(o.aAt?new Date(o.aAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
+    <button class="btn btn-g" id="btn-xahd">Download Ahead Excel</button></div>`:'')(aheadRows())}
   <div class="exp-panel">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">Full Schedule Export</div>
     <p style="font-size:12px;color:var(--t3);margin-bottom:12px">All work orders with current planned weeks and 8-week summary.</p>
@@ -12860,6 +12991,7 @@ function renderExport(app){
     if(povList().length)XLSX.utils.book_append_sheet(wb,povSheet(),'Job details');
     {const pr=preCienRows();if(pr.length)XLSX.utils.book_append_sheet(wb,preSheet(pr),'Processed');} /*B9b*/
     {const dl=delivCienRows();if(dl.length)XLSX.utils.book_append_sheet(wb,delivSheet(dl),'Delivered');} /*Garry 7 Dec*/
+    {const ah=aheadRows();if(ah.length)XLSX.utils.book_append_sheet(wb,aheadSheet(ah),'Ahead of Cienapps');} /*health 10 Dec*/
     XLSX.writeFile(wb,'WPF_Changes_'+new Date().toISOString().split('T')[0]+'.xlsx');
     toast('Changes exported ✓');
   };
@@ -12868,6 +13000,7 @@ function renderExport(app){
   document.getElementById('btn-xpov')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,povSheet(),'Job details');XLSX.writeFile(wb,'WPF_Job_details_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Job details exported ✓');});
   document.getElementById('btn-xpre')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,preSheet(preCienRows()),'Processed');XLSX.writeFile(wb,'WPF_Processed_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Processed list exported ✓');}); /*B9b*/
   document.getElementById('btn-xdlv')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,delivSheet(delivCienRows()),'Delivered');XLSX.writeFile(wb,'WPF_Delivered_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Delivered list exported ✓');}); /*Garry 7 Dec*/
+  document.getElementById('btn-xahd')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,aheadSheet(aheadRows()),'Ahead of Cienapps');XLSX.writeFile(wb,'WPF_Ahead_of_Cienapps_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Ahead of Cienapps list exported ✓');}); /*health 10 Dec*/
   document.getElementById('btn-mark')?.addEventListener('click',()=>{DB.orders.forEach(o=>{orig[o.wo]=o.plannedWeek||'';origStep[o.wo]=o.step||'';});sched();toast('Change tracker reset');render();});
   document.getElementById('btn-xfull')?.addEventListener('click',()=>{
     const weeks=get8Wks();
@@ -13149,7 +13282,7 @@ function dmRow(o,ch,opts){
   // round 2: a delivery date set to the day it is already booked keeps the booking
   if((D||r.dClear?(!!dTo&&dTo!==slotDate(o)):r.dueCh)&&(o.delVeh||o.delDay)&&dStage(o)!=='deliv'){
     if(dStage(o)){r.vanKept=true;r.flags.push('on-van-loaded');}
-    else if(isShipped(o)||opts.shipped)r.vanKept=true; /*dates: shipped in Cienapps — Deliveries keeps it until the driver confirms*/
+    else if(isShipped(o)||opts.shipped){r.vanKept=true;r.vanShip=true;} /*dates: shipped — not on Deliveries (Garry 4 / 10 Dec); the booking is kept so 🔒 Close week files it*/
     else{r.vanPulled=true;r.slot=slotLblO(o);}
   }
   return r;
@@ -13225,7 +13358,7 @@ function moveDates(jobs,change,reason,by,opts){
         o.delVeh='';o.delDay='';delete o.delWk;res.pulled++;
       }
       if(r.vanKept&&dStage(o)){o.dueMv={...(o.dueMv||{at,by:by||'',from:r.from,to:r.to}),loaded:true};what.push('already loaded — left on the van, check');}
-      else if(r.vanKept)what.push('shipped in Cienapps — left on the van');
+      else if(r.vanKept)what.push('shipped — not on 🚚 Deliveries; booking left on the van for 🔒 Close week');
       afterDelivSync(o,at,by);
       logEdit(o,what.join(' · ')+(src==='cienapps'?' (Cienapps import)':src==='group'?' (group move)':src==='pmseq'?' (PM sequence'+(r.fixed?', fixed window':'')+')':src==='undo'?' (undo)':''),by||'',[why,note].filter(Boolean).join(': '));
       res.moved++;if(r.flags.length)res.flagged++;
@@ -13382,7 +13515,7 @@ function dqSub(r){
   if(r.dueCh)a.push(r.weekKept?'build week stays '+escA(dqWkTxt(r.wkFrom))+' (already cut — check it)':r.wkTo!==r.wkFrom?'build week '+escA(dqWkTxt(r.wkFrom))+' → <b>'+escA(dqWkTxt(r.wkTo))+'</b>':'build week stays '+escA(dqWkTxt(r.wkFrom)));
   let h=a.join(' · ');
   if(r.vanPulled)h+='<br><b style="color:#b45309">Comes off '+escA(r.slot)+' → To Plan ("rebook")</b>';
-  if(r.vanKept)h+='<br><b style="color:#b45309">Stays on its van — check it</b>';
+  if(r.vanKept)h+=r.vanShip?'<br><b style="color:#b45309">Shipped — not on 🚚 Deliveries (its booking is kept for 🔒 Close week)</b>':'<br><b style="color:#b45309">Stays on its van — check it</b>';
   (r.flags||[]).filter(f=>f!=='on-van-loaded'&&f!=='cut-week-kept').forEach(f=>{h+='<br><span style="color:#b42318">⚠ '+escA(dmFlagTxt(f,r))+'</span>';});
   return h;
 }
@@ -13655,9 +13788,11 @@ function woReady(wo){
 const RDY_LBL={green:'READY',amber:'PART READY',red:'NOT READY'};
 
 /* ---------- Waiting on material: per-row holds, released by Saw, Stores, Office or Production ---------- */
-function allHolds(modes,st){
+function allHolds(modes,st,bench){ // bench: the Saw / Stores WAITING (and the Management tile) — rows of lists on the bench only (Garry, 2 Dec: never a shipped job)
   const out=[];
-  lists().forEach(l=>Object.entries(holdsOf(l.id)).forEach(([k,v])=>{if(modes.includes(v.m)&&(!st||v.st===st)&&!(v.st==='hold'&&rowTicked(l.id,k)))out.push({l,k,v});}));
+  // health 10 Dec: a shipped job's list — its waiting rows don't count (nothing changed; they come back if the job is brought back).
+  // bench (Saw / Stores WAITING, Management tile): only rows of lists on that bench (listOnBench — shipped is never on it)
+  lists().forEach(l=>(bench||!listShipOff(l))&&Object.entries(holdsOf(l.id)).forEach(([k,v])=>{if(modes.includes(v.m)&&(!st||v.st===st)&&!(v.st==='hold'&&rowTicked(l.id,k))&&(!bench||listOnBench(l,v.m)))out.push({l,k,v});}));
   return out;
 }
 function holdRows(l,keys,mode,by){
@@ -13719,19 +13854,19 @@ function openHold(l,mode){
   };
 }
 /* The waiting book, grouped by material so one delivery of board releases every job it unblocks */
-function holdBookHTML(modes){
-  const hs0=allHolds(modes,'hold'),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
+function holdBookHTML(modes,bench){
+  const hs0=allHolds(modes,'hold',bench),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
   const hid=gk=>hs0.length-hs.length?hs0.filter(x=>matKey(holdGrp(x))===gk).length-grp[gk].a.length:0; // same material, other projects (filter on)
   if(!hs.length)return `<div class="flr-none">Nothing waiting on material ✓</div>`;
   const grp={};hs.forEach(x=>{const n=holdGrp(x),gk=matKey(n);(grp[gk]=grp[gk]||{n,a:[]}).a.push(x);}); // same board, any case/spacing = one group (first spelling shown)
   return Object.keys(grp).sort().map(gk=>{const g=grp[gk].n,a=grp[gk].a;return `<div class="hold-grp">
     <div class="hold-gh"><span>${escA(g)} — ${a.length} row${a.length!==1?'s':''} waiting${hid(gk)?` <span class="hold-hid" style="font-size:12px;color:#b42318;font-weight:700">(${hid(gk)} more hidden in other projects — they stay parked)</span>`:''}</span><button class="wl-btn" data-relg="${escA(g)}" style="padding:10px 18px;font-size:15px">▶ ARRIVED — RELEASE ALL</button></div>
-    ${a.map(x=>`<div class="wl-drow"><b>${escA(x.l.name)}</b><span class="dsh-t">${escA(x.v.item||'')} ×${escA(x.v.qty)}${x.v.L||x.v.W?' · '+escA(x.v.L)+' × '+escA(x.v.W):''}</span>${pj?lpfTag(x.l.pid?lsProjName(x.l.pid)||x.l.project:''):''}<span class="dsh-c">${escA(listCust(x.l))}</span><span class="dsh-x">since ${new Date(x.v.at).toLocaleDateString('en-IE',{day:'numeric',month:'short'})}${x.v.by?' · '+escA(x.v.by):''}${listDueKey(x.l)?' · delivers '+fmt(listDueKey(x.l)):''}</span><button class="wl-undo" data-rel1="${escA(x.l.id)}|${escA(x.k)}">Release</button></div>`).join('')}
+    ${a.map(x=>`<div class="wl-drow"><b>${escA(x.l.name)}</b><span class="dsh-t">${escA(x.v.item||'')} ×${escA(x.v.qty)}${x.v.L||x.v.W?' · '+escA(x.v.L)+' × '+escA(x.v.W):''}</span>${pj?lpfTag(x.l.pid?lsProjName(x.l.pid)||x.l.project:''):''}<span class="dsh-c">${escA(listCust(x.l))}</span><span class="dsh-x">since ${new Date(x.v.at).toLocaleDateString('en-IE',{day:'numeric',month:'short'})}${x.v.by?' · '+escA(x.v.by):''}${listDueKey(x.l,bench)?' · delivers '+fmt(listDueKey(x.l,bench)):''}</span><button class="wl-undo" data-rel1="${escA(x.l.id)}|${escA(x.k)}">Release</button></div>`).join('')}
   </div>`;}).join('');
 }
 function holdGrp(x){return x.v.m==='saw'?(String(x.v.mat||'').trim()||'(material not named)'):('🧰 '+(String(x.v.item||x.v.mat||'').trim()||'fitting'));}
-function bindHoldBook(modes,whoFn){
-  const hs0=allHolds(modes,'hold'),hs=lpfHolds(hs0);
+function bindHoldBook(modes,whoFn,bench){
+  const hs0=allHolds(modes,'hold',bench),hs=lpfHolds(hs0);
   const gname=x=>matKey(holdGrp(x));
   const go=(items,label,hid)=>whoFn('Released — '+label,by=>{releaseHolds(items,by);lsSched();render();toast(items.length+' row'+(items.length!==1?'s':'')+' released — back in the queue as due work'+(hid?' · '+hid+' row'+(hid!==1?'s':'')+' for other projects still waiting — ✕ All projects to see them':''));});
   document.querySelectorAll('[data-relg]').forEach(b=>b.onclick=()=>{const k=matKey(b.dataset.relg),items=hs.filter(x=>gname(x)===k);if(items.length)go(items,b.dataset.relg,hs0.filter(x=>gname(x)===k).length-items.length);});
@@ -14183,15 +14318,15 @@ function wlPrintEnd(days){
 }
 function workListFor(mode,days){
   const end=wlPrintEnd(days);
-  return workLists().filter(l=>(mode==='saw'?l.saw:l.fit)>0&&!(mode==='saw'&&lsWaitCheck(l))) // never an unchecked list on the saw's paper either
-    .filter(l=>!listDone(l.id)[mode]||relOpen(l,mode))
-    .filter(l=>{const d=listDeadline(l);return d&&d<=end;})
-    .sort((a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999'));
+  return workLists(mode).filter(l=>(mode==='saw'?l.saw:l.fit)>0&&!(mode==='saw'&&lsWaitCheck(l))) // never an unchecked list on the saw's paper either
+    .filter(l=>(!listDone(l.id)[mode]||relOpen(l,mode))&&listOnBench(l,mode)) // a shipped list signed off (DONE only) never prints
+    .filter(l=>{const d=listDeadline(l,true);return d&&d<=end;})
+    .sort((a,b)=>(listDueKey(a,true)||'9999').localeCompare(listDueKey(b,true)||'9999'));
 }
 // photo-list jobs on the same paper sheet, by the same cut-by rule as the typed lists
 function phPrintFor(mode,days){const end=wlPrintEnd(days);
-  return phJobs().filter(o=>!phDone(o,mode)).filter(o=>{const d=listDeadline(phL(o));return d&&d<=end;})
-    .sort((a,b)=>(a.dueDate||'9999').localeCompare(b.dueDate||'9999')||woCmp(a,b));}
+  return phBench(mode).filter(o=>!phDone(o,mode)).filter(o=>{const d=listDeadline(phL(o),true);return d&&d<=end;})
+    .sort((a,b)=>(listDueKey(phL(a),true)||'9999').localeCompare(listDueKey(phL(b),true)||'9999')||woCmp(a,b));}
 function printWorkList(mode,days){
   const ls2=workListFor(mode,days),phs=phPrintFor(mode,days),saw=mode==='saw',E=escA;
   if(!ls2.length&&!phs.length){toast('Nothing to print — no '+(saw?'cutting':'fittings')+' due in that range');return;}
@@ -14202,7 +14337,7 @@ function printWorkList(mode,days){
     const want=r=>r.k===mode&&(!relOnly||(h[rowKey(r)]&&h[rowKey(r)].st==='rel'));
     const rows=V2()?lsHdrKeep(listRows(l),want):listRows(l).filter(want); // the headings print too (Garry, 4 Nov)
     return `<div class="blk"><div class="bh"><span class="hs">${E(l.name)}${V2()?' · Rev '+(+l.rev||1):''}</span><span>${E(l.project||'')}${listCust(l)&&listCust(l)!==l.project?' · '+E(listCust(l)):''}</span>
-      <span class="dl">${listOverdue(l)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l)))} · DELIVERS ${E(fmt(listDueKey(l)))}</span></div>
+      <span class="dl">${listOverdue(l,true)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l,true)))} · DELIVERS ${E(fmt(listDueKey(l,true)))}${(b=>b?' · 🚚 '+E(slotLblO(b)):'')(listBookWo(l))}</span></div>
       <div class="wos">${(l.wos||[]).map(w=>prWo(w,E)).join(' · ')}${fuSpans(lsFuOf(l),E)}${relOnly?' · <b>MATERIAL ARRIVED — these rows only</b>':''}</div>
       ${(o=>o.length?`<div class="spec-ban">⚠ SPEC NOT SIGNED OFF: ${E(o.join(', '))} — see Project details at the end</div>`:'')(V2()?specOpen(l.pid):[])}
       <table><thead><tr><th class="tk">✓</th><th>Item</th><th class="n">Qty</th>${saw?'<th class="n">Length</th><th class="n">Width</th><th>Material</th><th>Edging / note</th>':'<th>Spec</th><th>Note</th>'}<th class="in">Initials</th></tr></thead><tbody>
@@ -14214,7 +14349,7 @@ function printWorkList(mode,days){
   // printed inside the sheet: its link is printed instead, to open on a PC or phone)
   const phBlock=o=>{const f=fuF(o),u=fuU(o),l=phL(o);
     return `<div class="blk phb"><div class="bh"><span class="hs">📷 PHOTO LIST · ${E(o.wo)}${seqNoTxt(o)?' '+E(seqNoTxt(o)):''}</span><span>${f?'Floor <b>'+E(f)+'</b> · ':''}${u?'Unit <b>'+E(u)+'</b> · ':''}${E(o.title||'')}${o.customer?' · '+E(o.customer):''}</span>
-      <span class="dl">${listOverdue(l)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l)))} · DELIVERS ${E(fmt(listDueKey(l)))}</span></div>
+      <span class="dl">${listOverdue(l,true)?'OVERDUE · ':''}${saw?'CUT':'PICK'} BY ${E(fmt(listDeadline(l,true)))} · DELIVERS ${E(fmt(listDueKey(l,true)))}${(b=>b?' · 🚚 '+E(slotLblO(b)):'')(listBookWo(l))}</span></div>
       <div class="wos">${saw?'Cut':'Pick'} everything on the photo${phList(o).length>1?'s':''} below, then sign once for the whole job.</div>
       ${phList(o).map((p,i)=>p.pdf?`<div class="phpdf">📄 PDF list ${i+1} — open it in the planner (Saw / Stores → Photo list) or at: ${E(p.url)}</div>`
         :`<div class="phi"><img src="${E(p.url)}" alt="Photo ${i+1} of the list for ${E(o.wo)}"></div>`).join('')}
@@ -14239,7 +14374,7 @@ function printWorkList(mode,days){
   @media print{@page{size:A4 portrait;margin:8mm}body{padding:0}}
   </style></head><body><h1><span>${saw?'🪚 SAW — cutting sheet':'🧰 STORES — fittings sheet'}</span><span>${E(today)}</span></h1>
   <div class="note">Paper fallback — tick each row as you go and sign each house. Hand the sheet to the office so it can be entered in the planner. ${days>1?'Covers the next '+days+' days and anything overdue.':'Today\'s work and anything overdue.'}</div>${(pa=>pa?`<div class="note">${E(pa)} · # = project sequence number</div>`:'')(prAt())}
-  ${ls2.map(l=>({k:listDueKey(l)||'9999',h:()=>block(l)})).concat(phs.map(o=>({k:listDueKey(phL(o))||'9999',h:()=>phBlock(o)}))).sort((x,y)=>x.k.localeCompare(y.k)).map(x=>x.h()).join('')}${specVis()?[...new Set(ls2.map(l=>l.pid).filter(Boolean))].map(pid=>specPrintBlock(pid,E)).join(''):''}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
+  ${ls2.map(l=>({k:listDueKey(l,true)||'9999',h:()=>block(l)})).concat(phs.map(o=>({k:listDueKey(phL(o),true)||'9999',h:()=>phBlock(o)}))).sort((x,y)=>x.k.localeCompare(y.k)).map(x=>x.h()).join('')}${specVis()?[...new Set(ls2.map(l=>l.pid).filter(Boolean))].map(pid=>specPrintBlock(pid,E)).join(''):''}<script>window.onload=function(){setTimeout(function(){window.print();},300);};<\/script></body></html>`);
   w.document.close();
 }
 
@@ -14297,7 +14432,7 @@ function renderProd(app){
   const later=live.filter(o=>!soon(o)&&slotIn(o,thisWk())&&slotDate(o)>todayLocal()&&rdy(o).lvl!=='green');
   const perf=weekPerf(liveWeekJobs(),ix);
   const lim=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
-  const unplaced=DB.orders.filter(o=>!o.delDay&&!o.delDone&&!o.delDelivAt&&!isShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate<=lim&&!/assembly complete|pallet/i.test(o.step||'')).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  const unplaced=DB.orders.filter(o=>!o.delDay&&!o.delDone&&!o.delDelivAt&&!delIsShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate<=lim&&!/assembly complete|pallet/i.test(o.step||'')).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
   const holds=allHolds(['saw','fit'],'hold');
   const missNo=missedJobs().filter(o=>!o.missWhy);
   const moved=all.filter(o=>(o.delMoves||[]).length);

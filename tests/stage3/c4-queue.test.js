@@ -1,6 +1,8 @@
 // Stage 3 C4: the line queue (wpfLineQ → apply_line_changes), list_attach and list_set_done, with Plan B acceptance
 // checks 2, 3, 4 and 5. Fake Supabase only (srv3.js). Run: node tests/stage3/c4-queue.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const S3 = require('./srv3.js');
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };

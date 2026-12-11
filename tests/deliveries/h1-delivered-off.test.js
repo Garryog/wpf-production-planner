@@ -3,7 +3,7 @@
 //  1. no-van job x every mix of loaded / on the road / delivered / delDone, at steps 9, 10, 11 → not on any Deliveries tab, not in the badge,
 //     data untouched after a save
 //  2. step 8, no van, ticked DELIVERED from the pool status menu → leaves Deliveries; toast; still on the Capacity Board; any way back?
-//  3. same stamps ON a van (this week, last unclosed week, next week) → still on the van, driver screen + floor screen list it
+//  3. same stamps ON a van (this week, last unclosed week, next week) → re-pointed 10 Dec (PR #27): shipped is never on Deliveries, driver or floor
 //  4. shipBack job with old stamps → shows; delivered again with no van → hidden
 //  5. Close week files hidden delivered pool jobs exactly once; not if delivered after that week; compare with main (scratchpad/wt-main)
 //  6. hand jobs (delx) and on-hold jobs unchanged
@@ -112,14 +112,15 @@ const stampOf = m => Object.assign({}, m & 1 ? { delLoadedAt: T, ldBy: 'Dan' } :
       const S = makeServer({ id: 'main', version: 1, nid: 9, settings: { delLegacyWk: WP }, orders });
       const A = await open(browser, S, { now: NOW }); const p = A.page;
       const r = await scan(p);
-      const missing = exp.filter(e => !r.all.includes(e[0])).map(e => e[0]);
-      rec('3: shipped job with loaded / on the road / delivered stamps ON a van (this week, last unclosed week, next week) → still on Deliveries', missing.length === 0, JSON.stringify({ missing, all: r.all }));
+      // RE-POINTED round 5 (Garry 10 Dec, PR #27 merged): a SHIPPED job never appears on Deliveries, even booked on a van with stamps
+      const shown = exp.filter(e => r.all.includes(e[0]) || r.any.includes(e[0])).map(e => e[0]);
+      rec('3 (re-pointed 10 Dec): shipped job with loaded / on the road / delivered stamps ON a van (this week, last unclosed week, next week) → NOT on Deliveries (no tab, no badge)', shown.length === 0 && r.badge === 0, JSON.stringify({ shown, badge: r.badge, all: r.all }));
       const flo = await p.evaluate(() => { const d = document.createElement('div'); renderFloor(d); return d.innerText; });
       const todayVan = exp.filter(e => e[1] === W0 && e[2] === 'Wed').map(e => e[0]);
-      rec('3: floor screen (today Wed) lists this week\'s Volvo Wed jobs with stamps', todayVan.every(x => flo.includes(x)), JSON.stringify(todayVan.filter(x => !flo.includes(x))));
+      rec('3 (re-pointed 10 Dec): floor screen (today Wed) does NOT list this week\'s shipped Volvo Wed jobs', todayVan.every(x => !flo.includes(x)), JSON.stringify(todayVan.filter(x => flo.includes(x))));
       const drv = await p.evaluate(async () => { localStorage.setItem('wpfDrvName', 'Dan'); localStorage.setItem('wpfDrvVeh', 'VOLVO'); localStorage.setItem('wpfDrvDay', 'Wed|2026-12-07');
         const d = document.createElement('div'); try { renderDriver(d); } catch (e) { return 'ERR ' + e; } return d.innerText; });
-      rec('3: driver screen (Dan, Volvo, Wed) lists them', todayVan.every(x => drv.includes(x)), String(drv).slice(0, 300));
+      rec('3 (re-pointed 10 Dec): driver screen (Dan, Volvo, Wed) does NOT list them', !/^ERR/.test(drv) && todayVan.every(x => !drv.includes(x)), String(drv).slice(0, 300));
       rec('3: no page errors', !(S.errors || []).length, (S.errors || []).join(' | '));
       await A.close();
     }
@@ -244,7 +245,7 @@ const stampOf = m => Object.assign({}, m & 1 ? { delLoadedAt: T, ldBy: 'Dan' } :
       const notDone = r.all.filter(x => !['WO-E6'].includes(x));
       rec('8: tab badge == jobs drawn that are not delivered (hidden ones not counted)', r.badge === notDone.length && r.any.join() === r.all.join(), JSON.stringify(r));
       const x = await A.page.evaluate(() => { const files = []; const wf = XLSX.writeFile; XLSX.writeFile = (wb) => files.push(wb.SheetNames.map(s => XLSX.utils.sheet_to_csv(wb.Sheets[s])).join('\n')); try { exportDeliveries('2026-12-07'); } catch (e) { files.push('ERR ' + e); } XLSX.writeFile = wf; return files.join('\n'); });
-      rec('8: Excel export of Wk 50 has no hidden job (E3, E4, E5)', !/WO-E3|WO-E4|WO-E5/.test(x) && /WO-E2/.test(x) && /WO-E6/.test(x), x.slice(0, 400));
+      rec('8 (re-pointed 10 Dec): Excel export of Wk 50 has no hidden job (E3, E4, E5, and shipped-on-a-van E6)', !/WO-E3|WO-E4|WO-E5|WO-E6/.test(x) && /WO-E2/.test(x), x.slice(0, 400));
       const pr = await A.page.evaluate(() => { const wo = window.open; let html = ''; window.open = () => ({ document: { write: h => { html += h; }, close() {} }, focus() {}, print() {} });
         try { const f = ['printDelWeek', 'printDeliveries', 'delPrint', 'printDelSheet'].find(n => typeof window[n] === 'function'); if (f) window[f]('2026-12-07'); } catch (e) { html += 'ERR ' + e; } window.open = wo; return html; });
       rec('8: print of the week (if a print function was found) has no hidden job', !pr || !/WO-E3|WO-E4|WO-E5/.test(pr), pr ? pr.slice(0, 200) : 'no print fn found');

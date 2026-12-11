@@ -283,3 +283,10 @@ No new failing check against the base run except checks that compare with "origi
 | Check(s) | Why | Fix |
 |---|---|---|
 | deliveries attack20-1-merge "E: 3 PCs → booked VOLVO Thu AND tagged; all agree; note kept" (Low, fails about 1 run in 4–6) | Timing: straight after a reload one PC sometimes still shows an empty van note although the server already holds it. Seen on the commit BEFORE this branch's fixes too, and the branch does not touch saving, merging or notes (Manager read the test and the change, 8 Dec). Passed on main's single run, so it is probably flaky there too, not proven | Tester to make the check wait for the note properly, or find out whether a PC really can miss another PC's note just after a reload |
+
+## 10 Dec 2026 — Saw / Stores: only when on a van or sent (branch feature/saw-stores-van-or-sent) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| sawstores vs2-attack "A4 started-only replacement now marked SENT → it also shows on STORES … — for Garry" (Medium) and its repeat in stage3 c8-sawstores-v2 | A list the saw had started (never sent, job not on a van) is replaced with "Make new list from this": the new list is marked sent so the saw keeps it, which also puts it on Stores and locks it. Rare (9 started-only lists on live, 10 Dec) and the list is still the saw's work | Garry to decide: accept, or keep the replacement on the saw side only (Coder, next pull request) |
+| sawstores vs2-attack "C1 …" (Low) and its repeat in c8 | An office page that has not yet loaded another PC's ON HOLD still says "It shows on Saw and Stores now" when Send is pressed. Wording only; the list correctly does not show until the hold is released | Coder, when convenient |
+| stage3 c8-sawstores-v2 "[v2] vs1-dayone …" (flaky) | The Tester's own day-one count test sometimes counts before the line ticks have loaded when run inside c8; passes 5 / 5 run alone | Tester to make the test wait for the ticks |

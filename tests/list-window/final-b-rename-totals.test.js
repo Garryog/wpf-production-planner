@@ -5,6 +5,7 @@
 // (holdBookHTML + "ARRIVED — RELEASE ALL"), and for a renamed FITTING the combined fittings table and the stores sheet.
 // Fake Supabase only. Run: node tests/list-window/final-b-rename-totals.test.js
 const L = require('./lw.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { X, D, sleep, rec, closeAll, asks, setv, rows, linesOf, save, err } = L;
 const type = (p, sel, v) => p.evaluate(({ sel, v }) => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const e = o.querySelector(sel); if (!e) return 'no ' + sel; e.value = v; e.dispatchEvent(new Event('input')); return 'ok'; }, { sel, v });
 const press = (p, sel) => p.evaluate(sel => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const e = o.querySelector(sel); if (!e) return 'no ' + sel; e.click(); return 'ok'; }, sel);
@@ -18,7 +19,7 @@ const LINES = [['hdr', 'Carcass', ''], ['saw', 'Side', '2', 720, 560, 'MFC White
   try {
     const row = X.v2Row();
     row.orders.push(X.H.order({ wo: 'WO-9', customer: 'Aderrig Homes', floor: 'GF', unit: '19', title: 'HOUSE 9', dueDate: '2026-10-22', origDueDate: '2026-10-22' }));
-    const S = X.makeServer(row, { lines: LINES });
+    const S = X.makeServer(bookRow(row), { lines: LINES });
     X.F3.seedList(S, 'L2', { wos: ['WO-2'], name: 'House 2', lines: LINES });
     X.F3.seedList(S, 'L3', { wos: ['WO-9'], name: 'House 9', lines: LINES });
     ['L1', 'L2', 'L3'].forEach(id => D.update(S.db, 'lists', D.find(S.db, 'lists', id), { locked: true, rev: 1 }));

@@ -35,10 +35,12 @@ const who = async p => { if (await p.$('#pick-other')) { await p.fill('#pick-oth
     const r = await A.page.evaluate(async () => { const o = DB.orders.find(x => x.wo === 'WO-B1');
       showTab('d'); delTab = '0'; render(); await new Promise(r => setTimeout(r, 100));
       return { delv: o.delv, veh: o.delVeh, day: o.delDay, deliv: o.delDelivAt || '', by: o.delivBy || '', done: o.delDone, on: delOnPage(o), stage: dStage(o),
-        where: [...document.querySelectorAll('.dchip[data-dw="WO-B1"]')].map(c => c.closest('[data-cell]') ? 'grid' : 'pool'), n: DB.orders.length }; });
+        where: [...document.querySelectorAll('.dchip[data-dw="WO-B1"]')].map(c => c.closest('[data-cell]') ? 'grid' : 'pool'), n: DB.orders.length, close: closeWeekJobs(thisWk()).some(x => x.wo === 'WO-B1'), shipped: delIsShipped(o) }; });
     const srvB1 = S.row.orders.find(o => o.wo === 'WO-B1');
     rec('A: after Close week the closing PC saved van/day cleared for B1', aRow.delVeh === '' && aRow.delDay === '', JSON.stringify({ v: aRow.delVeh, d: aRow.delDay }));
     rec('A: the stale phone\'s DELIVERED (Dan) survives the merge in the database — not lost', !!(srvB1 && srvB1.delDelivAt && srvB1.delivBy === 'Dan'), JSON.stringify(srvB1 && { v: srvB1.delVeh, d: srvB1.delDay, dl: srvB1.delDelivAt, by: srvB1.delivBy }));
+    // re-pointed (Coder, Garry 4 Dec): B1 is shipped, so it is hidden even though delivered — the next Close week still files it
+    rec('A: delivered and shipped → not shown on Deliveries, but the next Close week files it — not lost', r.stage === 'deliv' && r.shipped && !r.on && !r.where.length && r.close, JSON.stringify(r));
     /* re-pointed (H1, Garry 7 Dec): a shipped job delivered but NOT on a van is hidden from Deliveries now. What this check protects
        is "not lost from sight": it shows ✓ Delivered on the 📦 Shipped tab, and the next Close week still files it in 📚 Past weeks (once). */
     const sh = await A.page.evaluate(async () => { showTab('h'); render(); await new Promise(r => setTimeout(r, 120));
