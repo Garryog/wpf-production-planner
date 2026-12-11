@@ -441,6 +441,8 @@ end $$;
 grant execute on function save_list_revision(jsonb,jsonb,int,text,text) to anon, authenticated, service_role;
 commit;
 notify pgrst, 'reload schema';
+```
+
 ## 2026-11-11 — Merged P-numbers stay merged — PENDING, NOT YET RUN — Garry runs this with (or after) the PM sequence block, BEFORE merging `feature/project-details-v2`
 
 **Why (plain English):** when a Cienapps import folds a planner P-number into its real work order (L4b), the P-number leaves the job
@@ -2319,3 +2321,105 @@ end $$;
 **Rollback order (important):** if the website ever has to go back to the old version, FIRST undo this guard (run the original Stage 1 `production_planner_bump` function above again), THEN put main back. The other way round, no screen can save.
 
 Note: Stage 4 tightens the anon grants and policies above (the app will stop having open delete access).
+
+---
+
+## 2026-11-30 — Health 30 Nov — fix "mutable search path" on 31 functions (replaces the 16 Nov block) — PENDING, NOT YET RUN — low priority, Garry decides
+
+**Why (plain English):** the Supabase security advisor (**Advisors → Security**) shows the warning "Function Search Path Mutable"
+on 31 of our database functions. It means each function looks tables up by name wherever the database is told to look at that
+moment. Pinning every one of them to our own `public` tables closes a small loophole and clears the warning. The app does not change.
+
+**This replaces the 16 Nov block.** The earlier fix (branch `health/2026-11-16-function-search-path`) covered only 14 of the 31 and
+named each function with its exact settings. Those settings can change — the 18 Nov block above swaps `save_list_revision`'s
+5-setting version for a 6-setting one — and a line naming the old version would then fail. That branch does **not** need merging.
+This block instead looks each function up by name in the database, so it finds whatever version is there at the time.
+
+**What it changes:** only one setting (the "search path") on up to 31 existing functions, all versions of each name.
+- No table, no column, no data is touched, and the app does not change.
+- No new table, so no GRANT lines are needed. The functions keep their existing grants.
+- Safe to run while planner screens are open: saves carry on as normal.
+- Safe to run twice: a function that already has a search path is skipped. A name that isn't in the database (for example a
+  pending block that hasn't been run yet) is simply skipped too, never an error.
+- At the end it shows a line like `search path pinned on 31 function(s); 0 already had one; not found: (none)`.
+
+**When: run it LAST** — after any other pending blocks in this file (18 Nov guard, Project details, PM sequence, Merged
+P-numbers, Old-screen guard v2, Stores dockets …), **or run it again after them**. Whenever a block re-creates one of these
+functions (`create or replace function …`), that function loses the setting again and the advisor warning comes back for it.
+Running this block again fixes that; it only touches the functions that need it.
+
+**One small side effect:** PM sequence uploads may run a little slower (the Tester measured a 1,000-line upload at 0.9 s before
+and 2 s after), with identical results.
+
+### Steps for Garry
+1. Supabase → **SQL Editor** → New query → paste the first grey box → **Run**. Read the NOTICE line at the bottom. The SQL Editor
+   may not show NOTICE lines — if none shows, go straight to step 2 (the check box).
+2. Paste the second grey box (the check) → **Run**. It should say **"No rows returned"**. If it lists any functions, send a screenshot.
+3. **Advisors → Security** → refresh: the "Function Search Path Mutable" warnings for these 31 are gone.
+4. On the planner: make one change on the Capacity Board and see it say Saved; tick one line on a cutting list (saw or stores)
+   and see the tick stay after a refresh.
+
+```sql
+-- PIN THE SEARCH PATH ON 31 FUNCTIONS (Health 30 Nov). Safe to run twice. Touches no data.
+do $$
+declare
+  names text[] := array['production_planner_bump','lists_touch','pm_key','pm_no_clash','lists_switch_on','apply_line_changes',
+    'lists_one_per_wo','lists_one_replacement','list_attach','list_set_done','save_list_revision','production_planner_keep_switch',
+    'snags_to_list','snag_line_done','pspec_rules','psi_tbc','psi_rules','seq_txt','seq_key_norm','seq_key_odd','seq_key_txt',
+    'seq_key_txtd','seq_key_code2','seq_key_code','seq_floor_key','seq_unit_key','seq_house_key','seq_line_key','ps_rules',
+    'sr_rules','sp_rules'];
+  p record; done int := 0; had int := 0; missing text;
+begin
+  for p in select f.oid, f.proconfig from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+           where s.nspname = 'public' and f.prokind = 'f' and f.proname = any(names) order by f.proname, f.oid loop
+    if exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%') then
+      had := had + 1;
+    else
+      execute format('alter function %s set search_path = public, pg_temp', p.oid::regprocedure);
+      done := done + 1;
+    end if;
+  end loop;
+  select string_agg(w, ', ' order by w) into missing from unnest(names) w
+   where not exists (select 1 from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+                     where s.nspname = 'public' and f.prokind = 'f' and f.proname = w);
+  raise notice 'search path pinned on % function(s); % already had one; not found: %', done, had, coalesce(missing, '(none)');
+end $$;
+```
+
+**Check (read-only — should return no rows):**
+```sql
+-- CHECK: any of the 31 functions still WITHOUT a search path. Expected: no rows.
+select f.proname as function_name, pg_get_function_identity_arguments(f.oid) as settings
+from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+where s.nspname = 'public' and f.prokind = 'f'
+  and f.proname = any(array['production_planner_bump','lists_touch','pm_key','pm_no_clash','lists_switch_on','apply_line_changes',
+    'lists_one_per_wo','lists_one_replacement','list_attach','list_set_done','save_list_revision','production_planner_keep_switch',
+    'snags_to_list','snag_line_done','pspec_rules','psi_tbc','psi_rules','seq_txt','seq_key_norm','seq_key_odd','seq_key_txt',
+    'seq_key_txtd','seq_key_code2','seq_key_code','seq_floor_key','seq_unit_key','seq_house_key','seq_line_key','ps_rules',
+    'sr_rules','sp_rules'])
+  and not exists (select 1 from unnest(coalesce(f.proconfig, '{}'::text[])) c where c like 'search_path=%')
+order by 1, 2;
+```
+
+**Undo (only if ever needed):** puts the 31 functions back the way they were (no pinned search path). It only resets the exact
+setting this block adds (`public, pg_temp`), so a function that already had its own search path before is left alone. Safe to run twice.
+```sql
+-- UNDO THE 30 NOV SEARCH PATH FIX. Safe to run twice. Touches no data.
+do $$
+declare
+  names text[] := array['production_planner_bump','lists_touch','pm_key','pm_no_clash','lists_switch_on','apply_line_changes',
+    'lists_one_per_wo','lists_one_replacement','list_attach','list_set_done','save_list_revision','production_planner_keep_switch',
+    'snags_to_list','snag_line_done','pspec_rules','psi_tbc','psi_rules','seq_txt','seq_key_norm','seq_key_odd','seq_key_txt',
+    'seq_key_txtd','seq_key_code2','seq_key_code','seq_floor_key','seq_unit_key','seq_house_key','seq_line_key','ps_rules',
+    'sr_rules','sp_rules'];
+  p record; done int := 0;
+begin
+  for p in select f.oid from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+           where s.nspname = 'public' and f.prokind = 'f' and f.proname = any(names)
+             and 'search_path=public, pg_temp' = any(coalesce(f.proconfig, '{}'::text[])) order by f.proname, f.oid loop
+    execute format('alter function %s reset search_path', p.oid::regprocedure);
+    done := done + 1;
+  end loop;
+  raise notice 'search path reset on % function(s)', done;
+end $$;
+```
