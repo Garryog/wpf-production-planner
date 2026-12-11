@@ -655,4 +655,21 @@ Decisions as built:
   Deliveries branch (health/2026-12-07-delivered-off-deliveries) and goes live after it; the Clear All removal goes last.
 - **(Garry 8 Dec) Cutting Lists count:** **"need to count every work order that needs a list. as the jobs are shipped the requirement
   for list drops off also"** — the count stays as it is: every live job without a list; shipped jobs already drop off. No change.
+- **(Garry 11 Dec)** "each customer project need a sequence starting at one this number follows the work order every where until
+  shipped then it fall off and on to shipped list. bough in jobs treated the same way as every other work order" · History column:
+  **"label enough"** · PM approval: **"drop the approval for now. will bring back later"** · older pull requests: **"ok close. need
+  the features from them in new pull request"**. Built (round 3, docs/PLAN-seq-number-everywhere.md "Round 3"):
+  - This branch now sits on PR #29 (main + Saw/Stores only when on a van or sent); the number shows on #29's cards and prints.
+  - PR #22 merged in: PMs change the sequence and dates directly, also inside the 🔒 window — a reason is asked and the change is
+    logged; Settings tick "PMs must ask the Production Manager to change jobs inside the fixed window" (Admin PIN, **OFF**) brings
+    the requests back later. Progress = real planner step + Deliveries status + list status; floor / unit / title from the job;
+    Build shows the board week. #22's own renumbering dropped (one rule: the number on every page). PR #21: nothing missing.
+  - Bought-in / coded WOs: numbered like any other job when they are a job of their own; folded into the main WO = the main WO's number.
+  - History column stays "Row position".
+  - Go-live: the 1 open sequence request from 27 Nov is NOT cleared by the code — with the tick off it stays on the Production
+    Manager's "✋ Requests" tab until he approves / refuses it or the PM withdraws it; until then its jobs can't be changed directly.
+  - **Open for Garry:** (1) a job whose customer is not linked to a project still has no number (also: on-hold jobs, hand jobs,
+    a WO the PM took out of the sequence, and while the sequence is off) — numbering such a job by its customer name is possible
+    (screen only) but needs his yes; (2) the PM table keeps "Show shipped (n)" (this branch, 7 Dec) although 27 Nov said "no show
+    finished link" — shipped rows are hidden by default, never numbered.
 
