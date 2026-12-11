@@ -5091,7 +5091,9 @@ function seqRowsAll(pid){return seqRows(pid);}
 const seqWoK=w=>String(w||'').normalize('NFKC').trim().toUpperCase();
 // (round 5) the CUSTOMER RUN key only: projForCust's reading (sgNorm + phase words) with accents folded to their base letter first
 // ("Ó Néill Homes" = "O Neill Homes", "Séan Ltd" ≠ "Sían Ltd"); '' = no letters or digits (blank, "-", "???"). projForCust unchanged.
-const seqCustK=c=>sgPh(sgNorm(String(c==null?'':c).normalize('NFD').replace(/[\u0300-\u036f]/g,'')));
+// (round 6) letters with no combining mark folded too (Ł→L, ß→ss, Æ→AE …); no letters / digits BEFORE "&" → "and" = blank ("&" alone = no customer)
+const SEQ_CK_MAP={'Ł':'L','ł':'l','Ø':'O','ø':'o','Đ':'D','đ':'d','ß':'ss','Æ':'AE','æ':'ae','Œ':'OE','œ':'oe'};
+const seqCustK=c=>{const s=String(c==null?'':c).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[ŁłØøĐđßÆæŒœ]/g,x=>SEQ_CK_MAP[x]);return /[a-z0-9]/i.test(s)?sgPh(sgNorm(s)):'';};
 // (Manager condition 3) one WO → job map and one WO → live row map per redraw: built on first use, dropped at the end of the
 // current task, so a page of 300 rows never scans every job per row
 const SEQ_M={jobs:null,rows:null};
