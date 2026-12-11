@@ -5131,6 +5131,8 @@ function seqNoTip(x){return 'Project sequence '+x.n+' of '+x.of+(x.project?' · 
 function seqBadge(w){const x=seqNoOf(w);return x?`<span class="seq-no" title="${escA(seqNoTip(x))}">#${x.n}</span>`:'';}
 function seqNoTxt(w){const x=seqNoOf(w);return x?'#'+x.n:'';} // prints
 // a sequence row's number as shown in the PM table ("#4"), or why it has none (round 2 M2: toasts / previews say the # shown, not raw positions)
+// the rows that carry a number, in order — "under row #n" on the upload = under the row shown as #n (shipped / on-hold rows have none)
+function seqNoRows(pid){const M=seqNoMap();return seqRows(pid).filter(r=>(M.row.get(r.id)||{}).n);}
 function seqRowNoTxt(id){const x=seqNoMap().row.get(id)||{};return x.n?'#'+x.n:x.st==='hold'?'(on hold — not numbered)':x.st==='shipped'?'(shipped — not numbered)':'';}
 // prints (Garry 7 Dec): a WO with its number ("WO-12 #3"), and "Printed Mon 7 Dec 2026 14:05 by Ann" — only while the sequence is on
 function prWo(w,E){const n=seqNoTxt(w);return E(woPTxt(w))+(n?' <b>'+n+'</b>':'');}
@@ -5610,7 +5612,7 @@ function seqReqDoneMsg(x){if(!x||x.status==='open')return false;toast('Already '
 function seqReqBy(q,by){return(q.asked_by||'PM')+' (approved by '+by+')';}
 // what approving NOW would do, on today's data (pure — nothing written)
 function seqReqNow(q){
-  if(q.kind==='move'){const rows=seqRows(q.project_id),at=((q.change||{}).ids||[]).map(id=>rows.findIndex(r=>r.id===id)+1).filter(n=>n>0);
+  if(q.kind==='move'){const M=seqNoMap(),at=((q.change||{}).ids||[]).map(id=>(M.row.get(id)||{}).n||0).filter(n=>n>0); // the # shown; a shipped / on-hold row has none
     return{line:at.length?'now at #'+at.join(', #'):'the rows are no longer in the sequence',since:[]};}
   const per=(q.change||{}).per||{},wos=Object.keys(per),rs=moveDates(wos,{per},{},'',{src:'pmseq',frozenDays:seqFixedDays()}).rows;
   const since=((q.preview||{}).rows||[]).filter(x=>{const o=dmFind(x.wo);return o&&((o.dueDate||'')!==(x.from||'')||(o.delivDate||'')!==(x.dFrom||''));})
@@ -5630,7 +5632,7 @@ async function seqReqApplyDate(q,by){
 async function seqReqApplyMove(q,by){
   const pid=q.project_id,c=q.change||{};
   for(let k=0;k<2;k++){
-    await seqFresh(pid);const rows=seqRows(pid),ids=(c.ids||[]).filter(id=>rows.some(r=>r.id===id));
+    await seqFresh(pid);const rows=seqRows(pid).filter(r=>!seqDone(seqJob(r))),ids=(c.ids||[]).filter(id=>rows.some(r=>r.id===id)); // (PR #22) a row whose job has shipped since is no longer in the sequence — never moved, never the anchor
     if(!ids.length)return{kind:'move',ok:false,err:'the rows are no longer in the sequence'};
     const rest=rows.filter(r=>!ids.includes(r.id));let after=c.after&&rest.some(r=>r.id===c.after)?c.after:null;
     if(c.after&&!after){const i=Math.max(0,Math.min((+c.to||1)-1,rest.length));after=i?rest[i-1].id:null;} // its anchor went: the same position number
@@ -5958,9 +5960,10 @@ function seqUpPreview(pid,fname,res,redraw){
   const st={start:!!jobs.length,force:new Set(),busy:false};
   const ov=lsDlg(`<div id="squ"></div>`,720);ov.classList.add('squ-dlg');const $=s=>ov.querySelector(s);
   const lst=(a,f)=>a.slice(0,SEQ_UP_MAX).map(f).join('')+(a.length>SEQ_UP_MAX?`<div class="squ-l squ-more">…and ${a.length-SEQ_UP_MAX} more</div>`:'');
-  const rowLbl=r=>{const i=seqRows(pid).findIndex(x=>x.id===r.id);return (i>=0?'row '+(seqRowNoTxt(r.id)||'(no number)'):'a Start row')+' '+(r.wo?r.wo:'⏳ no WO yet')+(r.wo?'':' · '+seqLineLbl(r));};
+  const rowLbl=r=>{const i=seqRows(pid).findIndex(x=>x.id===r.id);if(i>=0&&r.wo&&(seqNoMap().row.get(r.id)||{}).st==='shipped')return 'shipped — '+r.wo; // (PR #22) a shipped row still holds its line (never re-added)
+    return (i>=0?'row '+(seqRowNoTxt(r.id)||'(no number)'):'a Start row')+' '+(r.wo?r.wo:'⏳ no WO yet')+(r.wo?'':' · '+seqLineLbl(r));};
   const draw=()=>{
-    const v=seqClaimPreview(pid,res.lines,st.start?seqStartRows(jobs):null),send=v.add.length+v.unsure.filter(u=>st.force.has(u.L)).length,cur=seqRows(pid);
+    const v=seqClaimPreview(pid,res.lines,st.start?seqStartRows(jobs):null),send=v.add.length+v.unsure.filter(u=>st.force.has(u.L)).length,cur=seqNoRows(pid);
     const ln=L=>`<span class="squ-n">line ${+L.line_no}</span> <b>${escA(seqLineLbl(L))}</b>${L.descr&&L.name?` <span class="seq-grey">${escA(L.descr)}</span>`:''}${L.children&&L.children.length?` <span class="squ-ch" title="${escA(L.children.map(c=>[c.qty,c.product,c.name].filter(x=>x!=null&&x!=='').join(' ')).join(' · '))}">+ ${L.children.length} child item${L.children.length!==1?'s':''} (info)</span>`:''}${(L.warn||[]).map(w=>`<div class="squ-w">⚠ ${escA(w)}</div>`).join('')}`;
     $('#squ').innerHTML=`<div style="font-weight:800;color:#14335c;font-size:16px;margin-bottom:2px">⬆ Cienapps upload file → ${escA(lsProjName(pid))}</div>
       <div class="squ-sub">${escA(fname)} · ${res.lines.length} line${res.lines.length!==1?'s':''}${res.hdr?'':' (no header row — read as the standard 27 columns)'}. Check the project is right — nothing is saved until you press Save.</div>
@@ -5985,7 +5988,7 @@ async function seqUpSave(pid,x,ov,redraw){
   if(st.busy||!seqCanEdit(pid))return;
   const lines=v.add.concat(v.unsure.filter(u=>st.force.has(u.L)).map(u=>u.L)).sort((a,b)=>a.line_no-b.line_no),send=lines.map(L=>byLine.get(L));if(!send.length)return;
   let after=null;const pos=ov.querySelector('input[name="squ-pos"]:checked');
-  if(pos&&pos.value==='at'){const cur=seqRows(pid),n=parseInt(($('#squ-at')||{}).value,10);if(!(n>=1&&n<=cur.length)){msg('Type a row number from 1 to '+cur.length);return;}after=cur[n-1].id;}
+  if(pos&&pos.value==='at'){const cur=seqNoRows(pid),n=parseInt(($('#squ-at')||{}).value,10);if(!(n>=1&&n<=cur.length)){msg('Type a row number from 1 to '+cur.length);return;}after=cur[n-1].id;}
   st.busy=true;SEQ_DLG.busy=true;const ok=$('#squ-ok');if(ok){ok.disabled=true;ok.textContent='Saving…';}
   const by=lqBy('');let started=0;
   try{
@@ -6231,8 +6234,8 @@ document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.targ
 function seqNudges(){
   const today=todayLocal(),old=addDayISO(today,-7*seqWaitWks()),n={nodate:0,past:0,wait:0,waitOld:0,place:0,conf:0},by={};
   const mine=pmMineAny(); /*attack8 5b: the nudges are about HIS projects, even with "All projects" ticked*/
-  lsProjects().filter(p=>mine?pmMine(p.id):pmShows(p.id)).forEach(p=>seqRows(p.id).forEach(r=>{const o=seqJob(r),d=seqRowDate(r,o),done=seqDone(o);let hit=false; // seqRows = every live row: a finished (woFinished) job is never nagged
-    if(!d&&!done){n.nodate++;hit=true;}else if(d&&d<today&&!done){n.past++;hit=true;}
+  lsProjects().filter(p=>mine?pmMine(p.id):pmShows(p.id)).forEach(p=>seqRows(p.id).forEach(r=>{const o=seqJob(r),d=seqRowDate(r,o);if(seqDone(o))return;let hit=false; // seqRows = every live row: a finished (woFinished) job is never nagged (PR #22)
+    if(!d){n.nodate++;hit=true;}else if(d<today){n.past++;hit=true;}
     if(!r.wo){n.wait++;hit=true;if(seqWaitOld(r))n.waitOld++; /*attack12b L1: the same Irish-local-date rule as the ⏳ flag*/}
     if(r.is_new){n.place++;hit=true;}
     if(hit)by[p.id]=(by[p.id]||0)+1;}));
