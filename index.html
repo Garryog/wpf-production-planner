@@ -6024,7 +6024,8 @@ async function seqUpSave(pid,x,ov,redraw){
   }finally{SEQ_DLG.busy=false;if(redraw)redraw();}
 }
 /* ---------- B10 matching: Cienapps WOs take over the waiting rows. Worked out from what is on screen each time (nothing stored).
-   A job counts when it is a live, not-shipped Cienapps WO (never a P-number) of the project with no sequence row of its own.
+   A job counts when it is a live, not-shipped WO of the project with no sequence row of its own (a P-number too since 11 Dec —
+   offered to a person only, never matched automatically).
    Its possible rows: waiting rows of the same project and kind whose house the key does not call "different". A Floor / Unit
    "Multiple" / "Various" / "All" counts as blank (so at best "not sure"). CERTAIN = every possible row is "same" and they are
    one row or identical lines, and no other WO wants any of them — identical lines are taken in position order, one WO each (WOs
@@ -6039,7 +6040,7 @@ function seqWoGone(){const m=new Map();LST.sq.forEach(r=>{if(r.state!=='removed'
 var SEQ_NR=null; // var: seqMapsDrop (earlier in the file) may clear it
 function seqJobsNoRow(pid){
   if(!SEQ_NR){SEQ_NR=new Map();const gone=seqWoGone();
-    DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||pIsP(o.wo)||seqDone(o)||seqWoRow(o.wo))return;
+    DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||seqDone(o)||seqWoRow(o.wo))return; // (Garry 11 Dec: all jobs treated the same) P-numbers too — seqWOPlan never matches them on its own
       const p=keyProj(o);if(!p||(gone.get(p)&&gone.get(p).has(seqWoK(o.wo))))return;if(!SEQ_NR.has(p))SEQ_NR.set(p,[]);SEQ_NR.get(p).push(o);});
     setTimeout(()=>{SEQ_NR=null;},0);}
   return(SEQ_NR.get(pid)||[]).slice();
@@ -6071,10 +6072,13 @@ function seqWOCands(o,wait){
 function seqNameOk(o,r){const t=keyTxt(o&&o.title),n=keyTxt(r.name||r.descr||'');return !t||!n||t===n;}
 function seqWOPlan(pid){
   const rows=seqRows(pid),wait=rows.filter(r=>r.state==='waiting'&&!r.wo),pos=new Map(rows.map((r,i)=>[r.id,i]));
-  const jobs=seqJobsNoRow(pid).sort(woCmp).map(o=>({o,c:seqWOCands(o,wait),auto:null,noH:seqNoHouse(o)})),want=new Map();
+  /* (round 4, Garry 11 Dec) a P-number is offered under To place / confirm like any job, but only a PERSON places it (B10 Q6: a
+     P-number never takes a waiting row on its own — the waiting row is for the Cienapps WO; the L4b merge hands a P-number's row to
+     its WO), and it never stops a Cienapps WO's certain match (pP: not in "want") */
+  const jobs=seqJobsNoRow(pid).sort(woCmp).map(o=>({o,c:seqWOCands(o,wait),auto:null,noH:seqNoHouse(o),pP:pIsP(o.wo)})),want=new Map();
   const hc=j=>j.c.filter(x=>!seqRowNoHouse(x.r)); // the candidates that have a house
-  jobs.forEach(j=>{if(j.noH)return;hc(j).forEach(x=>{if(!want.has(x.r.id))want.set(x.r.id,[]);want.get(x.r.id).push(j);});});
-  const clean=j=>{const c=hc(j);return !j.noH&&c.length&&c.every(x=>x.m==='same'&&seqNameOk(j.o,x.r))&&(c.length===1||c.every(x=>seqLk(x.r)!=null&&seqLk(x.r)===seqLk(c[0].r)));};
+  jobs.forEach(j=>{if(j.noH||j.pP)return;hc(j).forEach(x=>{if(!want.has(x.r.id))want.set(x.r.id,[]);want.get(x.r.id).push(j);});});
+  const clean=j=>{const c=hc(j);return !j.noH&&!j.pP&&c.length&&c.every(x=>x.m==='same'&&seqNameOk(j.o,x.r))&&(c.length===1||c.every(x=>seqLk(x.r)!=null&&seqLk(x.r)===seqLk(c[0].r)));};
   const groups=new Map();jobs.filter(clean).forEach(j=>{const s=hc(j).map(x=>x.r.id).sort().join(',');if(!groups.has(s))groups.set(s,[]);groups.get(s).push(j);});
   groups.forEach((js,s)=>{const ids=s.split(','),rs=ids.map(id=>wait.find(r=>r.id===id)).sort((a,b)=>pos.get(a.id)-pos.get(b.id));
     if(ids.some(id=>want.get(id).some(j=>!js.includes(j)))||js.length>rs.length)return; // another WO wants one of these rows / more WOs than rows
