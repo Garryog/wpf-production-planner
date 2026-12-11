@@ -2861,11 +2861,11 @@ function delivNotShipped(o){return !!o&&DB.orders.includes(o)&&!o.manual&&!isShi
 function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)!=='deliv'&&delIsShipped(o);}
 /* Garry 11 Dec (F1, "stay on drivers phone. the drivers will be bad at ticking at the start we cannot lose the office update to
    shipped"): a SHIPPED job still booked on a van + day (tagged; the booking is kept while hidden, until 🔒 Close week clears it) —
-   any stage, ticked or not. It stays OFF the office's Deliveries (pool, vans, floor, prints, counts — delAll never holds it); only the
+   any stage, ticked or not — booked in or before the week it shipped (a later week's booking is a leftover, as on 1 Dec). It stays OFF the office's Deliveries (pool, vans, floor, prints, counts — delAll never holds it); only the
    driver's run (renderDriver) shows it, marked 📦 SHIPPED, so he can still tick ON VAN / DELIVERED / ALL DELIVERED with his name and
    time. His tick never changes the shipped status (step, shippedAt, 📦 Shipped tab stay). Close week files it as delivered by him.
    The scorecard counts it too (liveWeekJobs). Display only — nothing stored. */
-function delShipBooked(o){return !!o&&!o.manual&&DB.orders.includes(o)&&!!o.delv&&!!o.delVeh&&!!o.delDay&&delIsShipped(o);}
+function delShipBooked(o){return !!o&&!o.manual&&DB.orders.includes(o)&&!!o.delv&&!!o.delVeh&&!!o.delDay&&delIsShipped(o)&&slotWk(o)<=delShipWk(o);} // booked in (or before) the week it shipped (Tester round 1, 1 Dec): a later booking is a leftover — never on the phone
 /* Planner overrides an import respects until the Cienapps step moves beyond the step they were made at:
    delvOverride — untagged from delivery by hand (stops the 7/8 auto-tag); completeOverride — "Undo complete" (stops 11 re-completing). */
 // health 10 Dec: was the job on Deliveries when THIS hold took it off? (holdDelAt missing = saved before 10 Dec: trust holdDel)
