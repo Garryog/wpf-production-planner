@@ -19,6 +19,6 @@ for f in stage3 check guard restore undo; do [ -s "$OUT/$f.sql" ] || { echo "cou
 if [ "$(id -u)" = 0 ]; then RUN(){ su postgres -c "$*"; }; else RUN(){ bash -c "$*"; }; fi
 RUN "dropdb --if-exists $DB" && RUN "createdb -E UTF8 -T template0 $DB"
 chmod -R a+rX "$OUT"
-RUN "psql -X -q -v ON_ERROR_STOP=1 -d $DB -v dir=$OUT -f $(pwd)/tests/sql/list-guard.sql"
+RUN "psql -X -q -v ON_ERROR_STOP=1 -d $DB -v dir=$OUT" < tests/sql/list-guard.sql  # fed on stdin: the postgres user may not be able to read the checkout
 RUN "dropdb $DB"
 rm -rf "$OUT"

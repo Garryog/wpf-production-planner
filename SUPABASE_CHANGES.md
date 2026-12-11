@@ -443,7 +443,7 @@ commit;
 notify pgrst, 'reload schema';
 ```
 
-## 2026-11-11 — Merged P-numbers stay merged — PENDING, NOT YET RUN — Garry runs this with (or after) the PM sequence block, BEFORE merging `feature/project-details-v2`
+## 2026-11-11 — Merged P-numbers stay merged — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **Why (plain English):** when a Cienapps import folds a planner P-number into its real work order (L4b), the P-number leaves the job
 list and is remembered in the planner settings (`pMerged`). The new code never lets it come back, even from a screen that was not
@@ -489,7 +489,7 @@ Checked twice on a throwaway Postgres (orders/settings as jsonb and as json): `t
 
 ---
 
-## 2026-11-10 — PM sequence & pre-production (Job B part 2) — PENDING, NOT YET RUN — Garry runs this AFTER the Stage 3 and Project details blocks and BEFORE merging `feature/project-details-v2`
+## 2026-11-10 — PM sequence & pre-production (Job B part 2) — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Adds **one or more Project Managers** (a project can have two or three — Garry, 10 Nov) and the optional **date rules**
@@ -1166,7 +1166,7 @@ refused this screen because it is out of date. Refresh the page" when refused (`
 
 ---
 
-## 2026-11-11 — Project details (spec sheets) — PENDING, NOT YET RUN — Garry runs this AFTER the Stage 3 block and BEFORE merging `feature/project-details-v2` (carried over from `feature/project-details`, 11 Nov)
+## 2026-11-11 — Project details (spec sheets) — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Makes a new table `project_specs`: a project's named spec sheets. A project can have several (Garry, 11 Nov), e.g.
@@ -1346,7 +1346,7 @@ grant usage, select on sequence project_events_id_seq to service_role;
 
 ---
 
-## 2026-11-04 — Photo of a list (Storage bucket `list-photos`) — PENDING, NOT YET RUN — Garry runs this BEFORE merging `feature/stores-dockets`
+## 2026-11-04 — Photo of a list (Storage bucket `list-photos`) — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Makes a new photo store (a Storage "bucket") called `list-photos`, the same kind as the drivers' `pod` proof-of-delivery photos. The office puts a photo (or PDF) of a paper cutting list there with "📷 Attach photo of list"; the saw and stores open it.
@@ -1964,7 +1964,7 @@ create trigger list_lines_snag after update of status on list_lines for each row
 
 ---
 
-## 2026-11-04 — Stores dockets + "Items sent" — PENDING, NOT YET RUN — Garry runs this AFTER the Stage 3 block above and BEFORE merging `feature/stores-dockets`
+## 2026-11-04 — Stores dockets + "Items sent" — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Adds a **Site address** to each project (`projects.site_address`). It is the default "deliver to" address on that project's dockets; each docket can change it.
