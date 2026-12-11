@@ -567,3 +567,12 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   1. Driver mid-run: a loaded job set to step 9 (by hand or by an import) vanishes from the driver's phone within 2 minutes, he cannot tick it and the delivery gets no who / when (Close week files it "shipped — not ticked"). Should a shipped job that is already loaded or on the road stay on the driver's phone only, marked 📦, until he ticks it or the week is closed? (Manager recommends yes.) Until then: don't set step 9 or run a Cienapps import while vans are out.
   2. Scorecard: shipped jobs drop out of "on time this week" while the week is open, and a shipped-not-ticked job counts as late after Close week. Should a job Cienapps says is shipped count as delivered on time? (Manager recommends yes.)
   3. Items to follow: a shipped job's "waiting on material" rows on a list with no other live job now show nowhere (data kept). Should such a list stay on Saw / Stores for its waiting rows only? (Manager recommends yes.) Live check 10 Dec (read-only): no live job is in this state — the only waiting rows are the two October example lists L201 / L203.
+
+### Supabase SQL still to run (Garry 11 Dec 2026)
+- **(Garry 11 Dec) "22. yes"** — the nightly server backup (pg_cron job `planner-nightly-backup`, 00:20 UTC, SUPABASE_CHANGES.md
+  23 Nov section) is approved. **"23. yes"** — one step-by-step for the SQL still to run: `docs/SUPABASE-STEPS-2026-12.md`
+  (branch health/2026-12-11-supabase-steps). Order: 1. 18 Nov empty-save guard, 2. nightly backup (switch on pg_cron first),
+  3. 30 Nov search-path tidy-up LAST (the guard re-makes `save_list_revision`). Garry runs it himself; nothing run on live by Claude.
+- Five SUPABASE_CHANGES.md sections confirmed run on live 7–11 Dec and relabelled ALREADY RUN (Merged P-numbers, PM sequence,
+  Project details, Photo bucket, Stores dockets). Which old-screen guard (3 Nov or v2) is live is not known from the files — the
+  guide gives a read-only check.

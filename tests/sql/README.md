@@ -69,3 +69,14 @@ made function; `create or replace` clears the setting and a re-run fixes it; Und
 works again after Undo even with an empty search path; and each NOTICE line gives the right counts.
 
 Expected last lines: `ALL SEARCH PATH CHECKS PASSED` then `PASS N1 the NOTICE lines say what each run did`.
+
+## run-steps-2026-12.sh — 11 Dec: the three pending steps in Garry's order
+
+Run: `tests/sql/run-steps-2026-12.sh` (same needs as above; makes `wpf_steps_2026_12`, drops it again). Builds a database the way
+live is on 11 Dec (Stage 1, Stage 3, Stores dockets, Project details, PM sequence, Merged P-numbers, Old-screen guard 3 Nov then v2 —
+boxes cut word for word), then runs `docs/SUPABASE-STEPS-2026-12.md` in order: the 18 Nov guard (check before/after, box sent as ONE
+query string, twice), the 23 Nov nightly backup (pg_cron stand-in, job run once), the 30 Nov search-path fix LAST (must say
+`pinned on 31 function(s); 0 already had one; not found: (none)`, check box empty, run again changes nothing). Then as anon with a
+caller path that leaves out `public`: a new list and a 5-setting edit, an empty save refused, a `p_empty_ok` save with its history
+line, a planner save; the nightly job after the pin; the guard's Undo + the fix again pins just that one; the backup Undo keeps
+every backup. Expected last line: `ALL 11 DEC STEPS CHECKS PASSED`.
