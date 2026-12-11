@@ -13043,7 +13043,7 @@ function applyImport(plan){
     if(V2()&&plan.pmDec&&Object.keys(plan.pmDec).length)PMERGE_RUN=pMergeAll(plan.pmDec,(plan.newOrders||[]).map(o=>woKey(o.wo))); /*L4b*/
     if(V2())CODEFOLD_RUN=Promise.resolve(plan.pmDec&&Object.keys(plan.pmDec).length?PMERGE_RUN:null).catch(()=>{}).then(()=>codeFoldAll()).catch(e=>{console.warn('Coded work orders: '+(e&&e.message));return[];}); /*cf26: after the P-number merges*/
     if(V2()&&seqVis()){const pmr=CODEFOLD_RUN; /*B10 (cf26: after the coded jobs are folded too): after the P-number merge, the WOs take over their waiting rows*/
-      SEQ_REC_RUN=Promise.resolve(pmr).catch(()=>{}).then(()=>seqReconcile(seqProjsWithRows(),new Set(fresh.map(o=>woKey(o.wo))))).then(r=>{seqRecShow(r);return r;}).catch(e=>{console.warn('Sequence matching: '+(e&&e.message));return null;});}
+      SEQ_REC_RUN=Promise.resolve(pmr).catch(()=>{}).then(()=>seqReconcile(seqProjsWithRows(),new Set(fresh.map(o=>woKey(o.wo))))).then(r=>{seqRecShow(r);pMergeWaitRecheck();return r;}).catch(e=>{console.warn('Sequence matching: '+(e&&e.message));try{pMergeWaitRecheck();}catch(x){}return null;});}
     toast(`Import applied — ${fresh.length} added, ${(plan.updates||[]).length} updated${nShip?', '+nShip+' to Shipped':''}`);
 }
 
@@ -14212,6 +14212,11 @@ async function pMergeWait(pid,rid,W,by,out){
     say('⚠ '+W+': sequence tidy-up stopped half-way ('+m(r.err)+') — '+W+' shows as "not placed yet"; the sequence page offers it again (matched to its waiting row '+th+' when it opens, if still certain) — check the sequence page');
   }catch(e){say('⚠ '+W+': sequence tidy-up not finished ('+e.message+') — check the sequence page: one row per house');}
 }
+// (round 6) after the reconcile of the same import: a ⚠ line from pMergeWait that the matching has settled (the WO has one live row
+// and no waiting row of the project could be its house any more) says so on the import screen
+function pMergeWaitRecheck(){if(!PMW_LOG.length)return;try{seqMapsDrop();}catch(e){}const el=document.getElementById('imp-pmres');
+  PMW_LOG.forEach(x=>{const o=DB.orders.find(q=>woKey(q.wo)===woKey(x.wo));if(x.done||!o||!seqWoRow(x.wo)||seqSureWait(x.pid,o).c.length)return;x.done=true;if(!el)return;
+    const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let t;while((t=tw.nextNode()))if(t.nodeValue.includes(x.t))t.nodeValue=t.nodeValue.split(x.t).join(x.t+' → checked again after the matching: '+x.wo+' has one row and no waiting row is left for its house — nothing to do');});}
 /*attack10 6f: the retired row's seq_pre (Johnny's Processed tick and his place) goes onto the kept row. Both ticked → processed stays;
   both placed → the WO row's place. The database stamps a fresh "processed" time — the original who / when go in the note. */
 async function preCarry(drop,keep,woRowId,W,by){
