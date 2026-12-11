@@ -104,7 +104,8 @@ should the office link the customer?"): **"All jobs need a customer"**. Rule: EV
 - **Pill:** the same teal "#n". Hover:
   - not linked: "Customer sequence n of m · <customer> · not linked to a project yet — link the customer to a project to place it
     in the project's sequence"
-  - two+ projects: "Customer sequence n of m · <customer> · this customer has 2 projects — pick the project for this job"
+  - two+ projects: "Customer sequence n of m · <customer> · this customer has 2 projects (A, B) — the Cienapps customer must name
+    the site / phase, or set the finished project inactive" (round 5; was "pick the project for this job")
   - inactive: "Customer sequence n of m · <customer> · its project <name> is set inactive — tick Active on 🏗 Projects to place it
     in the project's sequence"
   - blank: "Customer sequence n of m · (no customer) · no customer on this job — add the customer in Cienapps"
@@ -135,3 +136,36 @@ should the office link the customer?"): **"All jobs need a customer"**. Rule: EV
 
 Open question for Garry: a WO the PM took out of the sequence by hand — should it be numbered again as "not placed yet" (every
 job gets a number), or stay without a number (the PM took it out on purpose)? Kept: no number.
+
+## Round 5 (11 Dec 2026) — Tester round 4 fixes — as built
+- **P-number at the bottom, then merged, while its house's waiting row was still there** (r4-c B, Medium). After `pMergeSeq` hands
+  the P-number's row to the WO, `pMergeWait` looks for the house's WAITING row in the same project, read the matcher's way
+  (`seqSureWait`: the WO has a house, exactly one waiting row is a candidate, "same", same name — and no other WO with no row could
+  be that row). Certain → the P-number's bottom row is retired (`seq_remove`, version check, not deleted) and the WO matched into
+  the PM's waiting row (`seq_match`, version check) — the waiting row's position is kept because the PM placed it; Pre-production
+  tick / place carried. Not certain, or a call refused → both rows left and the import result says
+  "⚠ WO-57 now has two rows for this house — row #9 (WO-57) and the waiting row #5 — remove the waiting row or the bottom row".
+  If the retire worked but the match was then refused, the WO has no row: "… match it to that waiting row under To place / confirm".
+  The sequence page (editors) also shows one ⚠ line per Cienapps WO that has a row while its house's waiting row is still there.
+  Up front: ➕ for a P-number whose house has a waiting row asks "There is a waiting row for this house (#5 — T09 / 57 / …) —
+  place P-1020 there? OK = the waiting row, Cancel = add at the bottom anyway".
+  Hand-over wording: if the unmatch worked but the match was refused, "P-1020's row is now an empty waiting row: match WO-57 to it
+  under To place / confirm, or remove that empty waiting row".
+- **"Two projects" hover** now says what is true: "this customer has 2 projects (A, B) — the Cienapps customer must name the site /
+  phase, or set the finished project inactive" (no per-job picker exists).
+- **Customer run key** = `seqCustK`: accents folded to the base letter first (NFD, marks stripped), then `sgNorm` / `sgPh` as before:
+  "Ó Néill Homes" = "O Neill Homes", "Séan Ltd" ≠ "Sían Ltd". Used for the customer run only — `projForCust` (customer → project
+  matching) is unchanged and still uses `sgNorm` directly.
+- **Punctuation-only customer** ("-", "???": no letters or digits) = blank → the "(no customer)" run, reason "no customer on this job".
+- **Own project inactive** (the job's pid): hover adds "(the job belongs to that project — linking the customer cannot help)"; the
+  Lists home panel line names the project: "these jobs belong to <project>, which is set inactive — tick Active on it on 🏗 Projects
+  (linking the customer cannot help …)". A customer that only fits an inactive project names it too.
+- **A project set inactive** (r4-a report): ALL its live jobs, placed or not, are numbered in their customer runs — placed ones first
+  in row order, then the not-placed ones in WO order — so one customer never shows two "#1". Their reason is "inactive" (own).
+  Re-activated → exactly the project numbers again. The project's rows keep their internal row numbers (its sequence page is not
+  offered while it is inactive).
+- **Deliveries To plan groups** (sequence on): one group per customer as the numbering reads it (`seqCustK`: spaces, capitals,
+  accents ignored) — " CUST ZED  ", "cust zed", "Cust Zed" are one group, named by the most-used spelling (ties: first in WO order),
+  groups in name order. "Click to select all" still selects that group's rows. Sequence off: grouped by the raw customer text as before.
+- **To plan order** (Garry 7 Dec, "sort To plan by number: yes"): while the sequence is on, inside every customer To plan follows the
+  sequence number (project, then #; customer runs by #), REPLACING the due-date-first rule (d24) everywhere. Sequence off: d24 as before.
