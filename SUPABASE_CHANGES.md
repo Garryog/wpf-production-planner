@@ -2,9 +2,14 @@
 
 Newest at the top. Each block must be run in Supabase BEFORE the matching code goes live on GitHub Pages.
 
+**Still to run on live (11 Dec 2026) — in this order, with the step-by-step in `docs/SUPABASE-STEPS-2026-12.md`:**
+1. "2026-11-18 — Empty-save guard …" (below) — boxes 1 and 2.
+2. "2026-11-23 — Nightly server backup (pg_cron)" (below) — switch on `pg_cron` first, then boxes 1–3; box 4 the next morning.
+3. "2026-11-30 — Health 30 Nov — fix "mutable search path" …" (at the end of this file) — **LAST**, boxes 1 and 2.
+
 ---
 
-## 2026-11-23 — Nightly server backup (pg_cron) — PENDING, NOT YET RUN — weekly health check, needs Garry's OK
+## 2026-11-23 — Nightly server backup (pg_cron) — PENDING, NOT YET RUN — APPROVED by Garry 11 Dec ("22. yes") — step 2 of docs/SUPABASE-STEPS-2026-12.md
 
 **Why (plain English):** the daily safety copy is only taken when an **office** screen is open. Nobody had one open on
 Saturday 21 or Sunday 22 Nov, so there was **no backup for two days** (last one: Fri 20 Nov 08:50 UTC). This change makes the
@@ -25,9 +30,13 @@ screen is open.
 - **No new table, so no GRANT lines are needed.** No app change, no data changed or deleted (apart from the same 30-day clean-up
   the app already does). Safe to run twice (the job is removed by name and made again — never two of them).
 
-**When:** any time. The app works the same with or without it.
+**When:** any time. The app works the same with or without it. (11 Dec: run it after the 18 Nov guard and before the 30 Nov
+search-path block — see `docs/SUPABASE-STEPS-2026-12.md`. It makes no function in `public`, so it does not undo the search-path fix.)
 
 ### Steps for Garry
+0. (Added 11 Dec) **Switch `pg_cron` on first**, the way Supabase recommends: Dashboard → **Database** → **Extensions** → search
+   `pg_cron` → switch it on (if it asks for a schema, leave what it suggests). Live had it OFF on 11 Dec. The second box's
+   `create extension if not exists pg_cron;` line then simply does nothing.
 1. Go to https://supabase.com/dashboard and open the WPF project. Left menu **SQL Editor** → **New query**.
 2. **Read-only check first** (changes nothing). Paste the FIRST grey box, **Run**. Expected: one row
    `pg_cron_available = 1`, `backups_table = true`, `main_record = 1`. Anything else: **stop** and send a screenshot.
@@ -101,7 +110,15 @@ still has the same shape as the app's `backupNow()`.
 
 ---
 
-## 2026-11-18 — Empty-save guard + "restore a list to an old revision" — PENDING, NOT YET RUN — Garry decided YES (17 Nov evening)
+## 2026-11-18 — Empty-save guard + "restore a list to an old revision" — PENDING, NOT YET RUN — Garry decided YES (17 Nov evening), asked for it again 11 Dec ("23. yes") — step 1 of docs/SUPABASE-STEPS-2026-12.md
+
+**11 Dec check (against `main` 77b7efc, nothing on live was queried):** still correct. Live still has the 5-setting
+`save_list_revision` (the guard has not been run). Today's app (`lsSaveRpc` in index.html) sends `p_empty_ok` only after the
+person pressed OK to "This save TAKES AWAY …" a whole list; if the database does not know that setting yet (guard not run) it
+sends the same save again without it — so the app works **before and after** this block. Every other save sends the usual 5
+settings by name, which the new 6-setting version answers (default off), so a screen that is open while this runs keeps saving.
+The only behaviour change: a save that would take away **every** row of a list is refused unless the person confirmed. Running
+this block re-makes `save_list_revision` without a pinned search path, so the 30 Nov search-path block must run **after** it.
 
 **Why (plain English):** on 17 Nov some templates opened looking empty on the live site. A save from a window like that would have
 taken every row off the list. The app now asks first ("This save TAKES AWAY …"), but that question is only in the app. This
@@ -2324,7 +2341,7 @@ Note: Stage 4 tightens the anon grants and policies above (the app will stop hav
 
 ---
 
-## 2026-11-30 — Health 30 Nov — fix "mutable search path" on 31 functions (replaces the 16 Nov block) — PENDING, NOT YET RUN — low priority, Garry decides
+## 2026-11-30 — Health 30 Nov — fix "mutable search path" on 31 functions (replaces the 16 Nov block) — PENDING, NOT YET RUN — Garry asked for it 11 Dec ("23. yes") — step 3 of docs/SUPABASE-STEPS-2026-12.md, run LAST
 
 **Why (plain English):** the Supabase security advisor (**Advisors → Security**) shows the warning "Function Search Path Mutable"
 on 31 of our database functions. It means each function looks tables up by name wherever the database is told to look at that
@@ -2343,13 +2360,16 @@ This block instead looks each function up by name in the database, so it finds w
   pending block that hasn't been run yet) is simply skipped too, never an error.
 - At the end it shows a line like `search path pinned on 31 function(s); 0 already had one; not found: (none)`.
 
-**When: run it LAST** — after any other pending blocks in this file (18 Nov guard, Project details, PM sequence, Merged
-P-numbers, Old-screen guard v2, Stores dockets …), **or run it again after them**. Whenever a block re-creates one of these
+**When: run it LAST** — after any other pending blocks in this file, **or run it again after them**. (11 Dec: Project details,
+PM sequence, Merged P-numbers and Stores dockets are already on live, so today that means **after the 18 Nov guard** — the guard
+re-makes `save_list_revision`. The nightly backup makes no function, so it does not matter for this one. Checked on a throwaway
+copy built from this file in that order, `tests/sql/run-steps-2026-12.sh`: the line reads
+`search path pinned on 31 function(s); 0 already had one; not found: (none)` and the check box gives no rows.) Whenever a block re-creates one of these
 functions (`create or replace function …`), that function loses the setting again and the advisor warning comes back for it.
 Running this block again fixes that; it only touches the functions that need it.
 
 **One small side effect:** PM sequence uploads may run a little slower (the Tester measured a 1,000-line upload at 0.9 s before
-and 2 s after), with identical results.
+and 2 s after; 1.4 s and 3.8 s on the 11 Dec test machine), with identical results.
 
 ### Steps for Garry
 1. Supabase → **SQL Editor** → New query → paste the first grey box → **Run**. Read the NOTICE line at the bottom. The SQL Editor
