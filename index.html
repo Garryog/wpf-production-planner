@@ -12353,6 +12353,18 @@ const addsSum=(a,k)=>Object.keys(a||{}).reduce((s,x)=>s+(+(a[x]||{})[k]||0),0);
    — Cienapps itself reversed the shipment. The planner reverses too (shipRevApply). A job shipped BY HAND / from Deliveries while
    Cienapps never reached 9 (cienStep below 9 or blank) is NOT reversed: it stays shipped and on "⬆ Planner is ahead of Cienapps".
    Non-shipped steps going backwards (8 → 6) are unchanged: the planner keeps the higher step (Ahead panel). */
+/* F5 (Garry 11 Dec: "yes. new work orders need to match steps from cienapps"): a file whose rows are all at ONE step (11 Dec:
+   128 rows, all "5. WORK ORDER PROCESSED") or only 2 — a filtered Cienapps export — while the planner holds live jobs (on the
+   board: not shipped, not on hold, not hand / P-number / snag) at OTHER steps that are not in the file. Those jobs would not be
+   updated. Warned in the preview and asked once more at Apply (Apply still allowed). null = no warning. */
+const ONESTEP_MIN=1;
+function impStepK(s){s=String(s||'').trim();const n=stepNo(s);return n!=null?String(n):stepWords(s).toLowerCase();}
+function impOneStep(recs){const st=new Map(),inF=new Set();
+  (recs||[]).forEach(r=>{inF.add(r.key);const s=r.has&&r.has.step?String(r.step||'').trim():'';if(s&&!st.has(impStepK(s)))st.set(impStepK(s),s);});
+  if(!st.size||st.size>=3)return null;
+  const n=DB.orders.filter(o=>o&&o.wo&&!o.manual&&!isSnagWo(o.wo)&&!/^P-\d+$/i.test(String(o.wo))&&!isShipped(o)&&!isOnHold(o)&&!inF.has(woKey(o.wo))&&(s=>!!s&&!st.has(impStepK(s)))(String(o.cienStep||o.step||'').trim())).length;
+  return n>=ONESTEP_MIN?{steps:[...st.values()],n}:null;}
+function impOneStepTxt(x){return 'This file only contains jobs at step'+(x.steps.length>1?'s ':' ')+x.steps.join(' and ')+' — it looks like a filtered Cienapps export. Jobs at other steps ('+x.n+' on the board) will not be updated.';}
 function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&(isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step)))&&stepIsShipped(ex.cienStep)&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
 // the planner's side of a reversed shipment (after the update has set the Cienapps step): off 📦 Shipped, back on the board;
 // on Deliveries (tagged) → To plan, old van / day / stamps cleared (kept in the job's history), marked "↩ shipment reversed — rebook".
@@ -12534,8 +12546,9 @@ function analyzeImport(input,source){
       return null;
     }
     const pMerge=V2()?pMergePlan(impJobs):[]; /*L4b*/
+    const oneStep=impOneStep(recs);
     drawQ.sort((a,b)=>(!!a.seen-!!b.seen)||String(a.o.dueDate||'9').localeCompare(String(b.o.dueDate||'9'))||String(a.o.wo).localeCompare(String(b.o.wo))); // new ones first, then earliest due
-    return{source:source||'file',input,pre,oldDates,delivQ,drawQ,pMerge,dups,skipped:input.skipped||[],marks,unsched,autoTag,newOrders,updates,fills,povs,synced,shipped,reversed,inTransit,dispGaps,flagged,folds:input.folds||[],stepDiffs,exCounts,
+    return{source:source||'file',input,pre,oldDates,delivQ,drawQ,pMerge,dups,skipped:input.skipped||[],marks,unsched,autoTag,newOrders,updates,fills,povs,synced,shipped,reversed,oneStep,inTransit,dispGaps,flagged,folds:input.folds||[],stepDiffs,exCounts,
       removals:[],backfills:[],
       counts:{added,updated,skipped:unchanged,noWo:skip.noWo||0,totals:skip.totals||0,snag:skip.snag||0,excluded,shipped:shipped.length,folded:(input.folds||[]).filter(f=>!f.code).length,coded:(input.folds||[]).filter(f=>f.code).length,rows:input.rows||recs.length}};
 }
@@ -12595,6 +12608,7 @@ function renderImportPreview(plan){
       ${nProc?`<div id="imp-proc" style="font-size:13px;color:#7a4a00;font-weight:700;margin-top:4px">📋 ${nProc} work order${nProc!==1?'s':''} newly processed with no cutting list — after Apply you'll be asked to issue ${nProc!==1?'them':'it'}</div>`:''}
       ${pUnder.map(([w,p])=>`<div class="imp-punder" style="font-size:13px;color:#14335c;margin-top:4px">📋 ${escA(w)} — list already made under ${escA(p)} (same house): no new list asked</div>`).join('')}
     </div>
+    ${plan.oneStep?`<div id="imp-onestep" style="background:#fdecea;border:3px solid #c0392b;border-radius:8px;padding:12px 15px;margin-bottom:12px"><div style="font-size:15px;font-weight:800;color:#8a1c10">⚠ ${escA(impOneStepTxt(plan.oneStep))}</div><div style="font-size:12px;color:#8a1c10;margin-top:4px">Export the full Cienapps list (every step) if you meant to update the whole board. You can still apply this file — you'll be asked to confirm.</div></div>`:''}
     ${drawHTML(plan.drawQ||[])}
     ${plan.changedNote?`<div id="imp-changed" style="background:#fdecea;border:2px solid #e57368;border-radius:8px;padding:12px 15px;margin-bottom:12px">
       <div style="font-size:13px;font-weight:800;color:#8a1c10;margin-bottom:4px">⚠ The plan changed while you were reviewing — ${plan.changedNote.added.length} difference${plan.changedNote.added.length!==1?'s':''}. Nothing was applied.</div>
@@ -12658,6 +12672,7 @@ function renderImportPreview(plan){
   document.getElementById('imp-cancel').onclick=()=>{IMPPLAN=null;el.innerHTML='<div style="margin-top:14px;font-size:13px;color:var(--t3)">Import cancelled — nothing was changed.</div>';};
   document.getElementById('imp-apply').onclick=async()=>{
     if(!IMPPLAN)return;
+    if(IMPPLAN.oneStep&&!confirm('⚠ '+impOneStepTxt(IMPPLAN.oneStep)+'\n\nApply this file anyway?'))return; /*F5*/
     // capture the decisions made in the preview before the DOM goes
     const moves={},dueDec={},delivDec={};
     document.querySelectorAll('[data-rmv]').forEach(s=>{if(s.value)moves[s.dataset.rmv]=s.value;});
