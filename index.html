@@ -6128,7 +6128,7 @@ async function seqReconcile1(pids,fresh){
     if(!seqRowsAll(pid).length)continue; // a sequence whose rows have all shipped is still a sequence (new WOs land 🆕)
     const pl=seqWOPlan(pid),res={matched:0,added:0,confirm:0,fail:0};let wrote=false;
     for(const j of pl.auto){
-      try{const a=await lsRpc('seq_match',{p_id:j.auto.id,p_wo:j.o.wo,p_expect:+j.auto.version||1,p_how:'auto',p_by:by});wrote=true;if(a&&a.ok)res.matched++;}
+      try{const a=await lsRpc('seq_match',{p_id:j.auto.id,p_wo:j.o.wo,p_expect:+j.auto.version||1,p_how:'auto',p_by:by});wrote=true;if(a&&a.ok){res.matched++;await seqDblCarry(pid,j.o.wo,j.auto,by);}}
       catch(e){if(e&&e.status)wrote=true;else res.fail++;}}
     const nw=(fresh?pl.none.filter(j=>fresh.has(woKey(j.o.wo))):[]).map(j=>({id:uid('Q'),wo:j.o.wo,floor:fuF(j.o)||null,unit:fuU(j.o)||null,descr:j.o.title||null,kind:seqKind(j.o.title),is_new:true,src:'import',match_how:'import'}));
     if(nw.length){try{const a=await lsRpc('seq_insert',{p_project:pid,p_rows:nw,p_after:null,p_by:by});wrote=true;if(a&&a.ok)res.added+=(a.added||[]).length;}catch(e){if(e&&e.status)wrote=true;else res.fail+=nw.length;}}
@@ -6139,6 +6139,10 @@ async function seqReconcile1(pids,fresh){
   }
   return out;
 }
+/* (round 6) a WO matched automatically after a half-done "Use the waiting row" (its own row retired "double —", the match never
+   landed, the row could not be put back): Johnny's Pre-production tick / place on that retired row goes onto the row it now has */
+async function seqDblCarry(pid,wo,row,by){try{const d=[...LST.sq.values()].filter(r=>r.project_id===pid&&r.state==='removed'&&seqRmDouble(r)&&seqWoK(r.wo)===seqWoK(wo))
+  .sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')))[0];if(d)await preCarry(d,row,d.id,wo,by);}catch(e){}}
 // the import screen's line: "🔢 Sequence: 5 matched · 2 added as 🆕 · 3 to confirm [Open …]"
 function seqRecHTML(r){if(!r||!(r.matched||r.added||r.confirm||r.fail))return'';const ps=Object.keys(r.per).filter(pid=>r.per[pid].confirm||r.per[pid].added);
   return `<div id="imp-seqrec" class="seq-rec">🔢 <b>Sequence:</b> ${r.matched} matched · ${r.added} added as 🆕 · ${r.confirm} to confirm${r.fail?` · <span style="color:#b42318">${r.fail} not saved (no answer) — tried again when the sequence page opens</span>`:''}${ps.map(pid=>` <button class="btn btn-s" data-seqopen="${escA(pid)}">Open ${escA(lsProjName(pid))}${r.per[pid].confirm?' ('+r.per[pid].confirm+' to confirm)':''}</button>`).join('')}</div>`;}
@@ -6256,15 +6260,38 @@ function seqCfAdd(pid,wos,redraw){return seqCfDo(pid,redraw,async()=>{
   const a=await lsRpc('seq_insert',{p_project:pid,p_rows:js.map(o=>({id:uid('Q'),wo:o.wo,floor:fuF(o)||null,unit:fuU(o)||null,descr:o.title||null,kind:seqKind(o.title),is_new:true,src:'manual',match_how:'confirmed'})),p_after:null,p_by:lqBy('')});
   if(!a||!a.ok)throw new Error((a&&a.err)||'not saved');const n=(a.added||[]).length,sk=js.length-n;
   toast(n+' added at the bottom 🆕 — move '+(n!==1?'them':'it')+' into place'+(sk?' · '+sk+' already in a sequence (another screen)':''));});}
-function seqCfDouble(pid,nid,wid,redraw){return seqCfDo(pid,redraw,async()=>{const n=LST.sq.get(nid),w=LST.sq.get(wid);if(!n||!w)return toast('Changed on another screen — look again',true);
-  const by=lqBy(''),wo=n.wo;
-  const a=await lsRpc('seq_remove',{p_id:nid,p_expect:+n.version||1,p_by:by,p_why:'double — '+wo+' put on the waiting row instead'});
-  if(!a||!a.ok)return toast('Not changed — '+(SEQ_CF_ERR[a&&a.err]||(a&&a.err)||'no answer'),true);
-  let b=null;try{b=await lsRpc('seq_match',{p_id:wid,p_wo:wo,p_expect:+w.version||1,p_how:'confirmed',p_by:by});}catch(e){b={ok:false,err:e.message};}
-  if(!(b&&b.ok)){try{await seqFresh(pid);const x=LST.sq.get(wid);if(x&&seqWoK(x.wo)===seqWoK(wo))b={ok:true};}catch(e){}} // no answer: it may have landed
-  if(b&&b.ok)return toast(wo+' now on the waiting row — the 🆕 row was taken out (kept in History)');
+/* (round 6) ONE routine for "Use the waiting row" — the Possible double line, the sequence page's ⚠ two-rows line and the P-number
+   merge (pMergeWait). The WO's own row nid is retired with a reason starting "double —" (seqWoGone ignores it, so if anything below
+   fails the WO is still numbered "not placed yet" and offered again — never "taken out by a person"); the waiting row wid is read
+   again AFTER the retire (retiring renumbers every later row → new versions) and matched; refused as stale → read again and tried
+   once more if it is still the same waiting row (same project / floor / unit / name / kind, still waiting, ok(w) if given); any
+   other refusal or no answer → the retired row is put back (seq_restore). The Pre-production tick / pool place is carried only
+   once the match has landed. → {ok, wo, at:'remove'|'match', err, back (put back), other (the WO is on a row already), carry} */
+async function seqUseWait(pid,nid,wid,by,why,ok){
+  const n0=LST.sq.get(nid),w0=LST.sq.get(wid);if(!n0||!w0||!n0.wo)return{ok:false,at:'remove',err:'not found'};
+  const wo=n0.wo,hk=r=>[r.project_id,r.floor,r.unit,r.name,r.descr,r.kind].join('|'),h0=hk(w0),E=x=>(x&&x.err)||'no answer';
+  const fresh=async()=>{try{await seqFresh(pid);return true;}catch(e){return false;}};
+  let a=null;try{a=await lsRpc('seq_remove',{p_id:nid,p_expect:+n0.version||1,p_by:by,p_why:'double — '+(why||wo+' put on the waiting row instead')});}catch(e){a={ok:false,err:e.message,net:1};}
+  if(!(a&&a.ok)){if(!(a&&a.net))return{ok:false,wo,at:'remove',err:E(a)};
+    const x=(await fresh())&&LST.sq.get(nid);if(!(x&&x.state==='removed'&&seqRmDouble(x)))return{ok:false,wo,at:'remove',err:E(a)};} // no answer: it may have landed
+  let b=null;
+  for(let i=0;i<2;i++){await fresh();const w=LST.sq.get(wid);
+    if(!w||w.state!=='waiting'||w.wo||hk(w)!==h0||(ok&&!ok(w))){b={ok:false,err:w&&w.wo?'not waiting':w&&w.state==='removed'?'not live':'stale'};break;}
+    try{b=await lsRpc('seq_match',{p_id:wid,p_wo:wo,p_expect:+w.version||1,p_how:'confirmed',p_by:by});}catch(e){b={ok:false,err:e.message,net:1};}
+    if(b&&b.ok)break;
+    if(b&&b.net){const x=(await fresh())&&LST.sq.get(wid);if(x&&x.state!=='removed'&&seqWoK(x.wo)===seqWoK(wo))b={ok:true};break;} // no answer: it may have landed
+    if(!(b&&b.err==='stale'))break;}
+  if(b&&b.ok){let carry='';try{carry=await preCarry(n0,LST.sq.get(wid)||w0,nid,wo,by);}catch(e){carry='⚠ Pre-production tick / place not carried over ('+e.message+') — tick it again on the pool';}
+    seqMapsDrop();return{ok:true,wo,carry};}
   let c=null;try{c=await lsRpc('seq_restore',{p_id:nid,p_expect:null,p_by:by,p_why:'put back — the waiting row could not take '+wo});}catch(e){}
-  toast('Not changed — '+(SEQ_CF_ERR[b&&b.err]||(b&&b.err)||'no answer')+(c&&c.ok?' — the 🆕 row is back':' — ⚠ the 🆕 row could not be put back: check History'),true);});}
+  await fresh();
+  return{ok:false,wo,at:'match',err:E(b),back:!!(c&&c.ok),other:!!(c&&c.err==='WO already in a sequence')};
+}
+function seqCfDouble(pid,nid,wid,redraw){return seqCfDo(pid,redraw,async()=>{const n=LST.sq.get(nid),w=LST.sq.get(wid);if(!n||!w||!n.wo)return toast('Changed on another screen — look again',true);
+  const wo=n.wo,nm=n.is_new?'the 🆕 row':'its own row',m=x=>SEQ_CF_ERR[x]||x,r=await seqUseWait(pid,nid,wid,lqBy(''));
+  if(r.ok)return toast(wo+' now on the waiting row — '+nm+' was taken out (kept in History)'+(r.carry?' · '+r.carry:''),/^⚠/.test(r.carry||''));
+  if(r.at==='remove')return toast('Not changed — '+m(r.err),true);
+  toast('Not changed — '+m(r.err)+(r.back?' — '+nm+' is back':r.other?' — '+wo+' is already on another row (another screen)':' — ⚠ '+nm+' could not be put back: '+wo+' shows as "not placed yet" and is offered again on the sequence page — check History'),true);});}
 // Office / Production Manager (and anyone from the project hub): the page in a window over the current screen
 function seqOpen(pid){
   if(!seqVis()||!LST.p.has(pid))return;
@@ -14124,7 +14151,7 @@ async function codeFoldAll(){if(!V2())return[];const prs=codeFoldPairs();if(!prs
   const n=out.filter(x=>x.ok).length,bad=out.length-n;toast(n+' duplicate work order'+(n!==1?'s':'')+' (BI / PF / E) folded into the main WO'+(bad?' · '+bad+' NOT folded — see the import screen':''),!!bad);
   return out;}
 let CODEFOLD_RUN=null;
-async function pMergeAll(dec,fresh){const by=lqBy(''),out=[],nw=new Set(fresh||[]);
+async function pMergeAll(dec,fresh){const by=lqBy(''),out=[],nw=new Set(fresh||[]);PMW_LOG=[];
   for(const [P,ws] of Object.entries(dec||{})){const W=(ws||[])[0];if(!W)continue;
     try{out.push(await pMerge(P,W,by,nw.has(woKey(W))));}catch(e){out.push({p:P,w:W,ok:false,why:e.message});}}
   if(out.some(x=>x.ok))sched();
@@ -14162,27 +14189,27 @@ async function pMergeSeq(P,W,by){
 /* (round 5, r4-c B) after the hand-over: a P-number added at the bottom (➕) while its house's WAITING row was still there → the
    WO now has the bottom row and the waiting row stays waiting for ever (two live rows for one house, every number after it one too
    high). Certain house match only (seqSureWait, and no other WO with no row could be the waiting row's): the PM placed the waiting
-   row deliberately, so the WO goes there — the bottom row is retired (not deleted), then the WO matched into the waiting row, both
-   with version checks; Pre-production tick / place carried. Not certain, or a call refused → both left, ⚠ naming the WO and rows. */
+   row deliberately, so the WO goes there — (round 6) through seqUseWait, the same routine as "Use the waiting row": the bottom row
+   retired ("double —", kept), the waiting row re-read and matched, put back if that fails; Pre-production tick / place carried.
+   Not certain, or refused → both left, ⚠ naming the WO and rows (PMW_LOG: looked at again after the reconcile of the import). */
+let PMW_LOG=[];
 async function pMergeWait(pid,rid,W,by,out){
   if(!pid)return;try{await seqFresh(pid);}catch(e){}
   const o=DB.orders.find(x=>woKey(x.wo)===woKey(W)),me=LST.sq.get(rid);if(!o||!me||me.state==='removed'||seqWoK(me.wo)!==seqWoK(W))return;
   const {r:u,c}=seqSureWait(pid,o);if(!c.length)return;
-  const n=id=>'row '+(seqRowNoTxt(id)||'(no number)'),mine=n(me.id),theirs=n((u||c[0].r).id);
-  const warn=x=>{out.push('⚠ '+W+' now has two rows for this house — '+mine+' ('+W+') and the waiting '+theirs+(x?' ('+x+')':'')+' — remove the waiting row or the bottom row on the sequence page');};
+  const n=id=>'row '+(seqRowNoTxt(id)||'(no number)'),mine=n(me.id),theirs=n((u||c[0].r).id),th=theirs.replace(/^row /,''),m=x=>SEQ_CF_ERR[x]||x;
+  const say=t=>{out.push(t);PMW_LOG.push({pid,wo:W,t});};
+  const warn=x=>say('⚠ '+W+' now has two rows for this house — '+mine+' ('+W+') and the waiting '+theirs+(x?' ('+x+')':'')+' — check the sequence page');
   if(!u)return warn('not sure it is the same house');
   if(seqWOPlan(pid).jobs.some(j=>!j.pP&&!j.noH&&j.c.some(x=>x.r.id===u.id)))return warn('another WO could be that waiting row'); // never a guess
   try{
-    const d=await lsRpc('seq_remove',{p_id:me.id,p_expect:+me.version||1,p_by:by,p_why:W+' put on its house\'s waiting row (placed by the PM) — the P-number\'s bottom row retired'});
-    if(!d||!d.ok)return warn((SEQ_CF_ERR[d&&d.err]||(d&&d.err)||'no answer'));
-    const m=await lsRpc('seq_match',{p_id:u.id,p_wo:W,p_expect:+u.version||1,p_how:'confirmed',p_by:by});
-    if(m&&m.ok){out.push('sequence: '+W+' put on its house\'s waiting row '+theirs.replace(/^row /,'')+' (where the PM placed it); the bottom row retired (not deleted)');
-      try{const cm=await preCarry(me,u,me.id,W,by);if(cm)out.push(cm);}catch(e){out.push('⚠ Pre-production tick / place not carried over ('+e.message+') — tick it again on the pool');}
-      return;}
-    try{await seqFresh(pid);}catch(e){}
-    if(seqWoRow(W))return; // another screen put it on a row a moment ago
-    out.push('⚠ '+W+' could not be put on its house\'s waiting row '+theirs.replace(/^row /,'')+' ('+(SEQ_CF_ERR[m&&m.err]||(m&&m.err)||'no answer')+') — it has no sequence row now: on the sequence page match it to that waiting row under To place / confirm');
-  }catch(e){out.push('⚠ '+W+': sequence tidy-up not finished ('+e.message+') — check the sequence page: one row per house');}
+    const r=await seqUseWait(pid,me.id,u.id,by,W+' put on its house\'s waiting row (placed by the PM) — the P-number\'s bottom row retired',w=>{const s=seqSureWait(pid,o).r;return !!s&&s.id===w.id;});
+    if(r.ok){out.push('sequence: '+W+' put on its house\'s waiting row '+th+' (where the PM placed it); the bottom row retired (not deleted)');if(r.carry)out.push(r.carry);return;}
+    if(r.at==='remove')return warn(m(r.err));
+    if(r.other)return; // another screen put it on a row a moment ago
+    if(r.back)return say('⚠ '+W+' could not be put on its house\'s waiting row '+th+' ('+m(r.err)+') — '+W+' is back on its own row (at the bottom) — check the sequence page');
+    say('⚠ '+W+': sequence tidy-up stopped half-way ('+m(r.err)+') — '+W+' shows as "not placed yet"; the sequence page offers it again (matched to its waiting row '+th+' when it opens, if still certain) — check the sequence page');
+  }catch(e){say('⚠ '+W+': sequence tidy-up not finished ('+e.message+') — check the sequence page: one row per house');}
 }
 /*attack10 6f: the retired row's seq_pre (Johnny's Processed tick and his place) goes onto the kept row. Both ticked → processed stays;
   both placed → the WO row's place. The database stamps a fresh "processed" time — the original who / when go in the note. */
