@@ -5044,7 +5044,8 @@ function delivWho(o,m){if(o.delDelivAt||o.delivBy||dStage(o)!=='deliv')return{de
 function delivSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Delivered By','When'],
   ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||o.step||'','9. JOB SHIPPED',o.delivBy||'',o.delDelivAt?new Date(o.delDelivAt).toLocaleString('en-IE'):''])]);
   ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:16},{wch:14},{wch:18}];return ws;}
-/* health 10 Dec (Garry: a shipment reversed in Cienapps stays shipped in the planner and is listed on Export Changes as a mismatch):
+/* health 10 Dec (Garry: a shipment reversed in Cienapps stays shipped in the planner and is listed on Export Changes as a mismatch —
+   REPLACED 11 Dec (F4): a shipment Cienapps reverses is reversed in the planner too (shipRevOk); a job shipped by hand stays here):
    every job whose planner step is further on than the step the last Cienapps import brought (cienStep) — set by hand, or
    Cienapps went backwards (8 → 6, 9 → 7). Worked out live, nothing stored: a line drops off by itself when an import brings
    the same step or later, or the planner step is changed back. Not repeated here when the step is already a line on
@@ -5061,6 +5062,18 @@ function aheadWho(o){const s=String(o.step||'').trim(),ss=s.replace(/^\d+\.\s*/,
   const l=(o.log||[]).slice().reverse().find(x=>x&&/step/i.test(String(x.what||''))&&(String(x.what).includes('→ '+s)||String(x.what).includes('→ '+ss)));
   if(l)return{aBy:l.by==='(import)'?'Cienapps import':(l.by||''),aAt:l.at||''};
   return{aBy:'',aAt:o.shippedAt||''};}
+/* F4 (Garry 11 Dec, "if reversed on one needs to reverse on the other" — the planner side): a job brought back in the planner
+   (↩ Bring back to board / ↩ Back to Deliveries → shipBack) while Cienapps still has it at 9 / 10 / 11. Listed so the office reverses
+   it in Cienapps. Worked out live, nothing stored: drops off when an import brings a step below 9, the job ships again, or the
+   "brought back" mark is cleared (Close week, delivered again). Not repeated when it is already on Changes This Session (step
+   changed and not applied yet) or on the Delivered / Ahead lists. Set to: the planner step when it is below 9, else "a step below 9". */
+function backCienRows(){const dl=new Set(delivCienRows().map(o=>o.wo).concat(aheadRows().map(o=>o.wo)));
+  return DB.orders.filter(o=>o&&o.wo&&!o.manual&&!/^P-\d+$/.test(String(o.wo))&&!!o.shipBack&&!isShipped(o)&&!isOnHold(o)&&stepIsShipped(o.cienStep)&&!dl.has(o.wo)
+    &&!(origStep[o.wo]!==undefined&&origStep[o.wo]!==(o.step||''))).sort(woCmp);}
+function backSetTo(o){const r=stepRank(String(o.step||'').trim());return r!=null&&r<9?String(o.step).trim():'a step below 9. JOB SHIPPED';}
+function backSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To','Brought Back By','When'],
+  ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||'',backSetTo(o),(o.shipBack||{}).by||'',(o.shipBack||{}).at?new Date(o.shipBack.at).toLocaleString('en-IE'):''])]);
+  ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:26},{wch:16},{wch:18}];return ws;}
 function aheadSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit','Title','Customer','Cienapps Step Now','Set To (planner step)','Planner Step Set By','When'],
   ...rows.map(o=>[o.wo,o.floor||'',o.unit||'',o.title||'',o.customer||'',o.cienStep||'',o.step||'',o.aBy||'',o.aAt?new Date(o.aAt).toLocaleString('en-IE'):''])]);
   ws['!cols']=[{wch:16},{wch:8},{wch:8},{wch:35},{wch:28},{wch:22},{wch:24},{wch:16},{wch:18}];return ws;}
@@ -10730,7 +10743,7 @@ function dRowCls(o){const st=dStage(o),man=!!o.manual;let rd=(!st&&!man)?woReady
   return{rd,cls:`${rd?' rdy-'+rd.lvl:''}${st==='deliv'?' done':''}${st==='disp'?' dispd':''}${st==='load'?' loadd':''}${man?' manual':''}${delSel.has(o.wo)?' sel':''}${!man&&woListOk(o)?' lst-ok':''}${isOnHold(o)?' dhold':''}`};}
 function dRowTip(o,rd){const st=dStage(o);return [o.wo+(o.manual?' (added by hand)':''),String(o.customer||'').trim(),o.title||'',fuLbl(o),o.manual?'':String(o.step||'').trim(),
   st?dStageLbl[st]+(dStageTime(o)?' '+dStageTime(o):''):'',rd?RDY_LBL[rd.lvl]:'',dRebookTxt(o),...delAttn(o)].filter(Boolean).join(' · ')+' — click to select · drag onto a day · ⋯ full card';}
-function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.hold?'⏸ back from hold — was '+(r.was||'booked')+' — rebook':r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
+function dRebookTxt(o){const r=o.delRebook;return r&&!o.delDay?(r.rev?'↩ shipment reversed in Cienapps'+(r.was?' — was '+r.was:'')+' — rebook':r.hold?'⏸ back from hold — was '+(r.was||'booked')+' — rebook':r.back?'↩ brought back — rebook':r.nd?'🚚 not delivered Wk '+r.nd+' — rebook':'📅 date moved — rebook'):'';}
 /* the ⋯ button turns red when something needs a look (reasons in its hover text) — no extra field on the line */
 function dMoreBtn(o,t){const a=delAttn(o).filter(x=>!/^No cutting list/.test(x)),rb=dRebookTxt(o),w=[...(rb?[rb]:[]),...a];
   return `<button class="dv-more${a.length?' warn':''}" data-dcard="${escA(o.wo)}" title="${escA((w.length?w.join(' · ')+' — ':'')+t)}" aria-label="Full card${a.length?' — needs a look':''}">⋯</button>`;}
@@ -12335,13 +12348,28 @@ function stepCmp(a,b){
   return ra-rb;
 }
 const addsSum=(a,k)=>Object.keys(a||{}).reduce((s,x)=>s+(+(a[x]||{})[k]||0),0);
+/* F4 (Garry 11 Dec, "if reversed on one needs to reverse on the other" — replaces the 10 Dec "the planner keeps it shipped"): an
+   import brings a step BELOW 9 for a job the planner has as shipped, and the last Cienapps step the planner saw (cienStep) was 9 / 10 / 11
+   — Cienapps itself reversed the shipment. The planner reverses too (shipRevApply). A job shipped BY HAND / from Deliveries while
+   Cienapps never reached 9 (cienStep below 9 or blank) is NOT reversed: it stays shipped and on "⬆ Planner is ahead of Cienapps".
+   Non-shipped steps going backwards (8 → 6) are unchanged: the planner keeps the higher step (Ahead panel). */
+function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&(isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step)))&&stepIsShipped(ex.cienStep)&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
+// the planner's side of a reversed shipment (after the update has set the Cienapps step): off 📦 Shipped, back on the board;
+// on Deliveries (tagged) → To plan, old van / day / stamps cleared (kept in the job's history), marked "↩ shipment reversed — rebook".
+function shipRevApply(ex,rv,at){
+  const was=ex.delVeh&&ex.delDay?slotLblO(ex):'',st=delStampTxt(ex);
+  logEdit(ex,'Shipment reversed in Cienapps: '+(rv.cienWas||rv.from||'—')+' → '+rv.to+' — back on the board'+(st?' (was'+st+')':''),'(import)');
+  ['shippedAt','shippedStep','installedAt','completeAt','completeBy','completeOverride','stepHand','delShipD','shipBack'].forEach(k=>delete ex[k]);
+  if(ex.delv){['delLoadedAt','delDispAt','delDelivAt','ldBy','delivBy','delWk','missWhy','delPlacedBy','delPlacedAt'].forEach(k=>delete ex[k]);
+    ex.delDone=false;ex.delVeh='';ex.delDay='';ex.delRebook={at,by:'(import)',why:'Shipment reversed in Cienapps — rebook',was,rev:1,back:1};}
+}
 /* analyzeImport: builds the plan WITHOUT touching the board. `input` is prepImport's output (or raw rows).
    Ownership: Cienapps sets value, customer, title, floor/unit and sheet count; the planner keeps planned week,
    ticks, holds and hand-set hours. Steps only ever move forward. No import removes a job. */
 function analyzeImport(input,source){
     if(Array.isArray(input))input=prepImport(input);
     const board=boardMap(),recs=input.recs||[],skip=input.skip||{};
-    const drawQ=[],dups=[],newOrders=[],updates=[],fills=[],povs=[],synced=[],autoTag=[],shipped=[],inTransit=[],dispGaps=[],flagged=[],stepDiffs=[],exCounts={},marks=[],unsched=[],pre={},oldDates=[],delivQ=[];
+    const drawQ=[],dups=[],newOrders=[],updates=[],fills=[],povs=[],synced=[],autoTag=[],shipped=[],inTransit=[],dispGaps=[],flagged=[],stepDiffs=[],exCounts={},marks=[],unsched=[],pre={},oldDates=[],delivQ=[],reversed=[];
     const impJobs=[]; /*L4b: the Cienapps jobs in this file (new and existing) — a P-number for the same house is offered for merging*/
     let unchanged=0,excluded=0;
     const sh=s=>String(s||'—').replace(/^\d+\.\s*/,'');
@@ -12422,8 +12450,14 @@ function analyzeImport(input,source){
           if(stepAutoDeliv(cs)&&!ex.delv&&!ex.shippedAt){
             if(ovrHolds(ex.delvOverride,cs))flags.push('untagged from delivery by hand at '+sh(ex.delvOverride)+' — not auto-tagged');
             else{set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery');}}} // never untags
-        else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — nothing moves back; listed on Export Changes until Cienapps catches up'}); /*health 10 Dec: now true (aheadRows)*/
-          if((isShipped(ex)||stepIsShipped(ps))&&!stepIsShipped(cs))flags.push('shipment reversed in Cienapps ('+sh(cs)+') — the planner keeps it '+sh(ps)+' (Garry 10 Dec); listed on Export Changes as a mismatch');}
+        else if(c<0&&shipRevOk(ex,cs)){ /*F4 (Garry 11 Dec): Cienapps reversed its own shipment → the planner reverses too*/
+          newStep=cs;set.step=cs;what.push('step: '+sh(ps||'(none)')+' → '+sh(cs)+' (shipment reversed in Cienapps)');
+          if(!ex.delv&&stepAutoDeliv(cs)&&!ovrHolds(ex.delvOverride,cs)){set.delv=true;autoTag.push(ex.wo);}
+          if(ex.delv||set.delv)what.push('back on Deliveries — To plan (rebook)');
+          reversed.push({wo:ex.wo,key:r.key,title:ex.title||'',from:ps,to:cs,cienWas:ex.cienStep||'',van:ex.delv&&ex.delVeh&&ex.delDay?slotLblO(ex):''});
+          flags.push('shipment reversed in Cienapps ('+sh(ex.cienStep)+' → '+sh(cs)+') — the planner reverses it too: back on the board at '+sh(cs)+', off 📦 Shipped'+(ex.delv||set.delv?', back on 🚚 Deliveries in To plan — rebook':''));}
+        else if(c<0&&ex.shipBack&&!isShipped(ex)&&stepIsShipped(ps)&&!stepOnHold(cs)&&(stepRank(cs)??99)<9){newStep=cs;set.step=cs;what.push('step: '+sh(ps)+' → '+sh(cs)+' (brought back in the planner — Cienapps now below 9 too)');} /*F4: the planner's bring-back done in Cienapps — its leftover shipped step follows Cienapps*/
+        else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — nothing moves back; listed on Export Changes until Cienapps catches up'});} /*health 10 Dec: now true (aheadRows). F4: a job shipped in the planner while Cienapps never had 9 stays shipped (no flag — this line says it)*/
         else stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'same stage, different wording — nothing moved'});
       }else if(cs&&cs===ps&&origStep[ex.wo]!==undefined&&origStep[ex.wo]!==cs)synced.push({wo:ex.wo,key:r.key,step:cs}); // Cienapps has caught up
       // s26: a job ALREADY at Job Cut / Assembly Complete / Palleted and never ticked is ticked at this import (same cut-off as the catch-up: due from 1 Nov 2026 — older ones are long delivered); a hand-untick is respected
@@ -12501,7 +12535,7 @@ function analyzeImport(input,source){
     }
     const pMerge=V2()?pMergePlan(impJobs):[]; /*L4b*/
     drawQ.sort((a,b)=>(!!a.seen-!!b.seen)||String(a.o.dueDate||'9').localeCompare(String(b.o.dueDate||'9'))||String(a.o.wo).localeCompare(String(b.o.wo))); // new ones first, then earliest due
-    return{source:source||'file',input,pre,oldDates,delivQ,drawQ,pMerge,dups,skipped:input.skipped||[],marks,unsched,autoTag,newOrders,updates,fills,povs,synced,shipped,inTransit,dispGaps,flagged,folds:input.folds||[],stepDiffs,exCounts,
+    return{source:source||'file',input,pre,oldDates,delivQ,drawQ,pMerge,dups,skipped:input.skipped||[],marks,unsched,autoTag,newOrders,updates,fills,povs,synced,shipped,reversed,inTransit,dispGaps,flagged,folds:input.folds||[],stepDiffs,exCounts,
       removals:[],backfills:[],
       counts:{added,updated,skipped:unchanged,noWo:skip.noWo||0,totals:skip.totals||0,snag:skip.snag||0,excluded,shipped:shipped.length,folded:(input.folds||[]).filter(f=>!f.code).length,coded:(input.folds||[]).filter(f=>f.code).length,rows:input.rows||recs.length}};
 }
@@ -12555,7 +12589,7 @@ function renderImportPreview(plan){
   el.innerHTML=`<div style="margin-top:14px">
     <div style="background:#eaf2ff;border:2px solid #1a56db;border-radius:8px;padding:12px 15px;margin-bottom:12px">
       <div style="font-size:14px;font-weight:800;color:#14335c;margin-bottom:4px">Import preview — nothing has changed yet</div>
-      <div style="font-size:13px;color:#14335c">${c.added} new · ${c.updated} updated · ${c.skipped} unchanged · ${plan.shipped.length} to 📦 Shipped${c.coded?` · ${c.coded} BI / PF / E line${c.coded!==1?'s':''} folded into the main WO`:''}${c.folded?` · ${c.folded} addition${c.folded!==1?'s':''} folded in`:''}${(plan.autoTag||[]).length?` · <b>${plan.autoTag.length} auto-tagged for delivery</b>`:''}${(plan.marks||[]).length?` · ${plan.marks.length} marked installed/complete (Cienapps 10/11)`:''}${plan.flagged.length?` · <b>${plan.flagged.length} flagged</b>`:''} · <b>nothing is removed</b></div>
+      <div style="font-size:13px;color:#14335c">${c.added} new · ${c.updated} updated · ${c.skipped} unchanged · ${plan.shipped.length} to 📦 Shipped${c.coded?` · ${c.coded} BI / PF / E line${c.coded!==1?'s':''} folded into the main WO`:''}${c.folded?` · ${c.folded} addition${c.folded!==1?'s':''} folded in`:''}${(plan.autoTag||[]).length?` · <b>${plan.autoTag.length} auto-tagged for delivery</b>`:''}${(plan.marks||[]).length?` · ${plan.marks.length} marked installed/complete (Cienapps 10/11)`:''}${(plan.reversed||[]).length?` · <b style="color:#8a1c10">↩ ${plan.reversed.length} shipment${plan.reversed.length!==1?'s':''} reversed in Cienapps — back on the board</b>`:''}${plan.flagged.length?` · <b>${plan.flagged.length} flagged</b>`:''} · <b>nothing is removed</b></div>
       ${skips.length?`<div style="font-size:12px;color:#14335c;opacity:.8;margin-top:3px">${skips.join(' · ')}</div>`:''}
       ${(plan.oldDates||[]).length?`<div id="imp-olddates" style="font-size:12px;color:#14335c;margin-top:3px" title="${escA(plan.oldDates.slice(0,40).join(', '))}">📅 ${plan.oldDates.length} job${plan.oldDates.length!==1?'s':''}: Cienapps still has the old due date — the planner's date is kept (see Export Changes → Dates to change in Cienapps)</div>`:''}
       ${nProc?`<div id="imp-proc" style="font-size:13px;color:#7a4a00;font-weight:700;margin-top:4px">📋 ${nProc} work order${nProc!==1?'s':''} newly processed with no cutting list — after Apply you'll be asked to issue ${nProc!==1?'them':'it'}</div>`:''}
@@ -12599,6 +12633,7 @@ function renderImportPreview(plan){
       ${sd.slice(0,40).map(s=>line(s.wo,s.title,'planner '+escA(sh(s.planner))+' · Cienapps '+escA(sh(s.cien))+' — '+escA(s.why))).join('')}
       ${sd.length>40?`<div style="font-size:11px;color:#8a6d00">…and ${sd.length-40} more</div>`:''}`:''}
     </div>`:''}
+    ${(plan.reversed||[]).length?`<div id="imp-rev">${section('↩ Shipment reversed in Cienapps — '+plan.reversed.length+' job'+(plan.reversed.length!==1?'s':'')+': off 📦 Shipped, back on the Capacity Board at the Cienapps step, back on 🚚 Deliveries in To plan to rebook (the old van is not restored)','#e57368','#fdf3f2',plan.reversed,s=>line(s.wo,s.title,escA(sh(s.cienWas||s.from))+' → '+escA(sh(s.to))+(s.van?' · was '+escA(s.van):'')),20)}</div>`:''}
     ${section('📦 Moving to the Shipped tab — shipped/invoiced in Cienapps (off the Capacity Board; kept until installation is complete)','#b9cdec','#eef3fb',plan.shipped,s=>line(s.wo,s.title,escA(sh(s.cs))+(s.onVan?' · leaves 🚚 Deliveries':'')),15)}
     ${section('➕ Additions — A/C lines folded into their base work order','#c9b6f0','#f6f2fd',(plan.folds||[]).filter(f=>!f.code),f=>line(f.wo,f.title,'→ '+escA(f.base)+' · +€'+Math.round(f.value||0).toLocaleString()+(f.hours!=null?' · +'+f.hours+'h':'')),15)}
     ${section('🔗 Same job twice — WO-BI- / WO-PF- / WO-E- lines folded into their main work order (value counted once)','#b7cdea','#eef6ff',(plan.folds||[]).filter(f=>f.code),f=>line(f.wo,f.title,'→ '+escA(f.base)+' · not added as a job of its own'),15)}
@@ -12630,8 +12665,8 @@ function renderImportPreview(plan){
     document.querySelectorAll('[data-dlk]').forEach(r=>{if(r.checked)delivDec[r.dataset.dlk]=r.value;}); /*dates round 2*/
     const pmDec=pMergeDec();if(pmDec===null)return; /*L4b: the ticked P-number merges (one WO per P-number, one P-number per WO)*/
     const drawPick=new Set([...document.querySelectorAll('[data-drq]:checked')].map(c=>c.dataset.drq)); // drawing stage: ticked = bring in
-    const ns=IMPPLAN.shipped.length;
-    if(ns>20&&!await backupFirst('import moving '+ns+' work orders to Shipped'))return;
+    const ns=IMPPLAN.shipped.length,nr=(IMPPLAN.reversed||[]).length; // F4: a reversed shipment clears delivery stamps — backup first, always
+    if((ns>20||nr)&&!await backupFirst('import '+[ns>20?'moving '+ns+' work orders to Shipped':'',nr?'reversing '+nr+' shipment'+(nr!==1?'s':''):''].filter(Boolean).join(' and ')))return;
     if(!IMPPLAN)return;
     const prev=IMPPLAN,btn=document.getElementById('imp-apply'),btxt=btn?btn.textContent:'';
     if(btn){btn.disabled=true;btn.textContent='Checking for changes made on other PCs…';}
@@ -12704,6 +12739,7 @@ function planActs(p){
     const val=k==='hours'?[s.hours,s.hoursSrc||'']:s[k];
     m.set('upd|'+u.key+'|'+k+'|'+JSON.stringify(val),u.wo+': '+k+' → '+v(s[k]));});});
   (p.shipped||[]).forEach(s=>m.set('ship|'+s.key+'|'+s.cs,s.wo+': to Shipped ('+s.cs+')'));
+  (p.reversed||[]).forEach(s=>m.set('rev|'+s.key+'|'+s.to,s.wo+': shipment reversed in Cienapps ('+s.to+')')); /*F4*/
   (p.marks||[]).forEach(x=>m.set('mark|'+x.key+'|'+JSON.stringify([!!x.inst,!!x.done]),x.wo+': marked '+(x.done?'complete':'installed')+' ('+x.cs+')'));
   return m;
 }
@@ -12713,6 +12749,7 @@ function actDone(k,board){
   if(p[0]==='new')return !!ex;
   if(!ex)return false;
   if(p[0]==='ship')return !!ex.shippedAt;
+  if(p[0]==='rev')return !ex.shippedAt&&String(ex.step||'').trim()===p.slice(2).join('|'); /*F4*/
   let v;try{v=JSON.parse(p.slice(p[0]==='upd'?3:2).join('|'));}catch(e){return false;}
   if(p[0]==='mark')return(!v[0]||!!ex.installedAt)&&(!v[1]||!!ex.completeAt);
   const f=p[2];
@@ -12792,6 +12829,9 @@ function applyImport(plan){
     (plan.synced||[]).forEach(s=>{const ex=get(s);if(ex&&String(ex.step||'').trim()===s.step)origStep[ex.wo]=ex.step;});
     // week moves chosen on the Differs rows (these DO show in Export Changes, as they should)
     if(plan.moves)Object.keys(plan.moves).forEach(wo=>{const ex=board.get(woKey(wo));if(ex)ex.plannedWeek=plan.moves[wo];});
+    // F4: shipments Cienapps reversed (the update above set the Cienapps step) — off Shipped, back on the board / To plan
+    let nRev=0;
+    (plan.reversed||[]).forEach(rv=>{const ex=get(rv);if(!ex||String(ex.step||'').trim()!==rv.to)return;shipRevApply(ex,rv,at);nRev++;});
     // shipped / invoiced → Shipped tab (first time seen)
     let nShip=0;
     (plan.shipped||[]).forEach(s=>{const ex=get(s);if(!ex||ex.shippedAt)return;ex.shippedAt=at;ex.shippedStep=s.cs;delete ex.shipBack;nShip++;logEdit(ex,'Moved to Shipped — Cienapps: '+s.cs,'(import)');});
@@ -12817,7 +12857,7 @@ function applyImport(plan){
     sched();
     const c=plan.counts||{},el=document.getElementById('iprev');
     if(el)el.innerHTML=`<div style="margin-top:14px">
-      <div style="font-size:13px;font-weight:600;color:var(--green);margin-bottom:10px">✓ Import applied: ${fresh.length} added · ${(plan.updates||[]).length} updated · ${c.skipped||0} unchanged · ${nShip} moved to 📦 Shipped · nothing removed</div>
+      <div style="font-size:13px;font-weight:600;color:var(--green);margin-bottom:10px">✓ Import applied: ${fresh.length} added · ${(plan.updates||[]).length} updated · ${c.skipped||0} unchanged · ${nShip} moved to 📦 Shipped${nRev?' · '+nRev+' shipment'+(nRev!==1?'s':'')+' reversed in Cienapps — back on the board':''} · nothing removed</div>
       ${plan.applied&&plan.applied.length?`<div style="font-size:12px;color:var(--t2);margin-bottom:10px">${plan.applied.length} change${plan.applied.length!==1?'s':''} already applied by another PC: ${escA(plan.applied.slice(0,10).join(' · '))}${plan.applied.length>10?' …':''}</div>`:''}
       ${plan.dropped&&plan.dropped.length?`<div style="font-size:12px;color:#8a6d00;margin-bottom:10px">${plan.dropped.length} change${plan.dropped.length!==1?'s':''} from the preview not made — edited on another PC meanwhile (the planner's edit wins): ${escA(plan.dropped.slice(0,10).join(' · '))}${plan.dropped.length>10?' …':''}</div>`:''}
       ${plan.gone&&plan.gone.length?`<div style="font-size:12px;color:#8a6d00;margin-bottom:10px">Skipped — deleted on another PC while the preview was open (not re-added): ${escA(plan.gone.slice(0,20).join(', '))}${plan.gone.length>20?' …':''}</div>`:''}
@@ -12830,7 +12870,7 @@ function applyImport(plan){
     if(V2())CODEFOLD_RUN=Promise.resolve(plan.pmDec&&Object.keys(plan.pmDec).length?PMERGE_RUN:null).catch(()=>{}).then(()=>codeFoldAll()).catch(e=>{console.warn('Coded work orders: '+(e&&e.message));return[];}); /*cf26: after the P-number merges*/
     if(V2()&&seqVis()){const pmr=CODEFOLD_RUN; /*B10 (cf26: after the coded jobs are folded too): after the P-number merge, the WOs take over their waiting rows*/
       SEQ_REC_RUN=Promise.resolve(pmr).catch(()=>{}).then(()=>seqReconcile(seqProjsWithRows(),new Set(fresh.map(o=>woKey(o.wo))))).then(r=>{seqRecShow(r);return r;}).catch(e=>{console.warn('Sequence matching: '+(e&&e.message));return null;});}
-    toast(`Import applied — ${fresh.length} added, ${(plan.updates||[]).length} updated${nShip?', '+nShip+' to Shipped':''}`);
+    toast(`Import applied — ${fresh.length} added, ${(plan.updates||[]).length} updated${nShip?', '+nShip+' to Shipped':''}${nRev?', '+nRev+' shipment'+(nRev!==1?'s':'')+' reversed':''}`);
 }
 
 /*dates: jobs whose planner due date differs from the date Cienapps still has (dueKeep). They stay on the list until
@@ -12913,10 +12953,16 @@ function renderExport(app){
     <button class="btn btn-g" id="btn-xdlv">Download Delivered Excel</button></div>`:'')(delivCienRows())}
   ${(ah=>ah.length?`<div class="exp-panel" id="ahd-exp">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">⬆ Planner is ahead of Cienapps — set these steps in Cienapps (${ah.length})</div>
-    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">The planner's step is further on than the last Cienapps import (set in the planner, or Cienapps went back — e.g. a shipment reversed). The planner keeps its step. Each line drops off by itself when an import brings the same step or later, or if the planner step is changed. Jobs already on Changes This Session or on the Delivered / Processed lists are not repeated here.</p>
+    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">The planner's step is further on than the last Cienapps import (set in the planner — e.g. shipped by hand — or Cienapps went back a step below 9, e.g. 8 → 6). The planner keeps its step. (A shipment Cienapps reverses is reversed in the planner too.) Each line drops off by itself when an import brings the same step or later, or if the planner step is changed. Jobs already on Changes This Session or on the Delivered / Processed lists are not repeated here.</p>
     <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Planner step</th><th>Set by</th><th>When</th></tr></thead>
       <tbody>${ah.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||'—')}</td><td style="font-size:12px;font-weight:700;color:#14335c">${escA(o.step||'—')}</td><td>${escA(o.aBy||'')}</td><td style="font-size:12px">${escA(o.aAt?new Date(o.aAt).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
     <button class="btn btn-g" id="btn-xahd">Download Ahead Excel</button></div>`:'')(aheadRows())}
+  ${(bk=>bk.length?`<div class="exp-panel" id="bkb-exp">
+    <div style="font-size:14px;font-weight:600;margin-bottom:6px">↩ Brought back in the planner — reverse the shipment in Cienapps (${bk.length})</div>
+    <p style="font-size:12px;color:var(--t3);margin-bottom:10px">Brought back from 📦 Shipped in the planner (↩ Bring back to board / ↩ Back to Deliveries) while Cienapps still says shipped. Set the step below 9. JOB SHIPPED in Cienapps. Each line drops off by itself when an import brings a step below 9, or the job ships again.</p>
+    <div class="wo-table-wrap" style="margin-bottom:12px"><table class="wo-table"><thead><tr><th>WO #</th><th>Floor</th><th>Unit</th><th>Title</th><th>Customer</th><th>Cienapps step now</th><th>Set to</th><th>Brought back by</th><th>When</th></tr></thead>
+      <tbody>${bk.map(o=>`<tr><td><span class="wo-num">${escA(o.wo)}</span></td><td>${escA(o.floor||'')}</td><td>${escA(o.unit||'')}</td><td>${escA(o.title||'')}</td><td style="color:var(--t2)">${escA(o.customer||'')}</td><td style="font-size:12px">${escA(o.cienStep||'—')}</td><td style="font-size:12px;font-weight:700;color:#14335c">${escA(backSetTo(o))}</td><td>${escA(o.shipBack.by||'')}</td><td style="font-size:12px">${escA(o.shipBack.at?new Date(o.shipBack.at).toLocaleString('en-IE',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')}</td></tr>`).join('')}</tbody></table></div>
+    <button class="btn btn-g" id="btn-xbkb">Download Brought back Excel</button></div>`:'')(backCienRows())}
   <div class="exp-panel">
     <div style="font-size:14px;font-weight:600;margin-bottom:6px">Full Schedule Export</div>
     <p style="font-size:12px;color:var(--t3);margin-bottom:12px">All work orders with current planned weeks and 8-week summary.</p>
@@ -12942,6 +12988,7 @@ function renderExport(app){
     {const pr=preCienRows();if(pr.length)XLSX.utils.book_append_sheet(wb,preSheet(pr),'Processed');} /*B9b*/
     {const dl=delivCienRows();if(dl.length)XLSX.utils.book_append_sheet(wb,delivSheet(dl),'Delivered');} /*Garry 7 Dec*/
     {const ah=aheadRows();if(ah.length)XLSX.utils.book_append_sheet(wb,aheadSheet(ah),'Ahead of Cienapps');} /*health 10 Dec*/
+    {const bk=backCienRows();if(bk.length)XLSX.utils.book_append_sheet(wb,backSheet(bk),'Brought back');} /*F4 (11 Dec): appended last*/
     XLSX.writeFile(wb,'WPF_Changes_'+new Date().toISOString().split('T')[0]+'.xlsx');
     toast('Changes exported ✓');
   };
@@ -12951,6 +12998,7 @@ function renderExport(app){
   document.getElementById('btn-xpre')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,preSheet(preCienRows()),'Processed');XLSX.writeFile(wb,'WPF_Processed_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Processed list exported ✓');}); /*B9b*/
   document.getElementById('btn-xdlv')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,delivSheet(delivCienRows()),'Delivered');XLSX.writeFile(wb,'WPF_Delivered_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Delivered list exported ✓');}); /*Garry 7 Dec*/
   document.getElementById('btn-xahd')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,aheadSheet(aheadRows()),'Ahead of Cienapps');XLSX.writeFile(wb,'WPF_Ahead_of_Cienapps_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Ahead of Cienapps list exported ✓');}); /*health 10 Dec*/
+  document.getElementById('btn-xbkb')?.addEventListener('click',()=>{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,backSheet(backCienRows()),'Brought back');XLSX.writeFile(wb,'WPF_Brought_back_'+new Date().toISOString().split('T')[0]+'.xlsx');toast('Brought back list exported ✓');}); /*F4*/
   document.getElementById('btn-mark')?.addEventListener('click',()=>{DB.orders.forEach(o=>{orig[o.wo]=o.plannedWeek||'';origStep[o.wo]=o.step||'';});sched();toast('Change tracker reset');render();});
   document.getElementById('btn-xfull')?.addEventListener('click',()=>{
     const weeks=get8Wks();
