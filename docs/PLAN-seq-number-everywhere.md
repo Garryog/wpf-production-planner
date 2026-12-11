@@ -43,7 +43,7 @@ Sequence off (`seqVis()` false: lists off, or the sequence tables not there) →
 
 ## Not shown (on purpose)
 Cienapps exports and any Excel for Cienapps, search / filter text, copy buttons, data-* values, the Pre-production pool, the
-the upload dialog's "under row #" box (still a raw row position, shipped / on-hold rows counted).
+(round 3: the upload dialog's "under row #" box now takes the # shown — see Round 3).
 Round 2 (8 Dec): Tester n1–n4 findings H1, H2, M1–M3, L1–L4 fixed as above.
 
 ## Round 3 (11 Dec 2026) — as built
@@ -80,3 +80,11 @@ new pull request".
   any other job (its customer's project; WO-number order puts WO-BI-2542-17 beside WO-2542-17). A coded WO FOLDED into its main
   WO (PR #20) is not a job any more — the main WO's number is the number for both (its sequence row is handed to the main WO).
 - History column: stays "Row position" (Garry: "label enough").
+- Round 3 fixes found by #22's tests on this branch: approving a leftover move request for a row whose job has shipped since
+  changes nothing ("no longer in the sequence"; a shipped row is never the anchor); the request card's "now at #n" is the # shown;
+  PM nudges skip finished rows entirely; the Cienapps upload preview says "= shipped — WO-x" for a line held by a shipped row and
+  "Put them under row #n" counts the numbered rows (hidden when there are none); the board's no-wrap wrapper is only added when
+  the job has a number (sequence off = the board row is byte-identical to main).
+- Kept from this branch where #22's tests expect otherwise (Tester to re-point): a move's database anchor may be a hidden shipped
+  row (the order on screen is the same; n3-pm-moves checks it); `seqRows()` is every live row (use `seqVisRows()` / the numbers
+  for "what is on screen").
