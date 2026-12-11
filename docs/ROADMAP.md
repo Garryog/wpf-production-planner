@@ -569,7 +569,7 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
     was on Deliveries when it went on hold). The old van / day is not restored; if it had one the row says
     "⏸ back from hold — was <van · day> — rebook".
   - **3.** A step going backwards in Cienapps (8 → 6, shipment reversed 9 → 7): the planner keeps its step (a shipped job stays
-    shipped). Export Changes lists it under "⬆ Planner is ahead of Cienapps — set these steps in Cienapps" (also a sheet
+    shipped). **REPLACED 11 Dec (F4) for shipments:** a shipment Cienapps reverses is now reversed in the planner too; 8 → 6 unchanged. Export Changes lists it under "⬆ Planner is ahead of Cienapps — set these steps in Cienapps" (also a sheet
     "Ahead of Cienapps" in the Changes Excel) until an import brings the same step or later. Never listed twice (Changes This
     Session step line / Delivered list win). The import preview flags "shipment reversed in Cienapps".
   - Also merged (7 Dec fix): an import flags a NEW job with a blank Cienapps step "no Cienapps step — check in Cienapps".
@@ -589,7 +589,40 @@ is needed. keep to one line if possible." (30 Nov: 68 shipped jobs sitting in To
   Management tiles, phone and the chip on Cutting Lists. Display only — no Supabase change, nothing deleted. Day one: the pages
   go from ~174 lists to roughly the booked + sent ones (about 16 on 2 Dec). Plan: docs/PLAN-saw-stores-scheduled.md.
 - **(Garry 10 Dec)** "i can do pulls one by one" — pull requests go to Garry one at a time.
-- **Open questions for Garry (Manager, 10 Dec, PR #28 — not blockers, fix in the next pull request):**
-  1. Driver mid-run: a loaded job set to step 9 (by hand or by an import) vanishes from the driver's phone within 2 minutes, he cannot tick it and the delivery gets no who / when (Close week files it "shipped — not ticked"). Should a shipped job that is already loaded or on the road stay on the driver's phone only, marked 📦, until he ticks it or the week is closed? (Manager recommends yes.) Until then: don't set step 9 or run a Cienapps import while vans are out.
-  2. Scorecard: shipped jobs drop out of "on time this week" while the week is open, and a shipped-not-ticked job counts as late after Close week. Should a job Cienapps says is shipped count as delivered on time? (Manager recommends yes.)
-  3. Items to follow: a shipped job's "waiting on material" rows on a list with no other live job now show nowhere (data kept). Should such a list stay on Saw / Stores for its waiting rows only? (Manager recommends yes.) Live check 10 Dec (read-only): no live job is in this state — the only waiting rows are the two October example lists L201 / L203.
+- **Open questions for Garry (Manager, 10 Dec, PR #28 — not blockers, fix in the next pull request): ANSWERED 11 Dec — see below (F1, F2, F3).**
+  1. *(answered 11 Dec — F1: yes, stays on the driver's phone)* Driver mid-run: a loaded job set to step 9 (by hand or by an import) vanishes from the driver's phone within 2 minutes, he cannot tick it and the delivery gets no who / when (Close week files it "shipped — not ticked"). Should a shipped job that is already loaded or on the road stay on the driver's phone only, marked 📦, until he ticks it or the week is closed? (Manager recommends yes.) Until then: don't set step 9 or run a Cienapps import while vans are out.
+  2. *(answered 11 Dec — F2: yes)* Scorecard: shipped jobs drop out of "on time this week" while the week is open, and a shipped-not-ticked job counts as late after Close week. Should a job Cienapps says is shipped count as delivered on time? (Manager recommends yes.)
+  3. *(answered 11 Dec — F3: yes)* Items to follow: a shipped job's "waiting on material" rows on a list with no other live job now show nowhere (data kept). Should such a list stay on Saw / Stores for its waiting rows only? (Manager recommends yes.) Live check 10 Dec (read-only): no live job is in this state — the only waiting rows are the two October example lists L201 / L203.
+
+### Shipped follow-ups (Garry 11 Dec 2026) — branch feature/shipped-follow-ups (on top of PR #29)
+Display / logic only — no Supabase change, nothing deleted, role rules unchanged, Cienapps upload sheets unchanged (one new sheet
+"Brought back" appended last on the Changes Excel).
+- **F1 Driver** — Garry: "stay on drivers phone. the drivers will be bad at ticking at the start we cannot lose the office update to
+  shipped". A shipped job booked on a van + day (any stage, not yet closed) stays on the DRIVER screen for that van / day, marked
+  "📦 SHIPPED", until he ticks DELIVERED / ALL DELIVERED or 🔒 Close week. His tick records who / when and never changes the shipped
+  status (step 9, shippedAt, 📦 Shipped tab stay; still off the office Deliveries board, pool, floor screen and counts). Close week
+  files it as delivered by him. Not listed on "✓ Delivered in the planner" (it IS shipped). Shipped tab card: "✓ Delivered <when>
+  by <driver>" / "🚚 On the driver's run — <van · day>".
+- **F2 Scorecard** — Garry: "yes". A shipped job booked for the week counts as DELIVERED (never a miss, partial run or never left;
+  no reason asked). On time if not moved and the driver's tick or the shipped date (whichever is earlier) is on or before its
+  booked day; no usable date → on time. Old closed weeks: their "shipped — not ticked" rows count as delivered on time (they hold
+  no shipped date). Close week now stores the shipped time on the row. Management DELIVERED tile / panel and Past weeks
+  "Delivered n/N" include shipped jobs.
+- **F3 Waiting lines** — Garry: "yes". A list whose jobs have all shipped but still has rows waiting on material stays on Saw /
+  Stores for those rows only: ⏸ WAITING, then TO DO once released ("📦 job shipped — items to follow"), in the waiting counts and
+  the Management tile; Shipped tab "⚠ n waiting". The job does NOT come back onto the Capacity Board. One more reason ('follow')
+  in the one rule (listBenchWhy). When the last row is cut / picked or un-parked, the list drops off as before.
+- **F4 Reversed shipment** — Garry: "if reversed on one needs to reverse on the other". Replaces the 10 Dec "keep it shipped".
+  An import bringing a step below 9 for a job the planner has shipped, when Cienapps itself had it at 9+ (last Cienapps step ≥ 9):
+  the planner reverses too — back on the board at the Cienapps step, off 📦 Shipped, on Deliveries in To plan if tagged or at
+  6 / 7 / 8 (old van not restored; "↩ shipment reversed in Cienapps — was <van · day> — rebook"), logged, flagged and counted in
+  the preview, safety backup at Apply. A job shipped by hand while Cienapps never reached 9 stays shipped (Ahead panel). 8 → 6:
+  unchanged (planner keeps 8). Planner side: "↩ Brought back in the planner — reverse the shipment in Cienapps" panel + sheet on
+  Export Changes (until Cienapps goes below 9 or the job ships again).
+- **F5 One-step file** — Garry: "yes. new work orders need to match steps from cienapps". A file with rows at fewer than 3
+  Cienapps steps while live board jobs at other steps are missing from it: red warning in the preview ("This file only contains
+  jobs at step … — it looks like a filtered Cienapps export. Jobs at other steps (n on the board) will not be updated.") and a
+  confirm at Apply. New work orders still take the step Cienapps gives them.
+- **F6 Blank step** — Garry: "flag". An existing job with a blank Cienapps step in the file is flagged in the preview ("no
+  Cienapps step — check in Cienapps") and shows "⚠ no Cienapps step" by its step on the Capacity Board until an import brings one;
+  a job with no step shows "— no step —" and the step filter finds it with "no step". Not on Export Changes (no natural panel).
