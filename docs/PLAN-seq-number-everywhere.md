@@ -169,3 +169,35 @@ job gets a number), or stay without a number (the PM took it out on purpose)? Ke
   groups in name order. "Click to select all" still selects that group's rows. Sequence off: grouped by the raw customer text as before.
 - **To plan order** (Garry 7 Dec, "sort To plan by number: yes"): while the sequence is on, inside every customer To plan follows the
   sequence number (project, then #; customer runs by #), REPLACING the due-date-first rule (d24) everywhere. Sequence off: d24 as before.
+
+## Round 6 (11 Dec 2026) — Tester round 5 fixes — as built
+- **One routine for "Use the waiting row"** (`seqUseWait`): used by the To place / confirm "⚠ Possible double" button, the new
+  button on the sequence page's ⚠ two-rows line, and the P-number merge (`pMergeWait`, certain matches only — `seqSureWait`
+  unchanged). Steps: (1) the WO's own row is retired with a reason starting **"double —"** (so if anything after fails the WO is NOT
+  "taken out by a person": it stays numbered "not placed yet" and is offered again / auto-matched); (2) the waiting row is **read
+  again after the retire** (retiring renumbers every later row and bumps its version — the round-5 bug when the 🆕 row had been
+  moved above the waiting row) and matched with that fresh version; refused as "stale" → read again and tried ONCE more, only if it
+  is still the same waiting row (same project / floor / unit / name / kind, still waiting, and for the merge still the certain
+  match); (3) any other refusal, or no answer → the retired row is put back (`seq_restore`, at the bottom); (4) Johnny's
+  Pre-production tick / pool place is carried onto the waiting row only once the match has landed. No answer to a call = it may
+  have landed: the rows are read again before deciding.
+- **State after each failure point** (scratch probe, 110 checks, all paths keep exactly one number for WO-57, never two live rows,
+  never zero live rows while hidden from To place):
+
+  | Where it fails | End state |
+  |---|---|
+  | retire refused (own row changed on another PC) | nothing changed, both rows, ⚠ |
+  | retire landed, reply lost | carries on → WO on the waiting row, tick carried |
+  | match stale once | read again, tried again → WO on the waiting row, tick carried |
+  | match stale twice / waiting row re-housed / taken by another WO | own row put back (bottom), ⚠ "back on its own row" |
+  | match landed, reply lost | read again → success, tick carried |
+  | line drops after the retire (match and put-back both fail) | row stays retired as "double —" → WO numbered "not placed yet", offered under To place; next reconcile matches it to the waiting row and carries the tick from the retired row (`seqDblCarry`) |
+  | another PC put the WO on a different row meanwhile | put-back refused ("WO already in a sequence") → WO stays on that row, nothing more done |
+  | two PCs press at once | the second one's retire is refused (stale) → WO on the waiting row once |
+- **Sequence page ⚠ line** ("WO-57 now has two rows for this house …") now has the one-click **[Use the waiting row]** (same
+  routine) and no longer tells the PM to remove a row by hand.
+- **Import screen ⚠ lines** from the merge say "check the sequence page" (no instruction that can turn out wrong), and after the
+  reconcile of the same import each one is looked at again: if the WO then has one row and no waiting row of the project can be its
+  house any more, the line says so ("→ checked again after the matching: … nothing to do").
+- **Customer run key**: a customer with no letters or digits BEFORE "&" → "and" is blank ("&" alone = "(no customer)"); Ł ł Ø ø
+  Đ đ ß Æ æ Œ œ folded (L, l, O, o, D, d, ss, AE, ae, OE, oe) — `seqCustK` only.
