@@ -2711,10 +2711,10 @@ function renderShipped(app){
     .sort((a,b)=>String(dW.get(b).delDelivAt||'').localeCompare(String(dW.get(a).delDelivAt||''))||woCmp(a,b));
   const hs=shHoldQ?held.filter(o=>[o.wo,o.title,o.customer,o.floor,o.unit].some(v=>String(v||'').toLowerCase().includes(shHoldQ.toLowerCase()))):held;
   const card=o=>{
-    const deliv=dStage(o)==='deliv',w=am.get(o.wo)||0;
+    const deliv=dStage(o)==='deliv',w=am.get(o.wo)||0,dw=deliv?delivWho(o,dww):null; // F1: who / when (after Close week: from 📚 Past weeks)
     return `<div class="sh-card${o.completeAt?' sh-done':''}">
       <div class="sh-top"><span class="wo-num">${escA(o.wo)}</span>${stepBadge(o)}${fuHTML(o)}${addBadge(o)}
-        <span class="sh-pill ${deliv?'ok':'no'}">${deliv?'✓ Delivered '+dt(o.delDelivAt):(o.delDispAt?'🚚 On the road':delOnPage(o)?'🚚 On Deliveries':o.delv?'Off Deliveries':'Not delivered')}</span>
+        <span class="sh-pill ${deliv?'ok':'no'}">${deliv?'✓ Delivered '+dt(dw.delDelivAt)+(dw.delivBy?' by '+escA(dw.delivBy):''):delShipBooked(o)?(o.delDispAt?'🚚 On the road':'🚚 On the driver\'s run')+' — '+escA(slotLblO(o)):(o.delDispAt?'🚚 On the road':delOnPage(o)?'🚚 On Deliveries':o.delv?'Off Deliveries':'Not delivered')}</span>
         ${w?`<span class="sh-pill warn" title="Waiting (N/A) lines on its cutting/fittings lists — also shown on the Capacity Board">⚠ ${w} waiting</span>`:''}</div>
       <div class="sh-t">${escA(o.title||'')}</div>
       <div class="sh-m">${escA(o.customer||'')} · shipped ${dt(o.shippedAt)} · Cienapps: ${escA(String(o.cienStep||o.shippedStep||o.step||'—').replace(/^\d+\.\s*/,''))}</div>
@@ -2738,7 +2738,7 @@ function renderShipped(app){
       ${shFiltHTML(all.concat(heldAll))}
       <label class="sh-chk"><input type="checkbox" id="sh-done"${shDone?' checked':''}> Show completed (${nDone})</label>
     </div>
-    <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).</div>
+    <div style="font-size:12px;color:var(--t2);margin:2px 0 10px">${os.length} shown · ${all.length} shipped in total. Shipped jobs are off the Capacity Board and out of the week totals, and off 🚚 Deliveries — always (a booked one stays on the driver's phone for its van and day, so he can tick it delivered, and is filed in 📚 Past weeks when its week is closed).</div>
     ${shown.length?shown.map(card).join(''):`<div class="empty">${all.length?'No shipped jobs match.':'No shipped jobs yet — they arrive here when a Cienapps import says shipped or invoiced.'}</div>`}
     ${os.length>shown.length?`<div style="font-size:12px;color:var(--t3);padding:6px 0">…and ${os.length-shown.length} more — search to narrow down</div>`:''}
     ${dvAll.length?`<div id="sh-dlv" style="margin-top:22px;border-top:2px solid var(--b2);padding-top:12px">
@@ -2858,6 +2858,13 @@ function delHidden(o){return delHoldOff(o)||delShipOff(o);}
 function delivNotShipped(o){return !!o&&DB.orders.includes(o)&&!o.manual&&!isShipped(o)&&!isOnHold(o)&&dStage(o)==='deliv'&&woFinished(o)&&!delOnPage(o)&&(!!o.delv||!pIsP(o.wo));} // a P-number (never in Cienapps) only until Close week files it
 /* shipped, booked on a van, no "delivered" tick — Close week files it as "shipped — not ticked" (or "shipped from Deliveries by …") */
 function delShipNT(o){return !!o&&!o.manual&&!!o.delDay&&dStage(o)!=='deliv'&&delIsShipped(o);}
+/* Garry 11 Dec (F1, "stay on drivers phone. the drivers will be bad at ticking at the start we cannot lose the office update to
+   shipped"): a SHIPPED job still booked on a van + day (tagged; the booking is kept while hidden, until 🔒 Close week clears it) —
+   any stage, ticked or not. It stays OFF the office's Deliveries (pool, vans, floor, prints, counts — delAll never holds it); only the
+   driver's run (renderDriver) shows it, marked 📦 SHIPPED, so he can still tick ON VAN / DELIVERED / ALL DELIVERED with his name and
+   time. His tick never changes the shipped status (step, shippedAt, 📦 Shipped tab stay). Close week files it as delivered by him.
+   The scorecard counts it too (liveWeekJobs). Display only — nothing stored. */
+function delShipBooked(o){return !!o&&!o.manual&&DB.orders.includes(o)&&!!o.delv&&!!o.delVeh&&!!o.delDay&&delIsShipped(o);}
 /* Planner overrides an import respects until the Cienapps step moves beyond the step they were made at:
    delvOverride — untagged from delivery by hand (stops the 7/8 auto-tag); completeOverride — "Undo complete" (stops 11 re-completing). */
 // health 10 Dec: was the job on Deliveries when THIS hold took it off? (holdDelAt missing = saved before 10 Dec: trust holdDel)
@@ -5024,7 +5031,9 @@ function preSheet(rows){const ws=XLSX.utils.aoa_to_sheet([['WO #','Floor','Unit'
 /* Round 3 (Tester H2 A): a job set to 9+ on "Changes This Session" (not "Mark as applied" yet) is already on the Changes sheet —
    left off this list until that is applied, so Cienapps is not told twice. Rows are copies: Close week clears delivBy / delDelivAt
    on the job (only delDone stays), so who / when are read back from 📚 Past weeks (delivWW) — the job itself is not changed. */
-function delivCienRows(){const m=delivWW();return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dStage(o)!=='deliv')return false;
+/* F1 (Garry 11 Dec): a job the planner already has SHIPPED (shipped by hand, Cienapps still below 9) that the driver then ticks
+   delivered is not listed here — it IS shipped; it stays on "⬆ Planner is ahead of Cienapps" (set 9. JOB SHIPPED) as before the tick. */
+function delivCienRows(){const m=delivWW();return DB.orders.filter(o=>{if(!o||!o.wo||o.manual||/^P-\d+$/.test(String(o.wo))||isOnHold(o)||dStage(o)!=='deliv'||delIsShipped(o))return false;
   if(origStep[o.wo]!==undefined&&origStep[o.wo]!==(o.step||'')&&(stepNo(o.step)||0)>=9)return false;
   const n=stepNo(o.cienStep||o.step);return n==null||n<9;}).sort(woCmp).map(o=>Object.assign({},o,delivWho(o,m)));}
 /* who / when a job was delivered: its own stamps, else the newest 📚 Past weeks row for it (not one brought back since) */
@@ -10525,7 +10534,7 @@ function renderDriver(app){
   if(veh!==(ls.get('wpfDrvVeh')||''))ls.set('wpfDrvVeh',veh);
   if(myVans.includes(veh))myVan=veh; // (attack8 D5) on two vans that day: the one he is looking at is one of his — no warning
   const vanBy=veh?vanDrv(veh,dDate):'';
-  const jobs=veh?delAll().filter(o=>o.delVeh===veh&&slotIn(o,dwk,day)).sort(woCmp):[];
+  const jobs=veh?delAll().filter(o=>o.delVeh===veh&&slotIn(o,dwk,day)).concat(DB.orders.filter(o=>delShipBooked(o)&&o.delVeh===veh&&slotIn(o,dwk,day))).sort(woCmp):[]; // + F1 (Garry 11 Dec): shipped jobs booked on this van that day — on his phone only
   const onVan=jobs.filter(o=>dStage(o)!=='').length;
   const delivd=jobs.filter(o=>dStage(o)==='deliv').length;
   const allDeliv=jobs.length>0&&delivd===jobs.length;
@@ -10550,7 +10559,7 @@ function renderDriver(app){
       !jobs.length?`<div class="flr-none">No jobs planned for ${escA(vehLbl(veh))} on ${escA(dayL)}</div>`:`
       <div class="drv-stat"><span><b>${escA(vehLbl(veh))} — ${escA(dayL)}</b> · ${jobs.length} job${jobs.length!==1?'s':''}</span><span>${onVan}/${jobs.length} on van · ${delivd} delivered</span></div>
       ${jobs.map(o=>{const st=dStage(o);return`<div class="drv-job${st==='deliv'?' done':st==='disp'?' disp':st?' on':''}">
-        <div class="drv-ji"><b>${escA(o.wo)}</b>${o.manual?'':stepBadge(o)}${fuHTML(o,'drv-fu')}
+        <div class="drv-ji"><b>${escA(o.wo)}</b>${o.manual?'':stepBadge(o)}${delShipBooked(o)?'<span class="drv-shp" title="The office has marked this job shipped. It is off the office\'s Deliveries board — still tick it DELIVERED when you drop it." style="background:#fff4e5;color:#8a5a00;border:1px solid #e0a43a;border-radius:4px;padding:1px 7px;font-size:12px;font-weight:800;margin-left:6px;white-space:nowrap">📦 SHIPPED</span>':''}${fuHTML(o,'drv-fu')}
           <div class="drv-jt">${escA(o.title)||'—'}</div><div class="drv-jc">${escA(o.customer||'')}${st==='deliv'?' · ✓ delivered '+dStageTime(o)+(o.delivBy?' by '+escA(o.delivBy):''):st==='disp'?' · dispatched '+dStageTime(o):''}</div>${st==='deliv'?'':listStatHTML(o.wo)}</div>
         ${st==='deliv'?`<div style="font-size:28px;color:#0b7e44;flex-shrink:0">✓</div>`:`<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0">
           <button class="drv-tick${st?' on':''}" data-dl="${escA(o.wo)}">${st?'ON VAN ✓':'ON VAN'}</button>
