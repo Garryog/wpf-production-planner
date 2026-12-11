@@ -637,7 +637,7 @@ Garry (7 Dec): "i need the project sequence number prominent on all pages - capa
 - Number on prints with a printed-at time: **"yes"**.
 Defaults told to Garry (not changed by him):
 - "Import order" = **WO number order** (the file's row order is not stored, and the job list's order can differ between two PCs after a merge).
-- A job whose customer is not linked to a project gets **no number**.
+- A job whose customer is not linked to a project gets **no number**. (Replaced 11 Dec: "All jobs need a customer" — numbered per customer.)
 Decisions as built:
 - The number is worked out on screen each time (nothing new saved, no Supabase change). Per project: the PM's sequence rows in order,
   then the project's live jobs that have no row yet, in WO-number order, numbered on after the last row ("not placed yet").
@@ -668,7 +668,15 @@ Decisions as built:
   - History column stays "Row position".
   - Go-live: the 1 open sequence request from 27 Nov is NOT cleared by the code — with the tick off it stays on the Production
     Manager's "✋ Requests" tab until he approves / refuses it or the PM withdraws it; until then its jobs can't be changed directly.
-  - **Open for Garry:** (1) a job whose customer is not linked to a project still has no number (also: on-hold jobs, hand jobs,
+  - **(Garry 11 Dec) "All jobs need a customer"** — answer to (1) below: EVERY live Cienapps / P-number job gets a number. A job
+    with no usable project (customer not linked, customer fits two+ projects, project inactive, blank customer) is numbered in a
+    run per CUSTOMER (1..n in WO order, same not-counted rule), hover "Customer sequence n of m · <customer> · …why…". The number
+    changes when the customer is later linked (accepted). Lists home shows "n jobs numbered by customer only — not in a project
+    sequence" with the customers, why and what the office does. P-numbers are offered in "📌 To place / confirm" like any job
+    (a person places them; never matched automatically). Built round 4, docs/PLAN-seq-number-everywhere.md "Round 4".
+    Still open: a WO the PM took out of the sequence by hand — number it again as "not placed yet", or leave it without (kept: without)?
+    Two projects for one customer: no per-job project picker exists — the Cienapps customer must name the phase / site.
+  - **Open for Garry (answered 11 Dec for (1), see above):** (1) a job whose customer is not linked to a project still has no number (also: on-hold jobs, hand jobs,
     a WO the PM took out of the sequence, and while the sequence is off) — numbering such a job by its customer name is possible
     (screen only) but needs his yes; (2) the PM table keeps "Show shipped (n)" (this branch, 7 Dec) although 27 Nov said "no show
     finished link" — shipped rows are hidden by default, never numbered.

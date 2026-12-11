@@ -10,7 +10,7 @@ For each project (project = the job's `pid`, else its customer's project link �
    on hold (`isOnHold`) or a hand job. Waiting rows with no WO yet ARE counted. Removed rows are not rows.
 2. Then the project's live jobs with no row (not finished — `woFinished`, so a job brought back to the board is live again —, not on
    hold, not a hand job, not a WO whose row the PM removed), in WO-number order (`woCmp`), numbered on from the last counted row.
-   These show "not placed by the PM yet".
+   These show "not placed by the PM yet". (Round 4: a job with no usable project is numbered in a run per customer — see Round 4.)
 3. Two job records whose WO differs only by case / spaces count as one: the live one before a finished / on-hold one, then the
    smaller WO text (`seqJobPick`) — the same on every PC. Stored data is not changed.
 `seqNoOf(wo)` → `{n, of, pid, project, placed}` or null. `seqBadge(wo)` → the pill. `seqNoTxt(wo)` → "#7" for prints.
@@ -88,3 +88,50 @@ new pull request".
 - Kept from this branch where #22's tests expect otherwise (Tester to re-point): a move's database anchor may be a hidden shipped
   row (the order on screen is the same; n3-pm-moves checks it); `seqRows()` is every live row (use `seqVisRows()` / the numbers
   for "what is on screen").
+
+## Round 4 (11 Dec 2026) — "All jobs need a customer" — as built
+Garry 11 Dec (asked: "a job whose customer isn't linked to a project gets no number — number those by customer name instead, or
+should the office link the customer?"): **"All jobs need a customer"**. Rule: EVERY live Cienapps / P-number job gets a number.
+- **Customer run** (`seqNoMap`, `kp`): a live job with no usable project is numbered in a run per CUSTOMER — 1..n in WO-number order
+  (`woCmp`), shipped / finished, on-hold and hand jobs not counted (the same rule as "not placed yet"). No usable project =
+  (a) the customer is not linked to any active project and the job has no pid; (b) the customer fits two or more active projects
+  equally and the job has no pid; (c) the job's own project (pid) is set inactive, or its customer only fits an inactive project.
+  The run's key is the customer as `projForCust` reads it (`sgPh(sgNorm(c))`: spaces, capitals, "&", punctuation, PH2 / Phase 2
+  ignored), so " CUST 3  " and "Cust 3" are one run, and spellings that already match a project still match it.
+  A blank customer = one run "(no customer)". Nothing stored; one map per redraw as before.
+- `seqNoOf` → `{n, of, pid:'cust:<key>', project:<customer name>, placed:false, cust:true, why:'none'|'many'|'inactive'|'blank', pn, ip}`.
+  The customer name shown is the first job's (WO order), trimmed.
+- **Pill:** the same teal "#n". Hover:
+  - not linked: "Customer sequence n of m · <customer> · not linked to a project yet — link the customer to a project to place it
+    in the project's sequence"
+  - two+ projects: "Customer sequence n of m · <customer> · this customer has 2 projects — pick the project for this job"
+  - inactive: "Customer sequence n of m · <customer> · its project <name> is set inactive — tick Active on 🏗 Projects to place it
+    in the project's sequence"
+  - blank: "Customer sequence n of m · (no customer) · no customer on this job — add the customer in Cienapps"
+- **Numbers change** when the customer is later linked / the project made active: the job joins the project's sequence as "not
+  placed yet" (numbered after the project's rows) and the customer run renumbers. Accepted (said on the Lists home panel).
+- **Deliveries To plan** sorts these by the customer name as the "project" name, then the number. Prints: "WO-12 #3" as any job.
+- **Lists home (office):** a closed amber panel at the top, "🔢 n jobs numbered by customer only — not in a project sequence
+  (k customers)". Open: per customer the reason, what the office does, and the WO numbers (up to 40, "+n more"):
+  not linked → 🏗 Projects (put the name in a project's "Customer (Cienapps)") or Cutting lists → "Link to project ▾" on one of its
+  jobs; inactive → tick "Active" on 🏗 Projects; blank → add the customer in Cienapps; two+ projects → there is NO per-job project
+  picker in the planner (a job's `pid` is never set by a screen) — the office must make the Cienapps customer name the phase / site,
+  or set the finished project inactive. Stays open over redraws.
+- **P-numbers in "📌 To place / confirm"** (Tester Low): offered like any other job (Garry: all jobs the same). B10 Q6 is kept: a
+  P-number never takes a waiting row ON ITS OWN (the waiting row is for the Cienapps WO; the L4b merge hands a P-number's row to its
+  WO) and never stops a Cienapps WO's certain automatic match. A person can place it ("Which row is it?" or ➕ at the bottom); when
+  the P-number is later merged into its Cienapps WO, `pMergeSeq` hands that row over (or, if the WO has a row too, keeps the
+  earlier-placed one and retires the other — never two rows for one house).
+- With approval OFF, the direct-change reason box shows the same move line as the request box ("WO-C from #3 to #1").
+
+### A live job with no number — the only ways left
+1. The sequence is off (lists off, or the sequence tables not there) — no numbers anywhere.
+2. Hand jobs (typed in the planner, `manual`).
+3. On hold (Cienapps 12) — takes its row's place again when released.
+4. Finished: shipped (9 / 10 / 11), on the Shipped tab, or delivered.
+5. The PM took the WO out of the sequence by hand (its row removed, not as a "double") — not numbered in that project, and NOT
+   put in a customer run either (kept as before; question for Garry below).
+6. A coded WO (WO-BI- …) folded into its main WO — not a job any more; the main WO's number stands for both.
+
+Open question for Garry: a WO the PM took out of the sequence by hand — should it be numbered again as "not placed yet" (every
+job gets a number), or stay without a number (the PM took it out on purpose)? Kept: no number.
