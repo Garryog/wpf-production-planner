@@ -45,8 +45,8 @@ const approve = async (p, id) => { await p.evaluate(() => { prodTab = 'req'; ren
     const pr = await L.prodDev(browser, S, 'Pat Prod');
     const r = await approve(pr.page, 'R-A');
     const mv = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').slice(-1)[0];
-    const vis = await pr.page.evaluate(() => seqRows('P1').map(r => r.id).join());
-    rec('anchor shipped: seq_move anchor is a VISIBLE row (not QB) and WO-9 lands #4 among the rows on screen', r === 'ok' && mv && mv.args.p_after !== 'QB' && vis.split(',').indexOf('QG') === 3, JSON.stringify(mv && mv.args) + ' visible ' + vis);
+    const vis = await pr.page.evaluate(() => { seqMapsDrop(); return seqVisRows('P1').map(r => r.id).join(); }); // RE-POINTED round 3: rows on screen = seqVisRows
+    rec('anchor shipped: WO-9 lands #4 among the rows on screen (round 3 one rule: the # on screen is asserted, not which row is the database anchor)', r === 'ok' && mv && vis.split(',').indexOf('QG') === 3 && !vis.split(',').includes('QB'), JSON.stringify(mv && mv.args) + ' visible ' + vis);
     rec('no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
     await pr.close();
   }

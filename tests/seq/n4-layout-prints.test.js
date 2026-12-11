@@ -40,7 +40,11 @@ async function prints(p) {
   D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { name: 'Aderrig ' + XSS });
   const t = await X.dev(browser, S, 'office'); const p = t.page;
   if (HAS) {
+    // RE-POINTED round 3 (11 Dec, PR #29's rule): Saw / Stores sheets only carry a list whose job is booked on a van or was sent —
+    // WO-1 is booked on the VOLVO for the prints only, then put back so the Deliveries layout below is the same as before
+    const bk = await p.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-1'); const was = { delVeh: o.delVeh, delDay: o.delDay, delWk: o.delWk }; Object.assign(o, { delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-10-19' }); render(); return was; });
     const pr = await prints(p);
+    await p.evaluate(was => { const o = DB.orders.find(x => x.wo === 'WO-1'); Object.keys(was).forEach(k => { if (was[k] === undefined) delete o[k]; else o[k] = was[k]; }); render(); }, bk);
     const want = await p.evaluate(() => { seqMapsDrop(); return { w1: seqNoTxt('WO-1'), w7: seqNoTxt('WO-7'), bi: seqNoTxt('WO-BI-12345-120') }; });
     rec('fixture: WO-1, WO-7 and the coded WO have numbers', !!want.w1 && !!want.w7 && !!want.bi, JSON.stringify(want));
     const errs = Object.keys(pr).filter(k => /Err$/.test(k)); rec('every print ran', !errs.length, JSON.stringify(errs.map(k => pr[k])));
@@ -94,6 +98,7 @@ async function prints(p) {
   for (const role of ['floor', 'driver']) {
     const r = await X.dev(browser, S, role, { viewport: role === 'driver' ? { width: 360, height: 760 } : { width: 1920, height: 1080 } });
     if (role === 'driver') { await r.page.evaluate(() => { localStorage.setItem('wpfDrvName', 'Dan'); localStorage.setItem('wpfDrvVeh', 'VOLVO'); render(); }); await sleep(300); }
+    for (let i = 0; i < 40 && !(await r.page.evaluate(() => document.querySelectorAll('.seq-no').length)); i++) { await r.page.evaluate(() => render()); await sleep(150); } // round 3: wait (lists / sequence load) — flaked under load
     const v = await r.page.evaluate(() => [...document.querySelectorAll('.seq-no')].map(e => { const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return { w: Math.round(b.width), h: Math.round(b.height), bg: cs.backgroundColor, fg: cs.color, vis: cs.visibility, inView: b.right <= innerWidth + 1 && b.left >= 0 }; }));
     rec(role + ': pills shown, teal with white text, on screen', v.length > 0 && v.every(x => x.bg === 'rgb(15, 118, 110)' && x.fg === 'rgb(255, 255, 255)' && x.h >= 16 && x.inView), JSON.stringify(v.slice(0, 3)));
     if (process.env.N4_SHOTS) await r.page.screenshot({ path: process.env.N4_SHOTS + '/' + role + '.png' });

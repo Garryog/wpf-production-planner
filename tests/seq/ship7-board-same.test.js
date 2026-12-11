@@ -34,17 +34,23 @@ function data(r) {
       await t.page.evaluate(() => render()); await sleep(200);
       out[which] = await t.page.evaluate(() => {
         showTab('b');
+        // RE-POINTED round 3 (11 Dec): the sequence pill (.seq-no) and its no-wrap wrapper (.wo-sq) are the branch's deliberate
+        // addition — taken out of the branch's board (only those two; nothing else) before comparing with main
+        let pills = 0; document.querySelectorAll('#app .seq-no').forEach(e => { pills++; const t = e.previousSibling; e.remove(); });
+        document.querySelectorAll('#app .wo-sq').forEach(w => { w.replaceWith(...w.childNodes); });
+        window.__pills = pills;
         const rows = {}; document.querySelectorAll('[data-stepsel]').forEach(sel => { const tr = sel.closest('tr'); if (tr) rows[sel.dataset.stepsel] = { chips: [...tr.querySelectorAll('.ls-nochip,.ph-chip,.ls-tbc,[class*="tbc"]')].map(x => x.outerHTML).join(''), html: tr.outerHTML.replace(/\s+/g, ' ') }; });
         const boardTxt = (document.getElementById('app') || document.body).innerText;
         tab = 'd'; delTab = '0'; render();
         const ins = inStoreJobs().map(x => x.o.wo + ':' + x.n);
         const insHTML = typeof inStoreHTML === 'function' ? inStoreHTML(inStoreJobs()) : '';
-        return { rows, boardTxt, ins, insHTML };
+        return { rows, boardTxt, ins, insHTML, pills: window.__pills };
       });
       rec(which + ': no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
       await t.close();
     }
     const m = out.main, b = out.branch;
+    rec('(re-point) the branch board really had pills to take out (sequence on), main none', b.pills > 0 && !m.pills, b.pills + ' / ' + m.pills);
     const wos = [...new Set(Object.keys(m.rows).concat(Object.keys(b.rows)))].sort();
     rec('board shows the same jobs (' + wos.length + ')', JSON.stringify(Object.keys(m.rows).sort()) === JSON.stringify(Object.keys(b.rows).sort()), Object.keys(m.rows).join() + ' / ' + Object.keys(b.rows).join());
     const chipDiff = wos.filter(w => (m.rows[w] || {}).chips !== (b.rows[w] || {}).chips);

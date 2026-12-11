@@ -48,7 +48,7 @@ const until = async (f, ms) => { for (let i = 0; i < (ms || 6000) / 100; i++) { 
     const pool = await p.evaluate(() => { const r = preRows(); return (Array.isArray(r) ? r : (r.rows || r.out || [])).filter(x => x.o).map(x => x.o.wo).sort(); });
     const fin = await p.evaluate(() => ['WO-3', 'WO-4', 'WO-7', 'WO-8', 'WO-9'].map(w => { const o = DB.orders.find(x => x.wo === w); return w + ':' + woFinished(o) + '/' + isOnHold(o); }));
     rec('12a pool: WO-3 (live) and WO-4 (brought back) in; WO-8 (delivered), WO-7 (shipped), WO-9 (on hold) out', JSON.stringify(pool.filter(w => ['WO-3', 'WO-4', 'WO-7', 'WO-8', 'WO-9'].includes(w))) === '["WO-3","WO-4"]', JSON.stringify(pool) + ' ' + fin.join(' '));
-    const seqV = await p.evaluate(() => seqRows('P1').map(r => r.wo));
+    const seqV = await p.evaluate(() => seqVisRows('P1').map(r => r.wo)); // RE-POINTED round 3: seqRows = every live row; seqVisRows = what is on screen
     rec('12b sequence uses the same rule (WO-3, WO-4 brought back, WO-9 on hold stays; WO-8, WO-7 off)', JSON.stringify(seqV) === '["WO-3","WO-4","WO-9"]', JSON.stringify(seqV));
     for (const id of ['QA', 'QB', 'QS', 'QE']) DS_remove(S, id);
     await L.reload(p);
