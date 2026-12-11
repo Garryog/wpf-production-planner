@@ -5125,9 +5125,10 @@ function seqNoMap(){
   const rowK=seqMaps().rows,np=new Map(),pc=new Map(),wy=new Map(),kp=o=>{
     if(o.pid){const P=LST.p.get(String(o.pid));if(!P||P.active!==false)return String(o.pid);} // its own project (unless set inactive)
     const c=String(o.customer||'');
-    if(!o.pid){if(!pc.has(c)){const mn=[],p=c.trim()?projForCust(c,lsProjects(),mn):null;pc.set(c,p&&p.id?{p:String(p.id)}:{pn:mn.length});} // one project look-up per customer, not per job
-      const x=pc.get(c);if(x.p)return x.p;if(x.pn>1)wy.set(o,{why:'many',pn:x.pn});}
-    if(!wy.has(o))wy.set(o,{why:!c.trim()?'blank':o.pid?'inactive':'none'});
+    if(!o.pid){if(!pc.has(c)){const mn=[],p=c.trim()?projForCust(c,lsProjects(),mn):null;const ip=p||mn.length||!c.trim()?null:projForCust(c,lsProjects(true).filter(q=>q.active===false).map(q=>Object.assign({},q,{active:true}))); // only an inactive project fits
+        pc.set(c,p&&p.id?{p:String(p.id)}:{pn:mn.length,ip:ip&&ip.name||''});} // one project look-up per customer, not per job
+      const x=pc.get(c);if(x.p)return x.p;if(x.pn>1)wy.set(o,{why:'many',pn:x.pn});else if(x.ip)wy.set(o,{why:'inactive',pn:0,ip:x.ip});}
+    if(!wy.has(o))wy.set(o,!c.trim()?{why:'blank'}:o.pid?{why:'inactive',ip:lsProjName(String(o.pid))}:{why:'none'});
     return 'cust:'+sgPh(sgNorm(c));};
   const best=new Map();DB.orders.forEach(o=>{if(!o||!o.wo||o.manual||isOnHold(o)||woFinished(o))return; // round 2 M3: brought back to the board (shipBack) = live again
     const k=seqWoK(o.wo);if(!k||rowK.has(k)||m.wo.has(k))return;const y=best.get(k);if(!y||seqJobPick(o,y))best.set(k,o);}); // L3: one record per WO, same on every PC
@@ -5139,9 +5140,9 @@ function seqNoMap(){
 // → {n, of, pid, project, placed} or null; takes a WO string or a job (a hand job never has a number)
 // a customer run (cust): project = the customer's name (Deliveries sort, hover), why = 'none' | 'inactive' | 'many' (pn projects) | 'blank'
 function seqNoOf(w){if(w&&typeof w==='object'){if(w.manual)return null;w=w.wo;}const m=seqNoMap(),x=m.wo.get(seqWoK(w));if(!x)return null;
-  if(x.cust)return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:(m.cg.get(x.pid)||{}).name||'',placed:false,cust:true,why:x.why,pn:x.pn||0};
+  if(x.cust)return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:(m.cg.get(x.pid)||{}).name||'',placed:false,cust:true,why:x.why,pn:x.pn||0,ip:x.ip||''};
   return{n:x.n,of:m.of.get(x.pid)||x.n,pid:x.pid,project:lsProjName(x.pid)||'',placed:x.placed};}
-function seqNoTip(x){if(x.cust)return 'Customer sequence '+x.n+' of '+x.of+' · '+x.project+' · '+(x.why==='many'?'this customer has '+x.pn+' projects — pick the project for this job':x.why==='blank'?'no customer on this job — add the customer in Cienapps':'not linked to a project yet — link the customer to a project to place it in the project\'s sequence');
+function seqNoTip(x){if(x.cust)return 'Customer sequence '+x.n+' of '+x.of+' · '+x.project+' · '+(x.why==='many'?'this customer has '+x.pn+' projects — pick the project for this job':x.why==='blank'?'no customer on this job — add the customer in Cienapps':x.why==='inactive'?'its project'+(x.ip?' '+x.ip:'')+' is set inactive — tick Active on 🏗 Projects to place it in the project\'s sequence':'not linked to a project yet — link the customer to a project to place it in the project\'s sequence');
   return 'Project sequence '+x.n+' of '+x.of+(x.project?' · '+x.project:'')+' · shipped not counted'+(x.placed?'':' · not placed by the PM yet');}
 // the navy "#7" pill, straight after the WO number (never in exports, search text, copy buttons or data-* values)
 function seqBadge(w){const x=seqNoOf(w);return x?`<span class="seq-no" title="${escA(seqNoTip(x))}">#${x.n}</span>`:'';}
@@ -6363,7 +6364,7 @@ function lsHomeHTML(){
     <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||'<span style="color:var(--t3)">—</span>'}</td>${lsFuTds(l)}
     <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}${lsBenchChip(l)}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
     <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&!l.sentAt&&!listFinished(l)&&!listParked(l)?` <button class="btn btn-s lh-send" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px;font-weight:700;color:#1a56db;border-color:#1a56db" title="Put this list on the Saw and Stores now, even if the job is not booked on a van">➜ Send to saw &amp; stores</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
-  return `<div class="exp-panel" id="lh">${pFlagsHTML()}
+  return `<div class="exp-panel" id="lh">${pFlagsHTML()}${seqCustHTML()}
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
       <div style="font-size:15px;font-weight:700;color:#14335c">📋 Lists — ${ls0.length}</div>
       <input id="lh-q" value="${escA(LH.q)}" placeholder="🔍 Search name, house, WO, customer, type" style="${LS_INP};width:250px;max-width:100%">
@@ -6382,11 +6383,26 @@ function lsHomeHTML(){
       :`<div style="font-size:13px;color:var(--t3);padding:10px">${LST.loaded?'No lists match.':'Loading the lists…'}</div>`}
   </div>`;
 }
+/* (Garry 11 Dec, "All jobs need a customer") Lists home: the live jobs numbered by CUSTOMER only (seqNoMap's customer runs), per
+   customer with why and what the office does, so they get linked and placed in a project's sequence. Closed by default. */
+function seqCustHTML(){if(!seqVis())return'';const cg=seqNoMap().cg;if(!cg.size)return'';const E=escA;
+  const gs=[...cg.values()].sort((a,b)=>a.name.localeCompare(b.name)),n=gs.reduce((a,g)=>a+g.jobs.length,0);
+  const fix={none:'not linked to a project — link it: 🏗 Projects → put this name in a project\'s "Customer (Cienapps)", or Cutting lists → "Link to project ▾" on one of its jobs',
+    inactive:'its project is set inactive — tick "Active" on 🏗 Projects (or link the customer to the live project)',
+    blank:'no customer on these jobs — add the customer in Cienapps; the next import brings it',
+    many:''};
+  const line=g=>{const ws=new Map();g.jobs.forEach(o=>{const x=seqNoOf(o);const w=x&&x.why||'none';if(!ws.has(w))ws.set(w,[]);ws.get(w).push(o);});
+    return [...ws].map(([w,js])=>{let t=fix[w]||fix.none;
+      if(w==='many'){const mn=[];projForCust(g.name,lsProjects(),mn);t='this customer fits '+(mn.length||2)+' projects'+(mn.length?' ('+mn.map(p=>p.name).join(', ')+')':'')+' — the planner cannot pick the project for one job: the office must make the Cienapps customer name the phase / site (or set the finished project inactive on 🏗 Projects)';}
+      return `<div class="seq-cu" style="margin:4px 0;font-size:13px"><b>${E(g.name)}</b> — ${js.length} job${js.length!==1?'s':''}: <span style="color:#7a4a00">${E(t)}</span><div style="font-size:12px;color:var(--t3);overflow-wrap:anywhere">${js.slice(0,40).map(o=>E(o.wo)).join(', ')}${js.length>40?' … +'+(js.length-40)+' more':''}</div></div>`;}).join('');};
+  return `<details class="seq-cust" id="lh-seqcu"${LH.seqcu?' open':''} style="background:#fff8e6;border:1px solid #e0a43a;border-radius:6px;padding:6px 9px;margin-bottom:10px"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:#7a4a00">🔢 ${n} job${n!==1?'s':''} numbered by customer only — not in a project sequence (${gs.length} customer${gs.length!==1?'s':''})</summary>
+    <div style="font-size:12px;color:var(--t3);margin:4px 0">These jobs carry a customer number (#1, #2 … per customer, in WO order). Once the customer is linked to one project they join that project's sequence and their number changes.</div>${gs.map(line).join('')}</details>`;}
 let lhImpPid='';
 const LS_XL_TPL='templates/WPF-Cutting-List-Template.xlsx'; // (9 Nov) the circulated Excel template — the import reads it exactly
 function lsHomeBind(){
   const re=id=>{render();const n=document.getElementById(id);if(n&&n.focus){n.focus();if(n.setSelectionRange)n.setSelectionRange(n.value.length,n.value.length);}};
   const q=document.getElementById('lh-q');if(q)q.oninput=()=>{LH.q=q.value;re('lh-q');};
+  const scu=document.getElementById('lh-seqcu');if(scu)scu.ontoggle=()=>{LH.seqcu=scu.open;}; // stays open over redraws
   [['lh-type','type'],['lh-kind','kind'],['lh-rev','rev'],['lh-state','state']].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{LH[k]=e.value;render();};});
   const pjs=document.getElementById('lh-proj');if(pjs)pjs.onchange=()=>{lpfSet(pjs.value);render();};
   ['lpf-x','lpf-warn'].forEach(id=>{const px=document.getElementById(id);if(px)px.onclick=()=>{lpfSet('');render();};});
