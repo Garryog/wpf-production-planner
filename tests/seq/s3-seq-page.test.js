@@ -49,9 +49,12 @@ const assign = (S, pid, pm) => X.D.update(S.db, 'projects', X.D.find(S.db, 'proj
   rec('WO-1 (due tomorrow) is 🔒 fixed and greyed', await pc1.page.evaluate(() => { const r = [...document.querySelectorAll('tr.seq-r')][0]; return r.classList.contains('seq-fixed') && /🔒/.test(r.innerText); }));
   rec('WO-4: required = delivery date 25 Nov, build 20 Nov, not fixed', /25 Nov/.test(pg.rows[3]) && /20 Nov/.test(pg.rows[3]) && !/🔒/.test(pg.rows[3]), pg.rows[3]); // re-pointed 8 Dec: WO-4 is row 4 (WO order)
   rec('WO-3: no delivery date → build date shown grey as required; moved 2×', await pc1.page.evaluate(() => { const r = [...document.querySelectorAll('tr.seq-r')][2]; const g = r.querySelector('td[data-l="Required"] .seq-grey'); return !!g && /3 Dec/.test(g.textContent) && /2×/.test(r.innerText); }));
-  rec('progress chips: WO-1 has its list ✓, not processed / cut / delivered', await pc1.page.evaluate(() => { const t = [...document.querySelectorAll('tr.seq-r')][0].querySelector('.seq-prog').innerText; return /list ✓/.test(t) && /processed —/.test(t) && /cut —/.test(t) && /delivered —/.test(t); }));
-  const pr = await pc1.page.evaluate(() => { const o = { wo: 'X', step: '7. ASSEMBLY COMPLETE', delDay: 'Tue', delVeh: 'v1' }; return seqProgress(o, null).filter(x => x[1]).map(x => x[0]); });
-  rec('seqProgress: a built job on a van = processed, cut, assembled, on a van (not in store, not delivered)', JSON.stringify(pr) === '["processed","cut","assembled","on a van"]', JSON.stringify(pr));
+  // (Tester 30 Nov, plan seq-steps-shipped 27 Nov) Progress = the planner step badge + Deliveries status + the board's list chips;
+  // the old "list ✓ · processed — · cut — · delivered —" words are gone.
+  const pg1 = await pc1.page.evaluate(() => { const c = [...document.querySelectorAll('tr.seq-r')][0].querySelector('.seq-prog'); const o = DB.orders.find(x => x.wo === 'WO-1'); return { t: c.innerText, badge: c.innerHTML.includes(stepBadge(o)) }; });
+  rec('progress chips: WO-1 shows its step badge and "📋 list ready", no old processed / cut / delivered words', pg1.badge && /📋 list ready/.test(pg1.t) && !/processed|cut [✓—]|delivered [✓—]|list ✓/.test(pg1.t), JSON.stringify(pg1));
+  const pr = await pc1.page.evaluate(() => { const o = { wo: 'X', step: '7. ASSEMBLY COMPLETE', delDay: 'Tue', delVeh: 'v1' }; const d = document.createElement('div'); d.innerHTML = seqProgHTML(o, null); return { t: d.innerText.replace(/\s+/g, ' '), badge: seqProgress(o, null)[0] === stepBadge(o), van: '🚚 ' + slotLblO(o) }; });
+  rec('seqProgress: a built job on a van = step badge + "🚚 <van slot>" (not "in store", no old words)', pr.badge && pr.t.includes(pr.van) && !/in store|processed|on a van|delivered/.test(pr.t), JSON.stringify(pr));
   // the office's stale window: Start again → nothing doubled
   await pc2.page.evaluate(() => document.getElementById('seq-start').click()); await sleep(700);
   rec('office pressed Start on a stale window: nothing added twice (database skips WOs already in a sequence)', S.db.t.project_seq.length === 4 && (S.rpcCalls || []).filter(c => c.fn === 'seq_insert').length === 2);
