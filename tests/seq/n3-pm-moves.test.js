@@ -101,6 +101,7 @@ async function open(browser, S, role) {
   await p.evaluate(() => { window.__prompt = '1'; document.querySelector('[data-seqto="RC"]').click(); }); await sleep(500);
   const dir = await whyTxt(p);
   rec('[seqAsk off] PM Move to 1 on fixed C: a reason is asked, no "Ask the Production Manager"', /Why/.test(dir) && !/Ask the Production Manager/.test(dir), dir);
+  rec('[seqAsk off, round 4 9ec3e15] the direct-change reason box shows the move line "WO-C from #3 to #1"', /WO-C from #3 to #1\b/.test(dir), dir.slice(0, 300));
   await answer(p); await sleep(900);
   L = await look(p);
   const rq = S.db.t.seq_requests || [];
