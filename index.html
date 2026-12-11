@@ -5228,7 +5228,7 @@ function seqPageHTML(pid){
   return `<div class="exp-panel seq-pg-wrap" id="seq-pg" data-pid="${escA(pid)}">
     <div class="seq-top">${seqTitleHTML(pid)}<span style="flex:1"></span>${can&&rows.length?`<label class="seq-all" title="Moving one row moves every row of the same house (same floor + unit) with it"><input type="checkbox" id="seq-house"${SEQV.house?' checked':''}> Whole house</label>`:''}${seqUndoBtn(pid)}${can?'<button class="btn btn-s" id="seq-up" title="Load the Cienapps upload file (.xlsx / .xls / .csv): one row per line, waiting for a WO number — preview first">⬆ Cienapps file</button>':''}${lsMatCan()?`<button class="btn btn-s" data-matsopen="${escA(pid)}" style="min-height:36px" title="This project's materials — add or change them here">🧱 Materials (${lsMats(pid,'',false).length})</button>`:''}<button class="btn btn-s" id="seq-hist">📜 History</button></div>
     ${can?'':`<div class="seq-ro">👁 Read-only — ${ROLE==='pm'?'this is not one of your projects':'only the project\'s PM, the office or the Production Manager change the sequence'}.</div>`}
-    ${can?seqConfirmHTML(pid)+seqAgreeHTML(pid):''}
+    ${can?seqDupHTML(pid)+seqConfirmHTML(pid)+seqAgreeHTML(pid):''}
     ${todo.length?`<div class="seq-start"><button class="btn btn-g" id="seq-start">▶ Start the sequence from today's jobs (${todo.length})</button> <span>Every live work order of this project that isn't shipped, in work-order number order (the numbers they already show). You can reorder them after.</span></div>`:''}
     ${all.length?!rows.length&&!np.length?`<div style="color:var(--t3);padding:8px">All ${all.length} work order${all.length!==1?'s':''} in this sequence ${all.length!==1?'have':'has'} shipped${nShip<all.length?' or '+(all.length!==1?'are':'is')+' on hold':''}.</div>${shL}`:`${can?seqTickBarHTML(pid,rows,tk):''}<table class="lst-tbl seq-tbl${can?' seq-can':''}">${thd}<tbody>${rows.map(tr).join('')}${np.map(npTr).join('')}</tbody></table>${shL}`
       :`<div style="color:var(--t3);padding:8px">${todo.length?'No sequence yet for this project.':can?'No sequence yet — and no live work orders for this project in the planner.':'No sequence yet for this project.'}</div>${np.length?`<table class="lst-tbl seq-tbl seq-nptbl">${thd}<tbody>${np.map(npTr).join('')}</tbody></table>`:''}`}
@@ -6079,6 +6079,20 @@ function seqWOCands(o,wait){
 }
 // attack12 H3: a row named differently from the WO's title (BED 1 row / BED 2 WO) is never taken on its own
 function seqNameOk(o,r){const t=keyTxt(o&&o.title),n=keyTxt(r.name||r.descr||'');return !t||!n||t===n;}
+/* (round 5) the house's waiting row for a job, read the way the matcher reads a certain match: the job has a house, exactly one
+   waiting row of the project is a candidate (with a house, not a Reference suggestion), "same" and the same name. → {r: that row or
+   null, c: every house candidate}. wait (optional) = the waiting rows to look in. */
+function seqSureWait(pid,o,wait){if(!o||seqNoHouse(o))return{r:null,c:[]};wait=wait||seqRows(pid).filter(r=>r.state==='waiting'&&!r.wo);
+  const c=seqWOCands(o,wait).filter(x=>!x.sug&&!seqRowNoHouse(x.r));return{r:c.length===1&&c[0].m==='same'&&seqNameOk(o,c[0].r)?c[0].r:null,c};}
+/* (round 5) sequence page: a Cienapps WO on a row while its house's waiting row is still there (e.g. a P-number added at the bottom,
+   then merged into its WO, and the tidy-up after the merge could not run) — two live rows for one house, everything after is one too
+   high. Certain matches only; one ⚠ line per WO. */
+function seqDupHouse(pid){const rs=seqRows(pid),wait=rs.filter(r=>r.state==='waiting'&&!r.wo);if(!wait.length)return[];
+  const byU=new Map();wait.forEach(r=>{const k=keyUnit(seqNoMulti(r.unit));if(!k)return;if(!byU.has(k))byU.set(k,[]);byU.get(k).push(r);});
+  const out=[];rs.forEach(r=>{if(!r.wo||pIsP(r.wo))return;const o=seqJob(r);if(!o||woFinished(o)||isOnHold(o)||o.manual)return;const b=byU.get(keyUnit(seqNoMulti(fuU(o))));if(!b)return;
+    const s=seqSureWait(pid,o,b).r;if(s)out.push({wo:r.wo,row:r,wait:s});});return out;}
+function seqDupHTML(pid){const d=seqDupHouse(pid);if(!d.length)return'';const n=id=>seqRowNoTxt(id)||'(no number)';
+  return `<div class="seq-dup" style="background:#fff8e6;border:1px solid #e0a43a;border-radius:6px;padding:6px 9px;margin:6px 0;font-size:13px;color:#7a4a00">${d.map(x=>`<div>⚠ <b>${escA(x.wo)}</b> now has two rows for this house — its row ${escA(n(x.row.id))} and the waiting row ${escA(n(x.wait.id))} — remove the waiting row or the bottom row</div>`).join('')}</div>`;}
 function seqWOPlan(pid){
   const rows=seqRows(pid),wait=rows.filter(r=>r.state==='waiting'&&!r.wo),pos=new Map(rows.map((r,i)=>[r.id,i]));
   /* (round 4, Garry 11 Dec) a P-number is offered under To place / confirm like any job, but only a PERSON places it (B10 Q6: a
@@ -6168,7 +6182,10 @@ function seqCfBind(root,pid,redraw){
   root.querySelectorAll('[data-seqput]').forEach(b=>b.onclick=()=>seqCfDo(pid,redraw,async()=>{const r=LST.sq.get(b.dataset.seqput);if(!r)return;
     const a=await lsRpc('seq_restore',{p_id:r.id,p_expect:+r.version||1,p_by:lqBy(''),p_why:'put back'});toast(a&&a.ok?(r.wo+' put back at the bottom'):'Not put back — '+(SEQ_CF_ERR[a&&a.err]||(a&&a.err)||'no answer'),!(a&&a.ok));}));
   root.querySelectorAll('[data-seqcf]').forEach(b=>b.onclick=()=>seqCfMatch(pid,b.dataset.seqcf,b.dataset.seqcfwo,redraw));
-  root.querySelectorAll('[data-seqcfnew]').forEach(b=>b.onclick=()=>seqCfAdd(pid,[b.dataset.seqcfnew],redraw));
+  root.querySelectorAll('[data-seqcfnew]').forEach(b=>b.onclick=()=>{const w=b.dataset.seqcfnew,o=pIsP(w)?DB.orders.find(x=>woKey(x.wo)===woKey(w)):null,u=o?seqSureWait(pid,o).r:null;
+    // (round 5) a P-number whose house already has a waiting row: steer it there (else the WO later gets two rows for one house)
+    if(u&&confirm('There is a waiting row for this house ('+(seqRowNoTxt(u.id)||'no number')+' — '+[u.floor,u.unit,u.name||u.descr].filter(Boolean).join(' / ')+') — place '+w+' there?\n\nOK = place it in the waiting row\nCancel = add it at the bottom anyway'))return seqCfMatch(pid,u.id,w,redraw);
+    return seqCfAdd(pid,[w],redraw);});
   const all=root.querySelector('#seq-cfall');if(all)all.onclick=()=>seqCfAdd(pid,seqWOPlan(pid).none.map(j=>j.o.wo),redraw);
   root.querySelectorAll('[data-seqdbl]').forEach(b=>b.onclick=()=>seqCfDouble(pid,b.dataset.seqdbl,b.dataset.seqdblw,redraw));
 }
@@ -14132,12 +14149,38 @@ async function pMergeSeq(P,W,by){
       r=keep;}
     const a=await lsRpc('seq_unmatch',{p_id:r.id,p_expect:null,p_by:by,p_why:why});
     const b=a&&a.ok?await lsRpc('seq_match',{p_id:r.id,p_wo:W,p_expect:null,p_how:'confirmed',p_by:by}):a;
-    if(b&&b.ok){out.push('sequence row handed over');return out;}
+    if(b&&b.ok){out.push('sequence row handed over');await pMergeWait(r.project_id,r.id,W,by,out);return out;}
     try{await lsPoll();}catch(e){}
     if(seqWoRow(W)&&!seqWoRow(P))return out; // another screen did it a moment ago — nothing wrong
-    out.push('⚠ sequence row not handed over ('+((b&&b.err)||'?')+') — match it on the sequence page');
+    // round 5 (wording): the first call emptied P's row, the second was refused → an empty waiting row is left behind
+    out.push(a&&a.ok?'⚠ sequence row not handed over ('+((b&&b.err)||'?')+') — '+P+'\'s row is now an empty waiting row: on the sequence page match '+W+' to it under To place / confirm, or remove that empty waiting row':'⚠ sequence row not handed over ('+((b&&b.err)||'?')+') — match it on the sequence page');
   }catch(e){out.push('⚠ sequence row not handed over ('+e.message+') — match it on the sequence page');}
   return out;
+}
+/* (round 5, r4-c B) after the hand-over: a P-number added at the bottom (➕) while its house's WAITING row was still there → the
+   WO now has the bottom row and the waiting row stays waiting for ever (two live rows for one house, every number after it one too
+   high). Certain house match only (seqSureWait, and no other WO with no row could be the waiting row's): the PM placed the waiting
+   row deliberately, so the WO goes there — the bottom row is retired (not deleted), then the WO matched into the waiting row, both
+   with version checks; Pre-production tick / place carried. Not certain, or a call refused → both left, ⚠ naming the WO and rows. */
+async function pMergeWait(pid,rid,W,by,out){
+  if(!pid)return;try{await seqFresh(pid);}catch(e){}
+  const o=DB.orders.find(x=>woKey(x.wo)===woKey(W)),me=LST.sq.get(rid);if(!o||!me||me.state==='removed'||seqWoK(me.wo)!==seqWoK(W))return;
+  const {r:u,c}=seqSureWait(pid,o);if(!c.length)return;
+  const n=id=>'row '+(seqRowNoTxt(id)||'(no number)'),mine=n(me.id),theirs=n((u||c[0].r).id);
+  const warn=x=>{out.push('⚠ '+W+' now has two rows for this house — '+mine+' ('+W+') and the waiting '+theirs+(x?' ('+x+')':'')+' — remove the waiting row or the bottom row on the sequence page');};
+  if(!u)return warn('not sure it is the same house');
+  if(seqWOPlan(pid).jobs.some(j=>!j.pP&&!j.noH&&j.c.some(x=>x.r.id===u.id)))return warn('another WO could be that waiting row'); // never a guess
+  try{
+    const d=await lsRpc('seq_remove',{p_id:me.id,p_expect:+me.version||1,p_by:by,p_why:W+' put on its house\'s waiting row (placed by the PM) — the P-number\'s bottom row retired'});
+    if(!d||!d.ok)return warn((SEQ_CF_ERR[d&&d.err]||(d&&d.err)||'no answer'));
+    const m=await lsRpc('seq_match',{p_id:u.id,p_wo:W,p_expect:+u.version||1,p_how:'confirmed',p_by:by});
+    if(m&&m.ok){out.push('sequence: '+W+' put on its house\'s waiting row '+theirs.replace(/^row /,'')+' (where the PM placed it); the bottom row retired (not deleted)');
+      try{const cm=await preCarry(me,u,me.id,W,by);if(cm)out.push(cm);}catch(e){out.push('⚠ Pre-production tick / place not carried over ('+e.message+') — tick it again on the pool');}
+      return;}
+    try{await seqFresh(pid);}catch(e){}
+    if(seqWoRow(W))return; // another screen put it on a row a moment ago
+    out.push('⚠ '+W+' could not be put on its house\'s waiting row '+theirs.replace(/^row /,'')+' ('+(SEQ_CF_ERR[m&&m.err]||(m&&m.err)||'no answer')+') — it has no sequence row now: on the sequence page match it to that waiting row under To place / confirm');
+  }catch(e){out.push('⚠ '+W+': sequence tidy-up not finished ('+e.message+') — check the sequence page: one row per house');}
 }
 /*attack10 6f: the retired row's seq_pre (Johnny's Processed tick and his place) goes onto the kept row. Both ticked → processed stays;
   both placed → the WO row's place. The database stamps a fresh "processed" time — the original who / when go in the note. */
