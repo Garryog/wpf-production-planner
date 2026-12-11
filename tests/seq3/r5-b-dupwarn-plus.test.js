@@ -62,11 +62,17 @@ const O = (wo, u, t, x) => H.order(Object.assign({ wo, customer: C, floor: 'T09'
   const dbl = await p.evaluate(() => [...document.querySelectorAll('[data-seqdbl]')].map(b => b.dataset.seqdbl + '/' + b.dataset.seqdblw));
   console.log('USE-THE-WAITING-ROW buttons ' + JSON.stringify(dbl));
   rec('the ⚠ duplicate WO-57 (Q57 + waiting U57) comes with a one-click fix ("Use the waiting row")', dbl.includes('Q57/U57'), JSON.stringify(dbl));
-  X.DS.RPC.seq_remove(S.db, { p_id: 'Q57', p_expect: null, p_by: 'John Burke', p_why: 'two rows for this house — bottom row removed' });
-  await p.evaluate(async () => { SEQV.rec = {}; await lsPoll(); seqMapsDrop(); await seqReconcile(['P1'], null); await lsPoll(); seqMapsDrop(); });
-  const aft = { rows: live(S, r => r.unit === '57' || r.wo === 'WO-57').map(r => r.id + ':' + (r.wo || 'waiting')), no: await p.evaluate(() => { seqMapsDrop(); return seqNoTxt('WO-57'); }) };
-  console.log('AFTER REMOVING THE BOTTOM ROW ' + JSON.stringify(aft));
-  rec('after removing the bottom row as advised, WO-57 is matched to U57 (or at least still numbered)', (aft.rows.length === 1 && aft.rows[0] === 'U57:WO-57') || !!aft.no, JSON.stringify(aft));
+  // (round 6 re-point) press the ⚠ line's [Use the waiting row] (no removing a row by hand any more); Johnny had ticked Q57
+  X.DS.preWrite(S.db, null, { seq_id: 'Q57', wo: 'WO-57', processed: true, pre_key: 5, updated_by: 'Johnny', processed_by: 'Johnny' });
+  await p.evaluate(async () => { await lsPoll(); await loadDB(); seqMapsDrop(); if (SEQ_DLG.draw) SEQ_DLG.draw(); }); await sleep(300);
+  const pressed = await p.evaluate(() => { const b = [...document.querySelectorAll('.seq-dup [data-seqdbl="Q57"]')][0]; if (!b) return false; b.click(); return true; });
+  for (let i = 0; i < 40 && await p.evaluate(() => SEQ_DLG.busy); i++) await sleep(100);
+  await sleep(300); await p.evaluate(async () => { await lsPoll(); seqMapsDrop(); });
+  const aft = { pressed, rows: live(S, r => r.unit === '57' || r.wo === 'WO-57').map(r => r.id + ':' + (r.wo || 'waiting')), no: await p.evaluate(() => { seqMapsDrop(); return seqNoTxt('WO-57'); }), q57: (S.db.t.project_seq.find(r => r.id === 'Q57') || {}).state, pre: (S.db.t.seq_pre || []).filter(x => x.seq_id === 'U57').map(x => [x.processed, x.pre_key]) };
+  console.log('AFTER [Use the waiting row] ' + JSON.stringify(aft));
+  rec('⚠ line [Use the waiting row] pressed: WO-57 on U57 (one live row for the house), numbered, Q57 retired (kept)', aft.pressed && aft.rows.length === 1 && aft.rows[0] === 'U57:WO-57' && !!aft.no && aft.q57 === 'removed', JSON.stringify(aft));
+  rec('⚠ line [Use the waiting row]: Johnny\'s tick + place carried onto U57 (once)', aft.pre.length === 1 && aft.pre[0][0] === true && +aft.pre[0][1] === 5, JSON.stringify(aft.pre));
+  rec('⚠ line gone after the swap', await p.evaluate(() => { seqMapsDrop(); return !seqDupHouse('P1').some(x => x.wo === 'WO-57'); }));
   // speed: 300 matched rows + 150 waiting rows, ⚠ check on every redraw
   const S2 = (() => { const r2 = X.v2Row(); for (let i = 0; i < 300; i++) r2.orders.push(O('WO-' + (3000 + i), String(300 + i), 'HOUSE TYPE C')); const s = X.makeServer(r2); D.update(s.db, 'projects', D.find(s.db, 'projects', 'P1'), { pms: ['John Burke'] });
     for (let i = 0; i < 300; i++) X.seqRow(s, 'M' + i, 'P1', { floor: 'T09', unit: String(300 + i), wo: 'WO-' + (3000 + i), name: 'HOUSE TYPE C', kind: 'kitchen', product: 'K8', src: 'upload' });

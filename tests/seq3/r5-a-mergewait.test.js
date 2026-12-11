@@ -72,7 +72,9 @@ const wo57OnU57 = x => x.h57.length === 1 && /^U57:P1:WO-57/.test(x.h57[0]);
     rec('B: P-number row moved above U57 by the PM, then merged: WO-57 on U57, one row for the house (removing the row above must not make the waiting row "stale")', wo57OnU57(x), JSON.stringify(x.h57) + ' WARN ' + JSON.stringify(x.warn));
     const pg = await x.p.evaluate(() => { seqMapsDrop(); const pl = seqWOPlan('P1'); const d = document.createElement('div'); d.innerHTML = seqPageHTML('P1'); return { conf: pl.confirm.map(j => j.o.wo), none: pl.none.map(j => j.o.wo), auto: pl.auto.map(j => j.o.wo), page: (d.textContent || '').replace(/\s+/g, ' ').match(/.{0,80}WO-57.{0,120}/g) }; });
     console.log('  B PAGE ' + JSON.stringify(pg));
-    rec('B: WO-57 (live, no row) is at least offered under To place / confirm as the warning says', pg.conf.includes('WO-57') || pg.auto.includes('WO-57') || pg.none.includes('WO-57'), JSON.stringify(pg));
+    // (round 6 re-point) the swap now lands: WO-57 on U57 at the PM's place (#2), one live row, tick carried
+    rec('B: WO-57 is on U57 (one live row) and numbered at the PM\'s place (#2)', wo57OnU57(x) && x.st.nums['WO-57'] === '#2', JSON.stringify(x.h57) + ' ' + JSON.stringify(x.st.nums));
+    rec('B (guard): if WO-57 had ended with no live row it would be offered under To place / confirm', live(x.S, r => r.wo === 'WO-57').length > 0 || pg.conf.includes('WO-57') || pg.auto.includes('WO-57') || pg.none.includes('WO-57'), JSON.stringify(pg));
     rec('B: WO-57 still has a sequence number (every live job has one)', !!x.st.nums['WO-57'], JSON.stringify(x.st.nums));
     rec('B: Johnny\'s Processed tick / place not lost (carried onto the row WO-57 ends on)', x.pre.length === 1 && x.pre[0].processed === true && +x.pre[0].pre_key === 7, JSON.stringify(x.pre));
   } });
