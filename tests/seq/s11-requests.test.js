@@ -17,6 +17,7 @@ const asWho = (p, n) => p.evaluate(n => sessionStorage.setItem('wpfWho', n), n);
 const askPick = (p, why) => p.evaluate(why => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); if (!o) return 'no dialog'; const t = o.innerText; const b = o.querySelector('[data-why="' + why + '"]'); if (!b) return 'no reason ' + why + ': ' + t; b.click(); return t; }, why);
 function row() {
   const r = X.v2Row();
+  r.settings.seqAsk = true; // (30 Nov) B7 change requests are behind the Settings tick (default OFF) — this file tests the request flow
   r.orders.push(H.order({ wo: 'WO-7', customer: 'Aderrig Homes', floor: 'T09', unit: '16', title: 'HOUSE TYPE F', dueDate: '2026-10-28', origDueDate: '2026-10-28', plannedWeek: '2026-10-26' }));
   return r;
 }

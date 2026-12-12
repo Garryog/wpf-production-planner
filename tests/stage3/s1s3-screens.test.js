@@ -1,13 +1,15 @@
 // Stage 3 S1–S3: Design office role, Production Manager strip, Projects + Materials screens, Lists home, and the saw's
 // "Waiting for a list" strip — all only with the switch on. Fake Supabase only. Run: node tests/stage3/s1s3-screens.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const txt = p => p.evaluate(() => document.body.innerText);
 function fixture(on) {
   const row = F.v2Row(on ? {} : { listStore: undefined, listStoreAt: undefined });
   if (!on) { delete row.settings.listStore; delete row.settings.listStoreAt; }
-  row.orders.push(H.order({ wo: 'WO-4', customer: 'Crown Builders', unit: '4', dueDate: '2026-10-26', origDueDate: '2026-10-26' }));
+  row.orders.push(require('../sawstores/book-due').bookDue(H.order({ wo: 'WO-4', customer: 'Crown Builders', unit: '4', dueDate: '2026-10-26', origDueDate: '2026-10-26' }))); // (2 Dec) booked on a van (Mon 26) — the saw's no-list strip shows booked jobs only
   const S = F.makeServer(row);
   F.seedList(S, 'L1', { name: 'House 1', wos: ['WO-1'] });
   D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { customer: 'Aderrig Homes', list_owner: 'Ciara (design)' });

@@ -65,15 +65,26 @@ const SNAP = async () => {
   const dm = (A.shipped || '').match(dSec);
   rec('allowed difference (a): branch Shipped tab has the "✓ Delivered — not yet shipped" section with only L4 (1)', !!dm && dm[1] === '1' && /L4/.test(dm[0]) && !/\bK\d|L[123]\b/.test(dm[0].replace(/L4/g, '')), dm ? dm[0].slice(0, 300) : 'no section');
   A.shipped = (A.shipped || '').replace(dSec, '');
+  // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): origin/main is now PR #28 itself, which already has this section — cut it
+  // out of main's copy too (the branch's own copy is checked above), so the rest of the Shipped tab is still compared byte for byte.
+  B.shipped = (B.shipped || '').replace(dSec, '');
   const finWos = (B.lfin || '').split(',').filter(x => /:true$/.test(x)).map(x => orders[+x.split(':')[0].slice(2)].wo);
   const blocks = t => { const parts = t.replace(/\s*Last update ##:##\s*$/, '').split(/(?=List [A-Z]\d+ ACME)/).map(x => x.trim()); const head = parts.shift().replace(/\d+(\.\d+)?/g, '#'); return { head, parts }; };
   for (const m of ['wl:saw', 'wl:fit']) {
     const a = blocks(A[m] || ''), b = blocks(B[m] || '');
-    const bKeep = b.parts.filter(x => !finWos.includes((x.match(/^List ([A-Z]\d+)/) || [])[1]));
+    // the branch's booking chip ("🚚 Volvo Thu 3 Dec", PLAN-saw-stores-scheduled "Cards") — checked, then cut out before comparing
+    rec('allowed difference (b) ' + lbl[m] + ': every list shown carries its van booking chip (K7 / L1: 🚚 Volvo Thu 3 Dec)', a.parts.length > 0 && a.parts.every(x => /🚚 Volvo Thu 3 Dec/.test(x)), a.parts.map(x => x.slice(0, 120)).join(' ¦ '));
+    a.parts = a.parts.map(x => x.replace(/🚚 Volvo Thu 3 Dec/, '').replace(/\s+/g, ' ')); b.parts = b.parts.map(x => x.replace(/\s+/g, ' '));
+    // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec, Garry: "saw/store only see when on a van or when straight to saw button
+    // is used"): main (PR #28) already drops the finished lists; the branch also drops lists whose job is not on a van + day
+    // (L2 / L3: not ticked for delivery, no van). Worked out from the FIXTURE, not from the app's own rule:
+    const onVan = w => { const o = orders.find(x => x.wo === w); return !!(o && o.delv !== false && o.delVeh && o.delDay); };
+    const bKeep = b.parts.filter(x => { const w = (x.match(/^List ([A-Z]\d+)/) || [])[1]; return !finWos.includes(w) && onVan(w); });
+    if (m === 'wl:saw') rec('allowed difference (b) fixture: the not-booked lists dropped are exactly L2 and L3 (main shows them)', b.parts.filter(x => /^List L[23] /.test(x)).length === 2 && !a.parts.some(x => /^List L[23] /.test(x)), JSON.stringify(a.parts.map(x => x.slice(0, 8))));
     const todo = +(((A[m] || '').match(/TO DO — (\d+)/) || [])[1]);
-    rec('allowed difference (b) ' + lbl[m] + ': branch = main minus the finished lists (' + finWos.join(' ') + '), every other list block identical, header same apart from numbers, TO DO count = lists shown',
-      a.head === b.head && JSON.stringify(a.parts) === JSON.stringify(bKeep) && todo === a.parts.length && a.parts.length < b.parts.length,
-      JSON.stringify({ headSame: a.head === b.head, branch: a.parts.map(x => x.slice(0, 8)), mainKept: bKeep.map(x => x.slice(0, 8)), todo }));
+    rec('allowed difference (b) ' + lbl[m] + ': branch = main minus the finished lists (' + finWos.join(' ') + ') and the not-booked L2 L3, every other list block identical, header same apart from numbers, TO DO count = lists shown',
+      a.head === b.head && JSON.stringify(a.parts) === JSON.stringify(bKeep) && todo === a.parts.length && a.parts.length < b.parts.length && a.parts.length > 0,
+      JSON.stringify({ headSame: a.head === b.head, branch: a.parts.map(x => x.slice(0, 8)), mainKept: bKeep.map(x => x.slice(0, 8)), todo, A: a.parts.join(' ¦ ').slice(0, 300), B: bKeep.join(' ¦ ').slice(0, 300) }));
     A[m] = B[m] = '<compared above>';
   }
   for (const k of Object.keys(lbl)) {

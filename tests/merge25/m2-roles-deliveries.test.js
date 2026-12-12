@@ -19,7 +19,9 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
     // ---------- 1. every role × every sub-tab, four database states ----------
     const CFG = [['lists ON, all SQL run', false, {}], ['lists ON, PM sequence SQL NOT run', false, { seq: 1 }], ['lists ON, sequence + Project details SQL NOT run', false, { seq: 1, spec: 1 }], ['lists OFF', true, {}]];
     for (const [name, v1, miss] of CFG) {
-      const S = X.makeServer(mkRow(v1)); if (!v1 && !miss.seq) seed(S); if (miss.seq) S.noSeqTables = true; if (miss.spec) S.noSpecTables = true;
+      const S = X.makeServer(mkRow(v1)); if (!v1 && !miss.seq) seed(S);
+      // (2 Dec) Saw / Stores show booked or sent lists only: the list is sent, so the saw / stores screens below still draw it
+      if (v1) (S.row.settings.lists || []).forEach(l => { l.sentAt = '2026-10-20T08:00:00Z'; }); else X.D.update(S.db, 'lists', X.D.find(S.db, 'lists', 'L1'), { sent_at: '2026-10-20T08:00:00.000Z' }); if (miss.seq) S.noSeqTables = true; if (miss.spec) S.noSpecTables = true;
       const t = await X.dev(browser, S, 'office', { me: { pm: 'John Burke' } }), p = t.page; const bag = []; M.watch(p, bag); await M.asks(p);
       const st = await p.evaluate(() => ({ v2: V2(), seq: seqVis(), spec: specVis() }));
       rec('[' + name + '] switches read right (lists ' + (v1 ? 'off' : 'on') + ', sequence ' + (!v1 && !miss.seq ? 'on' : 'off') + ', project details ' + (!v1 && !miss.spec ? 'on' : 'off') + ')', st.v2 === !v1 && st.seq === (!v1 && !miss.seq) && st.spec === (!v1 && !miss.spec), JSON.stringify(st));
@@ -60,7 +62,7 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
       await p.evaluate(() => sessionStorage.setItem('wpfWho', 'Mary'));
       await M.go(p, role, role === 'prod' ? "prodTab='deliv';delTab='0'" : "tab='d';delTab='0'", 700);
       const pool = await p.evaluate(() => [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw));
-      rec(role + ': pool this week, inside the customer, earliest due first (WO-M0 21 Oct, WO-1/WO-2 22 Oct, WO-M1 23 Oct)', pool.join() === 'WO-M0,WO-1,WO-2,WO-M1', pool.join());
+      rec(role + ': pool this week, inside the customer, by project sequence number (re-pointed 8 Dec, Garry 7 Dec: WO-1 row #3, WO-2 row #4, then not placed WO-M0 #6, WO-M1 #7 — was due-date order)', pool.join() === 'WO-1,WO-2,WO-M0,WO-M1', pool.join());
       const bdg = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.dchip[data-dw]')].map(c => { delCardDlg(c.dataset.dw); const d = document.getElementById('dcard-dlg'); const t = d ? (d.querySelector('.dl-st') || {}).innerText || '' : ''; if (d) d.remove(); return [c.dataset.dw, t]; }))); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/
       rec(role + ': badges — WO-1 and WO-2 "LIST ADDED", WO-M1 "NO LIST YET" with ＋ List + No list needed', /LIST ADDED/.test(bdg['WO-1']) && /LIST ADDED/.test(bdg['WO-2']) && /NO LIST YET/.test(bdg['WO-M1']) && await p.evaluate(() => { delCardDlg('WO-M1'); const d = document.getElementById('dcard-dlg'); const r = !!d && !!d.querySelector('[data-dladd]') && !!d.querySelector('[data-dlna]'); if (d) d.remove(); return r && !!document.querySelector('.dchip[data-dw="WO-M1"] [data-dladd]'); }), JSON.stringify(bdg));
       // tick two and book
@@ -73,7 +75,9 @@ const seed = S => { X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'
       // the sequence shows "on a van" for WO-1 at once
       await p.evaluate(() => seqOpen('P1')); await sleep(500);
       const pg = await p.evaluate(() => { const tr = [...document.querySelectorAll('.seq-ovl tr[data-seqr]')].find(x => /WO-1\b/.test(x.innerText)); return tr ? tr.querySelector('td[data-l="Progress"]').innerText.replace(/\s+/g, ' ') : ''; });
-      rec(role + ': the sequence table shows WO-1 "on a van ✓" straight after the booking', /on a van ✓/.test(pg), pg);
+      // (Tester 30 Nov, plan seq-steps-shipped) Progress words the booking as Deliveries does: "🚚 <van> <day>" (slotLblO), not "on a van ✓"
+      const vl = await p.evaluate(() => '🚚 ' + slotLblO(DB.orders.find(o => o.wo === 'WO-1')));
+      rec(role + ': the sequence table shows WO-1 "' + vl + '" (as Deliveries) straight after the booking', pg.includes(vl) && /Volvo/i.test(vl) && /23 Oct/.test(vl) && !/on a van|in store/.test(pg), pg + ' | ' + vl);
       await M.closeAll(p);
       // list badge buttons
       await p.click('.dchip[data-dw="WO-M0"] [data-dcard]'); await sleep(150); await p.click('#dcard-dlg [data-dlna]'); await sleep(400); await p.evaluate((() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); })); /*G (3 Dec): one line per work order — this is on the full card in the row's ⋯ window*/

@@ -7,6 +7,7 @@
 // - spec TBC: red chip on the list, the saw card and the board row — the saw is never stopped by it
 // Fake Supabase only. Run: node tests/editor/s4-checked-tbc.test.js
 const F = require('../stage3/fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || !d ? '' : '  -> ' + d)); };
 const J = JSON.stringify;
@@ -15,7 +16,7 @@ const J = JSON.stringify;
   const row = F.v2Row({ listChk: true }); // the Settings switch "Lists must be checked before the saw" is ON for this test
   row.orders.push(H.order({ wo: 'WO-3', customer: 'Aderrig Homes', unit: '3', dueDate: '2026-10-22', origDueDate: '2026-10-22' }));
   row.orders.push(H.order({ wo: 'WO-4', customer: 'Aderrig Homes', unit: '4', dueDate: '2026-10-22', origDueDate: '2026-10-22' }));
-  const S = F.makeServer(row);
+  const S = F.makeServer(bookRow(row));
   F.seedList(S, 'L1', { name: 'Old house', wos: ['WO-4'] }); // made before checks (migrated): check_req false → the saw sees it as before
   F.seedList(S, 'T1', { name: 'Type A', wos: [], list: { is_template: true, type_name: 'Type A', check_req: true }, lines: [
     ['hdr', 'House', null, null, null, null, '', '', {}], ['saw', 'Kicker', '3', 2400, 150, 'MFC White', '', '', { section: 'House' }],

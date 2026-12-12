@@ -2,7 +2,9 @@
 // cutting lists (one per project, deliver_by set) that reach the saw the day before; cutting the line moves the snag to
 // "cut"; two people transferring the same snags make one list. Hub acceptance 6, 7, 8 (fake), 9. Fake Supabase only.
 // Run: node tests/stage3/s7-snags.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 (async () => {

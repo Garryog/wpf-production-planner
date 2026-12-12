@@ -274,6 +274,13 @@ No new failing check against the base run except checks that compare with "origi
 | stage2 autotag-delivery (7 checks), stage2 coder-fixes "3: … 6 not" and "a planner untag is not undone…", dates attack6-release H1 / H2 / H3 / H5, stage2 attack-devices "first Apply re-shows the preview naming WO-1 … not WO-2" | Garry 26 Nov: a job at 6 JOB CUT COMPLETE is auto-ticked for delivery too (also one already there, at the next import). These checks say "step 6 is not ticked" or count only 7 / 8 | Tester re-points to 6 / 7 / 8 |
 | stage3 flow2-needed (2 checks), stage3 flow5-saw "board: no list chip on step 5+ … none on step 3", list-window attack3b-block-punder B4 (count) | Garry 26 Nov: EVERY live job without a list is in "lists to issue" and shows the "no list" note on the Capacity Board (was steps 5–8 or due soon). The saw / stores waiting line and the Today / Management tiles keep the old, narrower rule | Tester re-points |
 
+## 30 Nov 2026 — sequence: shipped jobs drop off + PMs change fixed jobs directly (feature/seq-steps-shipped) — pending Garry
+| Test | Why it fails (plain English) | Fixed in | Accepted? |
+|---|---|---|---|
+| seq ship6-one-rule EDGE-2 "after the week is archived WO-8 stays off the sequence" | a shipped job brought back after its week was archived stays off the sequence (woFinished edge); left alone here on purpose | another branch (woFinished) | pending Garry |
+| seq ship3-upload "[PRE-EXISTING, branch] two robe lines vs one robes row: preview = database adds" | the upload preview says 1 row will be added, the database adds 0 (two robe lines, one robes row); same on live, not caused by this branch | separate fix (also on main) | pending Garry |
+| seq ship3-upload "[PRE-EXISTING, main] two robe lines vs one robes row: preview = database adds" | the same problem, checked on live's code | separate fix (also on main) | pending Garry |
+| seq ship2-tools last block "[LOW] a move of a row whose job shipped on another PC (screen not reloaded) is refused / reloads" | a screen not yet reloaded can still move a row whose job shipped on another PC; the move is written instead of refused. Harmless (the row is off the sequence anyway); left as is on the lead's instruction | — | pending Garry |
 ## 4 Dec 2026 — Deliveries one line per work order (branch feature/deliveries-shipped-compact, PR #25) — pending Garry
 | Check(s) | Why | Fix |
 |---|---|---|
@@ -283,3 +290,26 @@ No new failing check against the base run except checks that compare with "origi
 | Check(s) | Why | Fix |
 |---|---|---|
 | deliveries attack20-1-merge "E: 3 PCs → booked VOLVO Thu AND tagged; all agree; note kept" (Low, fails about 1 run in 4–6) | Timing: straight after a reload one PC sometimes still shows an empty van note although the server already holds it. Seen on the commit BEFORE this branch's fixes too, and the branch does not touch saving, merging or notes (Manager read the test and the change, 8 Dec). Passed on main's single run, so it is probably flaky there too, not proven | Tester to make the check wait for the note properly, or find out whether a PC really can miss another PC's note just after a reload |
+
+## 10 Dec 2026 — Saw / Stores: only when on a van or sent (branch feature/saw-stores-van-or-sent) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| sawstores vs2-attack "A4 started-only replacement now marked SENT → it also shows on STORES … — for Garry" (Medium) and its repeat in stage3 c8-sawstores-v2 | A list the saw had started (never sent, job not on a van) is replaced with "Make new list from this": the new list is marked sent so the saw keeps it, which also puts it on Stores and locks it. Rare (9 started-only lists on live, 10 Dec) and the list is still the saw's work | Garry to decide: accept, or keep the replacement on the saw side only (Coder, next pull request) |
+| sawstores vs2-attack "C1 …" (Low) and its repeat in c8 | An office page that has not yet loaded another PC's ON HOLD still says "It shows on Saw and Stores now" when Send is pressed. Wording only; the list correctly does not show until the hold is released | Coder, when convenient |
+| stage3 c8-sawstores-v2 "[v2] vs1-dayone …" (flaky) | The Tester's own day-one count test sometimes counts before the line ticks have loaded when run inside c8; passes 5 / 5 run alone | Tester to make the test wait for the ticks |
+
+## 11 Dec 2026 — sequence number on every page, round 4 (branch feature/seq-number-everywhere) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| seq3 r3-a-approval "F old screen (parent #29, before seqAsk) saves while the tick is ON" (Low, known behaviour — the check itself passes and prints what happened) | A screen still on the previous version does not know the Settings tick "PMs must ask the Production Manager to change jobs inside the fixed window". If it saves while the tick is ON, the saved settings lose the tick → it reads as OFF → PMs change fixed jobs directly again (with a reason, logged). The tick is OFF for now (Garry 11 Dec: "drop the approval for now"), so nothing changes today. Before ticking it ON later: close every screen and phone on the old version (or tick it again after they have reloaded) | Accept (go-live note), or a later small change to keep unknown settings on old screens — Garry to decide |
+
+## 11 Dec 2026 — Sequence number on every page, Tester round 6 (branch feature/seq-number-everywhere) — pending Garry; fix in the next pull request
+All of these need the connection to drop, or another PC to edit the same row, in the middle of a "Use the waiting row" swap. No job, order or list data is lost in any of them (Manager read the routine, 12 Dec).
+| Check(s) | Why | Fix |
+|---|---|---|
+| seq3 r6-a-usewait-fail "match landed, reply lost, the read after it fails" (both buttons) and seq3 r6-b-mergewait-fail M9 (Medium) | The swap works (one row for the house) but Pre-production's tick and pool place are not carried to the waiting row, and the message wrongly says "Not changed — … already on another row" (the import says nothing). The tick has to be made again | Coder: when the put-back is refused with "WO already in a sequence", re-read; if the WO is on the waiting row treat it as done, carry the tick and say so |
+| seq3 r6-a "[🆕 moved into place] stale twice → put back" (Medium) | If the swap fails after the PM had moved the new row into place, the row is put back at the BOTTOM while the message says "Not changed". The PM has to drag it back. Needs another PC to edit the waiting row twice inside the swap | Coder: say "back at the bottom (was #n)", or put it back at its old place |
+| seq3 r6-a "retire landed, reply lost, the read after it fails" and the line-drop wording (Low) | The message says "Not changed" although the row was retired. The job still shows as "not placed yet" and the next import puts it on the waiting row | Coder: wording |
+| seq3 r6-a "Johnny's later UN-tick is not undone…" (Low) | An old retired "double" row can bring back a Pre-production tick that was removed later, if the job is unmatched and auto-matched again | Coder: only carry when the swap never completed |
+| seq3 r6-a import ⚠ after a failed put-back quotes the waiting row's old number (Low) | The number is worked out before the swap | Coder: wording |
+| seq3 r6-c-custkey "& Sons" (Low) | A customer called "& Sons" is keyed as "and sons". Cosmetic | Coder, when convenient |

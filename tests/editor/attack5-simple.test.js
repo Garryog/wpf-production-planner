@@ -4,6 +4,7 @@
 // Floor | Unit and WO | Title apart for a list on several WOs. Browser, fake Supabase only.
 // Run: node tests/editor/attack5-simple.test.js
 const F = require('../stage3/fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { H, D } = F;
 let fail = 0, n = 0; const rec = (t, ok, d) => { n++; if (!ok) fail++; console.log((ok ? 'PASS ' : 'FAIL ') + t + (ok || !d ? '' : '  -> ' + String(d).slice(0, 500))); };
 const J = JSON.stringify;
@@ -15,7 +16,7 @@ const LINES = [['hdr', 'House 103', null, null, null, null, '', '', {}], ['hdr',
   const browser = await H.chromium.launch();
   const row = F.v2Row();
   row.orders.forEach(o => { o.title = 'HOUSE ' + o.wo + ' LONG TITLE TYPE B'; o.floor = o.wo === 'WO-1' ? 'GF' : '1'; o.unit = o.wo === 'WO-1' ? '12' : '14'; });
-  const S = F.makeServer(row);
+  const S = F.makeServer(bookRow(row));
   F.seedList(S, 'L1', { name: 'House 103', wos: ['WO-1', 'WO-2'], lines: LINES });
   F.seedList(S, 'L2', { name: 'House 104', wos: ['WO-2'], lines: [['saw', 'Side', '2', 720, 560, 'MFC White', '', ''], ['buy', 'BoughtPanelZZ', '1', 800, 500, 'MFC White', '', '']] });
   F.seedList(S, 'T1', { name: 'Type A', wos: [], list: { is_template: true, type_name: 'Type A' }, lines: LINES });
