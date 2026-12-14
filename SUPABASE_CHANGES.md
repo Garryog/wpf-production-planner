@@ -2,9 +2,123 @@
 
 Newest at the top. Each block must be run in Supabase BEFORE the matching code goes live on GitHub Pages.
 
+**Still to run on live (11 Dec 2026) — in this order, with the step-by-step in `docs/SUPABASE-STEPS-2026-12.md`:**
+1. "2026-11-18 — Empty-save guard …" (below) — boxes 1 and 2.
+2. "2026-11-23 — Nightly server backup (pg_cron)" (below) — switch on `pg_cron` first, then boxes 1–3; box 4 the next morning.
+3. "2026-11-30 — Health 30 Nov — fix "mutable search path" …" (at the end of this file) — **LAST**, boxes 1 and 2.
+
 ---
 
-## 2026-11-18 — Empty-save guard + "restore a list to an old revision" — PENDING, NOT YET RUN — Garry decided YES (17 Nov evening)
+## 2026-11-23 — Nightly server backup (pg_cron) — PENDING, NOT YET RUN — APPROVED by Garry 11 Dec ("22. yes") — step 2 of docs/SUPABASE-STEPS-2026-12.md
+
+**Why (plain English):** the daily safety copy is only taken when an **office** screen is open. Nobody had one open on
+Saturday 21 or Sunday 22 Nov, so there was **no backup for two days** (last one: Fri 20 Nov 08:50 UTC). This change makes the
+**database take the copy itself, every night at 00:20 UTC** (00:20 Irish winter time, 01:20 summer time), whether or not any
+screen is open.
+
+**What it does:**
+- Turns on `pg_cron`, Supabase's built-in timer (it is available on the project, just not switched on yet).
+- Adds ONE nightly job called `planner-nightly-backup`. Each night it:
+  1. copies the planner record (`production_planner`, id `main`) into `planner_backups` — **only if there is no backup with
+     today's date (UTC) yet** (the same "one a day" rule the office screens use). The copy reads `nightly · server` under
+     "reason", and its job count and contents are in **exactly the same shape** as the app's own copies (`orders`, `nid`,
+     `settings` — with the lists switch left out, as every app backup does), so it can be pasted back the same way;
+  2. deletes copies **older than 30 days** by the database's own clock (the same rule the app uses). Nothing newer is ever
+     touched, and it only deletes when a good copy for today exists — so if the copy ever fails, the old ones are kept.
+- The office screens carry on as before. After a nightly copy they see "today is done" and skip theirs; "Clear Week" and the
+  other "before …" copies are not affected. Settings → Backup "Last good backup" shows the nightly copy.
+- **No new table, so no GRANT lines are needed.** No app change, no data changed or deleted (apart from the same 30-day clean-up
+  the app already does). Safe to run twice (the job is removed by name and made again — never two of them).
+
+**When:** any time. The app works the same with or without it. (11 Dec: run it after the 18 Nov guard and before the 30 Nov
+search-path block — see `docs/SUPABASE-STEPS-2026-12.md`. It makes no function in `public`, so it does not undo the search-path fix.)
+
+### Steps for Garry
+0. (Added 11 Dec) **Switch `pg_cron` on first**, the way Supabase recommends: Dashboard → **Database** → **Extensions** → search
+   `pg_cron` → switch it on (if it asks for a schema, leave what it suggests). Live had it OFF on 11 Dec. The second box's
+   `create extension if not exists pg_cron;` line then simply does nothing.
+1. Go to https://supabase.com/dashboard and open the WPF project. Left menu **SQL Editor** → **New query**.
+2. **Read-only check first** (changes nothing). Paste the FIRST grey box, **Run**. Expected: one row
+   `pg_cron_available = 1`, `backups_table = true`, `main_record = 1`. Anything else: **stop** and send a screenshot.
+3. Clear the editor. Copy everything in the SECOND grey box, paste, **Run**.
+   Expected: one row with a number under `schedule` (the job's number). A red error: stop and send a screenshot.
+   (If Supabase asks to confirm running a query that changes things, press **Run** / confirm.)
+   Supabase may warn this is a destructive query — that's only the 30-day clean-up of old backups inside the nightly job. It does not touch the planner.
+4. Check the job is there: paste the THIRD grey box, **Run**. Expected: one row — `planner-nightly-backup`, `20 0 * * *`,
+   `active = true`, `right_copy = true`.
+5. **Next morning** (after 00:20 UTC): paste the FOURTH grey box, **Run**. The top row should be from about 00:20 today with
+   reason `nightly · server`, and `orders_count` = `jobs_in_copy` (about the number of jobs on the board). (If a screen was open
+   and had already taken that day's copy before 00:20, the job rightly does nothing that night — one copy a day.)
+6. If no copy appeared: paste the FIFTH grey box, **Run** and send a screenshot (it shows each night's run and any error).
+
+```sql
+select (select count(*) from pg_available_extensions where name = 'pg_cron') as pg_cron_available,
+       to_regclass('public.planner_backups') is not null as backups_table,
+       (select count(*) from public.production_planner where id = 'main') as main_record;
+```
+
+```sql
+-- ===================== NIGHTLY SERVER BACKUP — pg_cron job 'planner-nightly-backup', every night 00:20 UTC =====================
+create extension if not exists pg_cron;
+-- safe to run twice: the job of the same name (if any) goes first, so there is only ever one
+select cron.unschedule(jobid) from cron.job where jobname = 'planner-nightly-backup';
+select cron.schedule('planner-nightly-backup', '20 0 * * *', $job$
+-- 1. one copy a day: only when no backup (from a screen or from here) has today's date (UTC) — the app's rule.
+--    Same shape as the app's backupNow(): {orders, nid, settings}, settings without the lists switch (listStore / listStoreAt);
+--    orders_count = the number of jobs in the copy. Works whether the columns are json or jsonb.
+insert into public.planner_backups(reason, orders_count, payload)
+select 'nightly · server', jsonb_array_length(p.orders::jsonb),
+       jsonb_build_object('orders', p.orders::jsonb, 'nid', p.nid,
+         'settings', case when jsonb_typeof(p.settings::jsonb) = 'object' then p.settings::jsonb - 'listStore' - 'listStoreAt' else '{}'::jsonb end)
+  from public.production_planner p
+ where p.id = 'main' and jsonb_typeof(p.orders::jsonb) = 'array'
+   and not exists (select 1 from public.planner_backups b
+                    where (b.taken_at at time zone 'UTC')::date = (now() at time zone 'UTC')::date);
+-- 2. copies older than 30 days go, by the database clock (the app's rule) — only when a good copy for today exists
+delete from public.planner_backups
+ where taken_at < now() - interval '30 days'
+   and exists (select 1 from public.planner_backups b
+                where (b.taken_at at time zone 'UTC')::date = (now() at time zone 'UTC')::date
+                  and jsonb_typeof(b.payload->'orders') = 'array');
+$job$);
+```
+
+```sql
+select jobname, schedule, active, command like '%nightly · server%' as right_copy from cron.job where jobname = 'planner-nightly-backup';
+```
+
+```sql
+select id, taken_at, reason, orders_count, jsonb_array_length(payload->'orders') as jobs_in_copy from public.planner_backups order by taken_at desc limit 5;
+```
+
+```sql
+select start_time, status, return_message from cron.job_run_details
+ where jobid in (select jobid from cron.job where jobname = 'planner-nightly-backup') order by start_time desc limit 7;
+```
+
+**Undo** (stops the nightly job; every backup already taken is kept; safe to run twice). Leave `pg_cron` itself switched on —
+it does nothing without a job, and switching it off would also remove any other timed job added later.
+
+```sql
+-- UNDO THE NIGHTLY SERVER BACKUP — removes the job only, keeps every backup
+select cron.unschedule(jobid) from cron.job where jobname = 'planner-nightly-backup';
+```
+
+**Tested** on a throwaway local Postgres (never the live project) with a stand-in for `pg_cron`: `tests/sql/run-server-backup.sh`
+(takes the grey boxes above word for word). Also `tests/sql/server-backup-shape.test.js` (part of the full suite) checks the copy
+still has the same shape as the app's `backupNow()`.
+
+---
+
+## 2026-11-18 — Empty-save guard + "restore a list to an old revision" — PENDING, NOT YET RUN — Garry decided YES (17 Nov evening), asked for it again 11 Dec ("23. yes") — step 1 of docs/SUPABASE-STEPS-2026-12.md
+
+**11 Dec check (against `main` 77b7efc, nothing on live was queried):** still correct. Live still has the 5-setting
+`save_list_revision` (the guard has not been run). Today's app (`lsSaveRpc` in index.html) sends `p_empty_ok` only after the
+person pressed OK to "This save TAKES AWAY …" a whole list; if the database does not know that setting yet (guard not run) it
+sends the same save again without it — so the app works **before and after** this block. Every other save sends the usual 5
+settings by name, which the new 6-setting version answers (default off), so a screen that is open while this runs keeps saving.
+The only behaviour change: a save that would take away **every** row of a list is refused unless the person confirmed. Running
+this block re-makes `save_list_revision` without a pinned search path, so the 30 Nov search-path block must run **after** it.
 
 **Why (plain English):** on 17 Nov some templates opened looking empty on the live site. A save from a window like that would have
 taken every row off the list. The app now asks first ("This save TAKES AWAY …"), but that question is only in the app. This
@@ -344,7 +458,9 @@ end $$;
 grant execute on function save_list_revision(jsonb,jsonb,int,text,text) to anon, authenticated, service_role;
 commit;
 notify pgrst, 'reload schema';
-## 2026-11-11 — Merged P-numbers stay merged — PENDING, NOT YET RUN — Garry runs this with (or after) the PM sequence block, BEFORE merging `feature/project-details-v2`
+```
+
+## 2026-11-11 — Merged P-numbers stay merged — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **Why (plain English):** when a Cienapps import folds a planner P-number into its real work order (L4b), the P-number leaves the job
 list and is remembered in the planner settings (`pMerged`). The new code never lets it come back, even from a screen that was not
@@ -390,7 +506,7 @@ Checked twice on a throwaway Postgres (orders/settings as jsonb and as json): `t
 
 ---
 
-## 2026-11-10 — PM sequence & pre-production (Job B part 2) — PENDING, NOT YET RUN — Garry runs this AFTER the Stage 3 and Project details blocks and BEFORE merging `feature/project-details-v2`
+## 2026-11-10 — PM sequence & pre-production (Job B part 2) — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Adds **one or more Project Managers** (a project can have two or three — Garry, 10 Nov) and the optional **date rules**
@@ -1067,7 +1183,7 @@ refused this screen because it is out of date. Refresh the page" when refused (`
 
 ---
 
-## 2026-11-11 — Project details (spec sheets) — PENDING, NOT YET RUN — Garry runs this AFTER the Stage 3 block and BEFORE merging `feature/project-details-v2` (carried over from `feature/project-details`, 11 Nov)
+## 2026-11-11 — Project details (spec sheets) — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Makes a new table `project_specs`: a project's named spec sheets. A project can have several (Garry, 11 Nov), e.g.
@@ -1247,7 +1363,7 @@ grant usage, select on sequence project_events_id_seq to service_role;
 
 ---
 
-## 2026-11-04 — Photo of a list (Storage bucket `list-photos`) — PENDING, NOT YET RUN — Garry runs this BEFORE merging `feature/stores-dockets`
+## 2026-11-04 — Photo of a list (Storage bucket `list-photos`) — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Makes a new photo store (a Storage "bucket") called `list-photos`, the same kind as the drivers' `pod` proof-of-delivery photos. The office puts a photo (or PDF) of a paper cutting list there with "📷 Attach photo of list"; the saw and stores open it.
@@ -1865,7 +1981,7 @@ create trigger list_lines_snag after update of status on list_lines for each row
 
 ---
 
-## 2026-11-04 — Stores dockets + "Items sent" — PENDING, NOT YET RUN — Garry runs this AFTER the Stage 3 block above and BEFORE merging `feature/stores-dockets`
+## 2026-11-04 — Stores dockets + "Items sent" — ALREADY RUN on live (confirmed 7–11 Dec 2026) — no need to run again
 
 **What it does (plain English):**
 - Adds a **Site address** to each project (`projects.site_address`). It is the default "deliver to" address on that project's dockets; each docket can change it.
@@ -2222,3 +2338,108 @@ end $$;
 **Rollback order (important):** if the website ever has to go back to the old version, FIRST undo this guard (run the original Stage 1 `production_planner_bump` function above again), THEN put main back. The other way round, no screen can save.
 
 Note: Stage 4 tightens the anon grants and policies above (the app will stop having open delete access).
+
+---
+
+## 2026-11-30 — Health 30 Nov — fix "mutable search path" on 31 functions (replaces the 16 Nov block) — PENDING, NOT YET RUN — Garry asked for it 11 Dec ("23. yes") — step 3 of docs/SUPABASE-STEPS-2026-12.md, run LAST
+
+**Why (plain English):** the Supabase security advisor (**Advisors → Security**) shows the warning "Function Search Path Mutable"
+on 31 of our database functions. It means each function looks tables up by name wherever the database is told to look at that
+moment. Pinning every one of them to our own `public` tables closes a small loophole and clears the warning. The app does not change.
+
+**This replaces the 16 Nov block.** The earlier fix (branch `health/2026-11-16-function-search-path`) covered only 14 of the 31 and
+named each function with its exact settings. Those settings can change — the 18 Nov block above swaps `save_list_revision`'s
+5-setting version for a 6-setting one — and a line naming the old version would then fail. That branch does **not** need merging.
+This block instead looks each function up by name in the database, so it finds whatever version is there at the time.
+
+**What it changes:** only one setting (the "search path") on up to 31 existing functions, all versions of each name.
+- No table, no column, no data is touched, and the app does not change.
+- No new table, so no GRANT lines are needed. The functions keep their existing grants.
+- Safe to run while planner screens are open: saves carry on as normal.
+- Safe to run twice: a function that already has a search path is skipped. A name that isn't in the database (for example a
+  pending block that hasn't been run yet) is simply skipped too, never an error.
+- At the end it shows a line like `search path pinned on 31 function(s); 0 already had one; not found: (none)`.
+
+**When: run it LAST** — after any other pending blocks in this file, **or run it again after them**. (11 Dec: Project details,
+PM sequence, Merged P-numbers and Stores dockets are already on live, so today that means **after the 18 Nov guard** — the guard
+re-makes `save_list_revision`. The nightly backup makes no function, so it does not matter for this one. Checked on a throwaway
+copy built from this file in that order, `tests/sql/run-steps-2026-12.sh`: the line reads
+`search path pinned on 31 function(s); 0 already had one; not found: (none)` and the check box gives no rows.) Whenever a block re-creates one of these
+functions (`create or replace function …`), that function loses the setting again and the advisor warning comes back for it.
+Running this block again fixes that; it only touches the functions that need it.
+
+**One small side effect:** PM sequence uploads may run a little slower (the Tester measured a 1,000-line upload at 0.9 s before
+and 2 s after; 1.4 s and 3.8 s on the 11 Dec test machine), with identical results.
+
+### Steps for Garry
+1. Supabase → **SQL Editor** → New query → paste the first grey box → **Run**. Read the NOTICE line at the bottom. The SQL Editor
+   may not show NOTICE lines — if none shows, go straight to step 2 (the check box).
+2. Paste the second grey box (the check) → **Run**. It should say **"No rows returned"**. If it lists any functions, send a screenshot.
+3. **Advisors → Security** → refresh: the "Function Search Path Mutable" warnings for these 31 are gone.
+4. On the planner: make one change on the Capacity Board and see it say Saved; tick one line on a cutting list (saw or stores)
+   and see the tick stay after a refresh.
+
+```sql
+-- PIN THE SEARCH PATH ON 31 FUNCTIONS (Health 30 Nov). Safe to run twice. Touches no data.
+do $$
+declare
+  names text[] := array['production_planner_bump','lists_touch','pm_key','pm_no_clash','lists_switch_on','apply_line_changes',
+    'lists_one_per_wo','lists_one_replacement','list_attach','list_set_done','save_list_revision','production_planner_keep_switch',
+    'snags_to_list','snag_line_done','pspec_rules','psi_tbc','psi_rules','seq_txt','seq_key_norm','seq_key_odd','seq_key_txt',
+    'seq_key_txtd','seq_key_code2','seq_key_code','seq_floor_key','seq_unit_key','seq_house_key','seq_line_key','ps_rules',
+    'sr_rules','sp_rules'];
+  p record; done int := 0; had int := 0; missing text;
+begin
+  for p in select f.oid, f.proconfig from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+           where s.nspname = 'public' and f.prokind = 'f' and f.proname = any(names) order by f.proname, f.oid loop
+    if exists (select 1 from unnest(coalesce(p.proconfig, '{}'::text[])) c where c like 'search_path=%') then
+      had := had + 1;
+    else
+      execute format('alter function %s set search_path = public, pg_temp', p.oid::regprocedure);
+      done := done + 1;
+    end if;
+  end loop;
+  select string_agg(w, ', ' order by w) into missing from unnest(names) w
+   where not exists (select 1 from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+                     where s.nspname = 'public' and f.prokind = 'f' and f.proname = w);
+  raise notice 'search path pinned on % function(s); % already had one; not found: %', done, had, coalesce(missing, '(none)');
+end $$;
+```
+
+**Check (read-only — should return no rows):**
+```sql
+-- CHECK: any of the 31 functions still WITHOUT a search path. Expected: no rows.
+select f.proname as function_name, pg_get_function_identity_arguments(f.oid) as settings
+from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+where s.nspname = 'public' and f.prokind = 'f'
+  and f.proname = any(array['production_planner_bump','lists_touch','pm_key','pm_no_clash','lists_switch_on','apply_line_changes',
+    'lists_one_per_wo','lists_one_replacement','list_attach','list_set_done','save_list_revision','production_planner_keep_switch',
+    'snags_to_list','snag_line_done','pspec_rules','psi_tbc','psi_rules','seq_txt','seq_key_norm','seq_key_odd','seq_key_txt',
+    'seq_key_txtd','seq_key_code2','seq_key_code','seq_floor_key','seq_unit_key','seq_house_key','seq_line_key','ps_rules',
+    'sr_rules','sp_rules'])
+  and not exists (select 1 from unnest(coalesce(f.proconfig, '{}'::text[])) c where c like 'search_path=%')
+order by 1, 2;
+```
+
+**Undo (only if ever needed):** puts the 31 functions back the way they were (no pinned search path). It only resets the exact
+setting this block adds (`public, pg_temp`), so a function that already had its own search path before is left alone. Safe to run twice.
+```sql
+-- UNDO THE 30 NOV SEARCH PATH FIX. Safe to run twice. Touches no data.
+do $$
+declare
+  names text[] := array['production_planner_bump','lists_touch','pm_key','pm_no_clash','lists_switch_on','apply_line_changes',
+    'lists_one_per_wo','lists_one_replacement','list_attach','list_set_done','save_list_revision','production_planner_keep_switch',
+    'snags_to_list','snag_line_done','pspec_rules','psi_tbc','psi_rules','seq_txt','seq_key_norm','seq_key_odd','seq_key_txt',
+    'seq_key_txtd','seq_key_code2','seq_key_code','seq_floor_key','seq_unit_key','seq_house_key','seq_line_key','ps_rules',
+    'sr_rules','sp_rules'];
+  p record; done int := 0;
+begin
+  for p in select f.oid from pg_proc f join pg_namespace s on s.oid = f.pronamespace
+           where s.nspname = 'public' and f.prokind = 'f' and f.proname = any(names)
+             and 'search_path=public, pg_temp' = any(coalesce(f.proconfig, '{}'::text[])) order by f.proname, f.oid loop
+    execute format('alter function %s reset search_path', p.oid::regprocedure);
+    done := done + 1;
+  end loop;
+  raise notice 'search path reset on % function(s)', done;
+end $$;
+```

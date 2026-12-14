@@ -683,3 +683,12 @@ Decisions as built:
     (screen only) but needs his yes; (2) the PM table keeps "Show shipped (n)" (this branch, 7 Dec) although 27 Nov said "no show
     finished link" — shipped rows are hidden by default, never numbered.
 
+
+### Supabase SQL still to run (Garry 11 Dec 2026)
+- **(Garry 11 Dec) "22. yes"** — the nightly server backup (pg_cron job `planner-nightly-backup`, 00:20 UTC, SUPABASE_CHANGES.md
+  23 Nov section) is approved. **"23. yes"** — one step-by-step for the SQL still to run: `docs/SUPABASE-STEPS-2026-12.md`
+  (branch health/2026-12-11-supabase-steps). Order: 1. 18 Nov empty-save guard, 2. nightly backup (switch on pg_cron first),
+  3. 30 Nov search-path tidy-up LAST (the guard re-makes `save_list_revision`). Garry runs it himself; nothing run on live by Claude.
+- Five SUPABASE_CHANGES.md sections confirmed run on live 7–11 Dec and relabelled ALREADY RUN (Merged P-numbers, PM sequence,
+  Project details, Photo bucket, Stores dockets). Which old-screen guard (3 Nov or v2) is live is not known from the files — the
+  guide gives a read-only check.
