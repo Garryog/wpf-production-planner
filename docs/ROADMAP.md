@@ -225,7 +225,7 @@ Garry's words: "this is messy they are all over lapping, you can drop the value 
 - **PM marks Installed on his phone** from his sequence table; updates everywhere, goes on Export Changes.
 - **Driver confirms delivery → step JOB SHIPPED** if not already, logged under the driver, on Export Changes, shows on Shipped at once.
 - **Shipped report**: pick from/to dates → every job shipped in the period with project, PM, value, invoiced status, total, Excel download.
-- **PM sequence**: shipped rows stay but grey out and are hidden by default ("show finished"); later the base for installation management (install date, fitters, site snags, sign-off) — a separate phase, not now.
+- ~~**PM sequence**: shipped rows stay but grey out and are hidden by default ("show finished"); later the base for installation management~~ — REPLACED 27 Nov (see "Project sequence — shipped drop off" below): shipped rows drop off completely, no "show finished"; installation management (install date, fitters, site snags, sign-off) will start from the **Shipped tab**, not the sequence — a separate phase, not now.
 - **Johnny's CNC Schedule (later, CNC job)**: read from SharePoint on a schedule; strike-through = office processing done (CNC files), NOT cut. Mark jobs taken into the planner with an extra "In planner" tick column — tested on a COPY of his .xlsm first, never write colours into his file.
 ### Release in small pieces + Job A answers (12 Nov 2026, Garry)
 - **Releases go out as small pieces.** Order: (1) the Cutting Lists project filter (PR #2, branch feature/lists-project-filter); (2) **Job A — Dates & deliveries on its own**, branch `release/deliveries-weeks`, for Garry to merge on **Mon 16 Nov**; (3) Job B (project details, PM sequence, pre-production pool) later, in its own pieces. This replaces the Manager's 11 Nov condition "release Job A with Job B" (decision C → Job A on its own first).
@@ -233,6 +233,8 @@ Garry's words: "this is messy they are all over lapping, you can drop the value 
 - **B1** — Saturday deliveries are allowed and NOT flagged, as built. Sundays and bank holidays are never delivery days.
 - **D1** — a loaded / on-the-road job ticked in a group week move still moves, stays on its van and is flagged "date moved after loading — check", as built (plan Q15).
 - Bank holidays: **Mon 3 Jan 2028** is the day off for New Year's Day (Sat 1 Jan 2028) — confirmed by Garry. The list also holds Sat 26 Dec 2026 and Sat 25 / Sun 26 Dec 2027, so no delivery lands on Christmas Day or St Stephen's Day.
+### Clear All Orders removed (7 Dec 2026, Garry)
+- 7 Dec 2026 — Garry: Clear All Orders removed from the planner (not needed going forward). The health/…clear-all-guard branches are obsolete.
 
 ## Progress log
 ### 2 Nov 2026 (scheduled run)
@@ -498,8 +500,42 @@ house until the next import) — to be closed in this release.
   exported drops off Export Changes when it is folded (the WO-BI- order in Cienapps keeps its old step); the import preview does
   not show a coded line's value when it differs from the main job's (the fold result does).
 - **Project sequence (Garry 26 Nov, NOT BUILT YET):** numbering always 1 upwards; a job's number ("#7") shown beside the work order
-  everywhere the WO shows; a shipped job drops off the table and the rest renumber; shipped rows behind a "Show shipped (n)" link.
+  everywhere the WO shows; a shipped job drops off the table and the rest renumber. (The "Show shipped (n)" link is dropped — 27 Nov below.)
 - **Build order (Garry 26 Nov):** 1) coded work orders, 2) sequence numbers, 3) Saw and Stores day buttons + missed lists.
+
+### 27 Nov 2026 (Garry) — Project sequence: shipped jobs drop off, real steps, one source (BUILT, branch feature/seq-steps-shipped)
+Plan: docs/PLAN-seq-steps-shipped.md (approved 27 Nov, all three key questions = the recommended default). Replaces the 12 Nov
+"show finished" line and the 26 Nov "Show shipped (n)" link.
+- A work order that has **shipped or been delivered** leaves the sequence completely and the rest renumber 1, 2, 3… — no "show
+  finished" link. "Finished" is the app's one rule (`woFinished`: on the Shipped tab, Cienapps step 9 / 10 / 11, or delivered;
+  a job brought back from Shipped is live again until delivered again). Screen only: nothing in the database sequence is changed.
+- Finished rows count nowhere on the sequence: numbering, tick bar / Whole house / Whole block / From here down / Spread, moves
+  and Move to #, "put them under row #" on a Cienapps file, PM nudges, the "dates differ" box, "taken out", the pre-production pool.
+- A project whose rows have all shipped says "All n work orders in this sequence have shipped" — Start is not offered again; new
+  WOs from the next import still land 🆕. A Cienapps-file line for a shipped house is still skipped (= "shipped — WO-x").
+- On-hold jobs stay (⏸ ON HOLD beside the step badge). Brought back from Shipped → back in its old place with "↩ back from Shipped".
+- Progress column = the job's planner step badge (same as board / Deliveries) + Deliveries status (🚚 to plan · 🚚 van + day ·
+  LOADED / DISPATCHED + time · in store) + the board's list chips (📋 no list, red when late · 📷 photo list · 📋 list ready ·
+  ⊘ no list needed; check chips only with "lists must be checked" on). The old "processed / cut" words are gone (Q3 — the
+  processed tick stays in Johnny's pool).
+- Floor / Unit / Name show the job's own values (a ✎ correction shows at once); a different upload-line name is small and grey
+  underneath. Build also shows the board week. Moved = the board's "🔁 moved n×" button (tap for history).
+- Installation management, when it comes, starts from the **Shipped tab** (not the sequence).
+- No Supabase change.
+
+### 30 Nov 2026 (Garry) — Project sequence: PMs change fixed jobs directly, no request (BUILT, branch feature/seq-steps-shipped)
+Garry: "remove the request for permission to change the sequence. we can look at introducing it again after a while when roll
+out is further on."
+- **Change requests are switched off by a Settings tick**, default **OFF**: Settings → "PM sequence & pre-production" → "PMs must
+  ask the Production Manager to change jobs inside the fixed window" (Admin PIN; saved as `settings.seqAsk`; missing = off).
+  Tick it later to bring the B7 requests back exactly as built.
+- Off: a PM moves / re-dates a 🔒 fixed job himself, like the office — a reason is needed and the change is logged as a
+  "direct" row (counted in the scorecard "Late changes"). Undo inside the window is logged the same way.
+- Leftover requests: a job still in an open request is not changed directly — "Waiting for the Production Manager — withdraw that
+  request first". The Production Manager's "✋ Requests" tab stays only while requests are on or a leftover is still open / not
+  applied / not recorded. All request code and the `seq_requests` table stay; no Supabase change.
+- The **✎ job-details edit on the sequence stays** (needed for P-number jobs).
+- Tests about the request flow run with `seqAsk: true` in their fake settings.
 
 ### 2 Dec 2026 (Garry) — Saw and Stores: scheduled jobs only (branch feature/saw-stores-scheduled, plan docs/PLAN-saw-stores-scheduled.md)
 Garry: "we need to clean out the saw and stores pages. we need to start clean. any jobs that are at shipped stage should not appear
@@ -626,3 +662,66 @@ Display / logic only — no Supabase change, nothing deleted, role rules unchang
 - **F6 Blank step** — Garry: "flag". An existing job with a blank Cienapps step in the file is flagged in the preview ("no
   Cienapps step — check in Cienapps") and shows "⚠ no Cienapps step" by its step on the Capacity Board until an import brings one;
   a job with no step shows "— no step —" and the step filter finds it with "no step". Not on Export Changes (no natural panel).
+
+### Project sequence number on every page (Garry 7 Dec 2026) — plan docs/PLAN-seq-number-everywhere.md, branch feature/seq-number-everywhere
+Garry (7 Dec): "i need the project sequence number prominent on all pages - capacity, deliveries and cutting list". His answers:
+- All screens including driver and floor: **"yes"**.
+- **"shipped jobs drop off and reset renumber"**.
+- **"the project is imported so it must have a sequence. have the sequence in the sequence it is imported and then PM changes it if needs be"**.
+- Sort Deliveries To plan by number within each customer: **"yes"**.
+- Number on prints with a printed-at time: **"yes"**.
+Defaults told to Garry (not changed by him):
+- "Import order" = **WO number order** (the file's row order is not stored, and the job list's order can differ between two PCs after a merge).
+- A job whose customer is not linked to a project gets **no number**. (Replaced 11 Dec: "All jobs need a customer" — numbered per customer.)
+Decisions as built:
+- The number is worked out on screen each time (nothing new saved, no Supabase change). Per project: the PM's sequence rows in order,
+  then the project's live jobs that have no row yet, in WO-number order, numbered on after the last row ("not placed yet").
+- Not counted (no number): shipped / finished jobs, on-hold jobs (they take their row's place again when released), hand jobs, removed rows.
+  Counted: waiting rows with no WO yet, so #7 on the board = #7 in the PM's table. P-numbers count like WOs.
+- **Replaces the 24 Nov due-date-first rule in To plan** (d24): inside each customer, by project, then the number; jobs with no number
+  after them by due date, then WO number. Later and the rebook group unchanged. With the sequence off (lists off / tables missing) it is d24 as before.
+- Never in Cienapps exports, search text, copy buttons or saved values. Sequence off = no number anywhere, prints exactly as before.
+- **(Garry 8 Dec) Pill colour** — "yes" to a different colour so it stands out from the navy Unit badge. Chosen: **teal #0f766e**
+  with white bold text (5.5 : 1, passes WCAG AA) and a thin white ring so it still shows on red late rows and the dark navy bars.
+  Not used for any other meaning (navy = Unit, blue = Floor / filters, purple = P-numbers, red = late, green = done, amber / gold =
+  guess / due, grey = none; the 🏬 In store tab is a brighter cyan #0e7490). The PM table # column is teal too; "not placed yet" stays grey.
+  Printed from the browser: black outline, black "#7". The print sheets (run sheets, dockets, labels, lists) print "#7" in bold black as before.
+- **(Garry 8 Dec) Go-live order:** **"Deliveries 1st, sequence second and clear all last"** — this branch sits on top of the
+  Deliveries branch (health/2026-12-07-delivered-off-deliveries) and goes live after it; the Clear All removal goes last.
+- **(Garry 8 Dec) Cutting Lists count:** **"need to count every work order that needs a list. as the jobs are shipped the requirement
+  for list drops off also"** — the count stays as it is: every live job without a list; shipped jobs already drop off. No change.
+- **(Garry 11 Dec)** "each customer project need a sequence starting at one this number follows the work order every where until
+  shipped then it fall off and on to shipped list. bough in jobs treated the same way as every other work order" · History column:
+  **"label enough"** · PM approval: **"drop the approval for now. will bring back later"** · older pull requests: **"ok close. need
+  the features from them in new pull request"**. Built (round 3, docs/PLAN-seq-number-everywhere.md "Round 3"):
+  - This branch now sits on PR #29 (main + Saw/Stores only when on a van or sent); the number shows on #29's cards and prints.
+  - PR #22 merged in: PMs change the sequence and dates directly, also inside the 🔒 window — a reason is asked and the change is
+    logged; Settings tick "PMs must ask the Production Manager to change jobs inside the fixed window" (Admin PIN, **OFF**) brings
+    the requests back later. Progress = real planner step + Deliveries status + list status; floor / unit / title from the job;
+    Build shows the board week. #22's own renumbering dropped (one rule: the number on every page). PR #21: nothing missing.
+  - Bought-in / coded WOs: numbered like any other job when they are a job of their own; folded into the main WO = the main WO's number.
+  - History column stays "Row position".
+  - Go-live: the 1 open sequence request from 27 Nov is NOT cleared by the code — with the tick off it stays on the Production
+    Manager's "✋ Requests" tab until he approves / refuses it or the PM withdraws it; until then its jobs can't be changed directly.
+  - **(Garry 11 Dec) "All jobs need a customer"** — answer to (1) below: EVERY live Cienapps / P-number job gets a number. A job
+    with no usable project (customer not linked, customer fits two+ projects, project inactive, blank customer) is numbered in a
+    run per CUSTOMER (1..n in WO order, same not-counted rule), hover "Customer sequence n of m · <customer> · …why…". The number
+    changes when the customer is later linked (accepted). Lists home shows "n jobs numbered by customer only — not in a project
+    sequence" with the customers, why and what the office does. P-numbers are offered in "📌 To place / confirm" like any job
+    (a person places them; never matched automatically). Built round 4, docs/PLAN-seq-number-everywhere.md "Round 4".
+    Still open: a WO the PM took out of the sequence by hand — number it again as "not placed yet", or leave it without (kept: without)?
+    Two projects for one customer: no per-job project picker exists — the Cienapps customer must name the phase / site.
+  - **Open for Garry (answered 11 Dec for (1), see above):** (1) a job whose customer is not linked to a project still has no number (also: on-hold jobs, hand jobs,
+    a WO the PM took out of the sequence, and while the sequence is off) — numbering such a job by its customer name is possible
+    (screen only) but needs his yes; (2) the PM table keeps "Show shipped (n)" (this branch, 7 Dec) although 27 Nov said "no show
+    finished link" — shipped rows are hidden by default, never numbered.
+
+
+### Supabase SQL still to run (Garry 11 Dec 2026)
+- **(Garry 11 Dec) "22. yes"** — the nightly server backup (pg_cron job `planner-nightly-backup`, 00:20 UTC, SUPABASE_CHANGES.md
+  23 Nov section) is approved. **"23. yes"** — one step-by-step for the SQL still to run: `docs/SUPABASE-STEPS-2026-12.md`
+  (branch health/2026-12-11-supabase-steps). Order: 1. 18 Nov empty-save guard, 2. nightly backup (switch on pg_cron first),
+  3. 30 Nov search-path tidy-up LAST (the guard re-makes `save_list_revision`). Garry runs it himself; nothing run on live by Claude.
+- Five SUPABASE_CHANGES.md sections confirmed run on live 7–11 Dec and relabelled ALREADY RUN (Merged P-numbers, PM sequence,
+  Project details, Photo bucket, Stores dockets). Which old-screen guard (3 Nov or v2) is live is not known from the files — the
+  guide gives a read-only check.

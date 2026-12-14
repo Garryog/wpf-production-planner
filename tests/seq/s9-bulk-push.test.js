@@ -11,6 +11,7 @@ const tk = (p, k) => p.evaluate(k => document.querySelector('[data-seqtk="' + k 
 (async () => {
   const browser = await H.chromium.launch();
   const S = X.makeServer();
+  S.row.settings.seqAsk = true; // (30 Nov) the mixed push lists the fixed jobs for the Production Manager = B7 request flow (Settings tick, default OFF)
   X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
   X.seqRow(S, 'QC', 'P1', { wo: 'WO-1', floor: 'GF', unit: '12' }); X.seqRow(S, 'QD', 'P1', { wo: 'WO-2', floor: '1', unit: '14' });
   X.seqRow(S, 'QA', 'P1', { wo: 'WO-3', floor: 'T09', unit: '13' }); X.seqRow(S, 'QB', 'P1', { wo: 'WO-4', floor: 'T09', unit: '13' });

@@ -32,12 +32,20 @@ const badge = (p, wo) => p.evaluate(wo => { let c = document.querySelector('.dch
     const inj = await p.evaluate(() => ({ i: document.querySelectorAll('.dchip i').length, b: !!document.querySelector('.dchip[data-dw="WO-<i>5"] .dv-ls') }));
     rec('a WO with < > in it is shown as text', inj.i === 0 && inj.b, JSON.stringify(inj));
     // answer 3A: inside a customer group the pool is in due-date order (earliest first, no date last), WO number breaking ties
-    const ordr = await p.evaluate(() => { const keep = DB.orders.slice(); const mk = (wo, d) => Object.assign({}, keep.find(o => o.wo === 'WO-D1'), { wo, dueDate: d, origDueDate: d, customer: 'Zed Homes' });
+    const poolOrd = (off) => p.evaluate((off) => { const st = SEQP.st; if (off) SEQP.st = 'missing'; seqMapsDrop(); const keep = DB.orders.slice(); const mk = (wo, d) => Object.assign({}, keep.find(o => o.wo === 'WO-D1'), { wo, dueDate: d, origDueDate: d, customer: 'Zed Homes' });
       const wk = keep.find(o => o.wo === 'WO-D1').dueDate; const plus = n => { const x = new Date(wk + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
       const mon = (() => { const x = new Date(wk + 'T12:00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); })(); const at = n => { const x = new Date(mon + 'T12:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
       DB.orders.push(mk('WO-Z1', at(4)), mk('WO-Z2', at(1)), mk('WO-Z3', at(3)), mk('WO-Z0', at(3))); render();
-      const got = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw).filter(w => /^WO-Z/.test(w)); DB.orders = keep; render(); return got; });
-    rec('pool: inside a customer the earliest due date comes first, WO number breaking ties', ordr.join() === 'WO-Z2,WO-Z0,WO-Z3,WO-Z1', ordr.join());
+      seqMapsDrop(); render();
+      const got = [...document.querySelectorAll('#dpool .dchip')].map(c => c.dataset.dw).filter(w => /^WO-Z/.test(w)); DB.orders = keep; SEQP.st = st; seqMapsDrop(); render(); return got; }, off);
+    // round 4: with the sequence ON every live job has a number — "Zed Homes" (no project) is a customer run numbered in WO order,
+    // and To plan sorts by that number, so inside an unlinked customer the due date no longer leads. The due-date rule is checked
+    // with the sequence OFF (identical to the parent); the new order is checked with it ON.
+    const ordr = await poolOrd(true);
+    rec('pool (sequence OFF): inside a customer the earliest due date comes first, WO number breaking ties', ordr.join() === 'WO-Z2,WO-Z0,WO-Z3,WO-Z1', ordr.join());
+    const ordrOn = await poolOrd(false);
+    const zn = await p.evaluate(() => typeof seqVis === 'function' && seqVis());
+    rec('pool (sequence ON, round 4): inside an unlinked customer To plan follows the customer number (WO order), not the due date' + (zn ? '' : ' [sequence not on in this fixture — same as OFF]'), zn ? ordrOn.join() === 'WO-Z0,WO-Z1,WO-Z2,WO-Z3' : ordrOn.join() === 'WO-Z2,WO-Z0,WO-Z3,WO-Z1', ordrOn.join() + ' seqVis=' + zn);
     // mark from the card
     await p.evaluate(() => sessionStorage.setItem('wpfWho', 'Mary'));
     await p.click('.dchip[data-dw="WO-D1"] .dv-more'); await sleep(150); await p.click('#dcard-dlg [data-dlna="WO-D1"]'); await sleep(500); await p.evaluate(() => { const d = document.getElementById('dcard-dlg'); if (d) d.remove(); });
