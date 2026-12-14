@@ -89,6 +89,9 @@ const place = (p, what) => p.evaluate(async what => {
     out.badges = badges(app());
     wlShowUpcoming = true; render(); clean();
     out.ahead = [...document.querySelectorAll('.wl-card .wn')].map(e => e.textContent).filter(n => !out.todo.includes(n));
+    // RE-POINTED saw-stores-van-or-sent round 1: the bench dates a list by its LIVE jobs (a shipped house's old due date is ignored,
+    // PLAN-saw-stores-scheduled "Dates"), so LBC (B shipped, C due 29 Jan) is in Work ahead — read the step chips there too.
+    Object.entries(badges(app())).forEach(([k, v]) => { if (!out.badges[k]) out.badges[k] = v; });
     wlShowUpcoming = false; render(); clean();
     window.__opened = []; printWorkList(what === 'saw' ? 'saw' : 'fit', 1); printWorkList(what === 'saw' ? 'saw' : 'fit', 3);
     out.print = (window.__opened || []).join('\n').replace(/<[^>]+>/g, ' ');
@@ -121,7 +124,11 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
     const r0 = X.v2Row();
     Object.entries(J).forEach(([k, wo]) => r0.orders.push(H.order({ wo, customer: 'Aderrig Homes', title: 'House ' + k, floor: 'GF', unit: k, dueDate: due[k], origDueDate: due[k], plannedWeek: W0, step: ST[1], cienStep: ST[1], hours: 5, value: 1000 })));
     const S = X.makeServer(r0);
-    Object.entries(LISTS).forEach(([id, ks]) => F3.seedList(S, id, { wos: ks.map(k => J[k]), name: 'List ' + id, lines: LN }));
+    // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec, Garry: "saw/store only see when on a van or when straight to saw button is
+    // used"): LA and LBC are SENT ("➜ Send to saw & stores") so they are on the saw before import 9 — A stays in the pool (Q1 A is a
+    // pool job), and Q1 / Q10 now also prove that a SENT list still leaves the saw the moment its only job ships.
+    const SENT = { LA: 1, LBC: 1 };
+    Object.entries(LISTS).forEach(([id, ks]) => F3.seedList(S, id, Object.assign({ wos: ks.map(k => J[k]), name: 'List ' + id, lines: LN }, SENT[id] ? { list: { sent_at: '2026-12-01T08:00:00Z', locked: true } } : {})));
     // sequence rows for some WOs (matched)
     ['A', 'B', 'I'].forEach((k, i) => X.seqRow(S, 'SQ' + k, 'P1', { wo: J[k], floor: 'GF', unit: k, product: 'K', name: 'House ' + k }));
     const t = await X.dev(browser, S, 'office', { now: NOW }), p = t.page;
@@ -186,6 +193,7 @@ const row = (k, n) => [J[k], 'House ' + k, 'Aderrig Homes', XD(due[k]), fileStep
     const pb = await X.dev(browser, S, 'office', { now: NOW }); await pb.page.evaluate(() => showTab('l'));
     const psaw = await X.dev(browser, S, 'saw', { now: NOW }), psto = await X.dev(browser, S, 'stores', { now: NOW }), pdrv = await X.dev(browser, S, 'driver', { now: NOW, viewport: { width: 380, height: 800 } });
     const before9 = { saw: await psaw.page.evaluate(() => [...document.querySelectorAll('.wl-card .wn')].map(e => e.textContent)) };
+    rec('set-up (re-point): the sent List LA is on the saw phone before import 9 (so Q10 "gone" means something)', before9.saw.some(x => /List LA\b/.test(x)), JSON.stringify(before9.saw));
     // Q2 checks (hand 9 and Deliveries ship)
     for (const [k, how] of [['E', 'set to 9 by hand on the board'], ['F', 'shipped from 🚚 Deliveries']]) {
       const x = h.m[k];

@@ -1,7 +1,9 @@
 // Stage 3 S8: locking and revisions on screen — Plan B acceptance 6 end to end (change 1, add 1, remove 1 already cut):
 // ticks kept, CHANGED / NEW badges, "REV 2 — 1 changed, 1 added, 1 removed", keep-aside, Rev on prints and labels;
 // Send to saw locks a draft; the cut-by date rule. Fake Supabase only. Run: node tests/stage3/s8-revisions.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 (async () => {

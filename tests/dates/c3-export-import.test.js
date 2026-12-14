@@ -10,7 +10,7 @@ const XD = iso => (Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8
 (async () => {
   const browser = await H.chromium.launch();
   const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-11-20', origDueDate: '2026-11-20', plannedWeek: '2026-11-16', step: '3. In production', customer: 'CAIRN', title: 'House ' + wo, floor: 'F1', unit: 'U' + wo.slice(-1), value: 4000, hours: 5, hoursSrc: 'hand' }, x));
-  const lists = [{ id: 'L3', wb: 'W1', sheet: 'H3', name: 'House 3', project: 'Proj', saw: 1, fit: 0, noFit: true, wos: ['WO-3'], up: '2026-11-09T09:00:00Z' }];
+  const lists = [{ id: 'L3', wb: 'W1', sheet: 'H3', name: 'House 3', project: 'Proj', saw: 1, fit: 0, noFit: true, wos: ['WO-3'], up: '2026-11-09T09:00:00Z', sentAt: '2026-11-09T09:00:00Z' }]; // (2 Dec) sent to the saw: it stays on the saw after the import takes WO-3 off the van
   const sheets = { H3: [{ k: 'saw', item: 'Side', qty: 2, L: 2400, W: 600, mat: 'MFC White', note: '' }] };
   const row = { id: 'main', nid: 5, settings: { listChk: false, lists, listWBs: { W1: { project: 'Proj', sheets } } }, orders: [
     O('WO-1'), O('WO-2'), O('WO-3', { delv: true, delVeh: 'VOLVO', delDay: 'Thu' }), O('WO-4')] };

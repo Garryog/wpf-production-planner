@@ -4,7 +4,7 @@ const { H, makeServer, open, newTableCalls } = require('./srv3.js');
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const NOW = '2026-10-21T09:00:00Z';
 const ROWS = [{ k: 'saw', item: 'Side', qty: 4, L: 2400, W: 600, mat: 'MFC White', note: '' }, { k: 'fit', item: 'Hinge', qty: 8, mat: 'Blum', note: '' }];
-const row = extra => ({ id: 'main', version: 1, nid: 5, orders: [H.order({ wo: 'WO-1', dueDate: '2026-10-22', origDueDate: '2026-10-22' })],
+const row = extra => ({ id: 'main', version: 1, nid: 5, orders: [require('../sawstores/book-due').bookDue(H.order({ wo: 'WO-1', dueDate: '2026-10-22', origDueDate: '2026-10-22' }))], // (2 Dec) booked on a van: the saw shows booked work only
   settings: Object.assign({ lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'Proj', saw: 1, fit: 1, wos: ['WO-1'], up: NOW }],
     listWBs: { W1: { project: 'Proj', sheets: { H1: ROWS } } } }, extra || {}) });
 const sleep = ms => new Promise(r => setTimeout(r, ms));

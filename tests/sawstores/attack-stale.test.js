@@ -1,7 +1,9 @@
 // Tester attack (re-test of fix 2, 6377266): a stale N/A left under a tick by another screen must be cleared on untick /
 // "put back in queue", logged as na-cleared, and must NOT come back when the OTHER (stale) screen saves later and merges.
 // Stubbed Supabase only. Run: node tests/sawstores/attack-stale.test.js
-const { H, makeServer, open } = require('../stage1/srv');
+const { H, open } = require('../stage1/srv');
+const { bookRow } = require('./book-due'); // (2 Dec) Saw / Stores show booked work only: every job is booked on a van on its due date (dates unchanged)
+const makeServer = (r, o) => require('../stage1/srv').makeServer(bookRow(r), o);
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const NOW = '2026-10-21T09:00:00Z';
 const ROWS = [

@@ -1,14 +1,16 @@
 // Stage 3 C8: Plan B "What must NOT change", checked with the lists switch ON (v2): board readiness colours, the saw
 // seeing tomorrow's lists, the sheets panel, WAITING / Release all, combined table, labels, Print today, released work
 // after sign-off. Fake Supabase only. Run: node tests/stage3/c8-bench-v2.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const L = F.line;
 (async () => {
   const browser = await H.chromium.launch();
   const row = F.v2Row(); // NOW Wed 21 Oct; WO-1 and WO-2 deliver Thu 22 (cut by today)
-  row.orders.push(H.order({ wo: 'WO-3', customer: 'Aderrig Homes', unit: '3', dueDate: '2026-10-23', origDueDate: '2026-10-23' })); // cut by tomorrow
+  row.orders.push(require('../sawstores/book-due').bookDue(H.order({ wo: 'WO-3', customer: 'Aderrig Homes', unit: '3', dueDate: '2026-10-23', origDueDate: '2026-10-23' }))); // cut by tomorrow (2 Dec: booked on a van Fri 23)
   const S = F.makeServer(row);
   F.seedList(S, 'L1', { name: 'House 1', wos: ['WO-1'], lines: [['saw', 'Side', '4', 2400, 600, 'MFC White', '1mm', ''], ['saw', 'Top', '4', 2400, 600, 'mfc white ', '', ''], ['saw', 'Back', '1', 900, 700, 'Oak', '', ''], ['fit', 'Hinge', '8', null, null, 'Blum', '', '']] });
   F.seedList(S, 'L2', { name: 'House 2', wos: ['WO-2'], lines: [['saw', 'Side', '4', 2400, 600, 'MFC White', '1mm', ''], ['saw', 'Shelf', '2x2', 560, 500, 'MFC White', '', '']] });

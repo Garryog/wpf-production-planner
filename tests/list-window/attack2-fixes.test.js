@@ -233,7 +233,7 @@ const listsPage = async (p, role) => {
     {
       const r = X.v2Row();
       // jobs due soon with NO list, one on the delivery board this week, one P-number, one with HTML in the title
-      r.orders.push(H.order({ wo: 'WO-N1', customer: 'Aderrig Homes', floor: 'T10', unit: '1', title: 'NO LIST <b>bold</b> "q" O\'Grady', dueDate: '2026-10-23', origDueDate: '2026-10-23', step: '5. WORK ORDER PROCESSED', delDay: 'Thu', delVeh: 'V1', plannedWeek: '' }));
+      r.orders.push(H.order({ wo: 'WO-N1', customer: 'Aderrig Homes', floor: 'T10', unit: '1', title: 'NO LIST <b>bold</b> "q" O\'Grady', dueDate: '2026-10-23', origDueDate: '2026-10-23', step: '5. WORK ORDER PROCESSED', delv: true, delDay: 'Thu', delVeh: 'V1', plannedWeek: '' })); // (2 Dec) delv: really on the Deliveries page — the saw's no-list line shows booked jobs only
       r.orders.push(H.order({ wo: 'WO-N2', customer: 'Aderrig Homes', floor: 'T10', unit: '2', title: 'NO LIST 2', dueDate: '2026-10-26', origDueDate: '2026-10-26', step: '5. WORK ORDER PROCESSED' }));
       const S = X.makeServer(r);
       X.F3.seedList(S, 'LA', { wos: ['WO-6'], name: 'Archived one', list: { archived: true } });

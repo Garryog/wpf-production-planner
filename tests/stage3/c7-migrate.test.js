@@ -1,7 +1,9 @@
 // Stage 3 C7: Migrate lists (backup first, idempotent, count check read back from the database), switch back (old
 // format rebuilt from the tables incl. lists made since), rescue of old-tab ticks. Plan B acceptance 1 and 11.
 // Fake Supabase only. Run: node tests/stage3/c7-migrate.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const NOW = F.NOW;
