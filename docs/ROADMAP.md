@@ -244,6 +244,8 @@ items that are not cut should go into waiting bin to remind him that the items s
 - All lines ticked → exactly as before. Lines already waiting don't count. Combined view: same rule per list. Photo lists unchanged.
 - Undo of that sign-off puts the list back on TO DO and the lines it parked back to plain unticked ("material not in" lines stay
   waiting, as before). No Supabase change.
+### Clear All Orders removed (7 Dec 2026, Garry)
+- 7 Dec 2026 — Garry: Clear All Orders removed from the planner (not needed going forward). The health/…clear-all-guard branches are obsolete.
 
 ## Progress log
 ### 2 Nov 2026 (scheduled run)
