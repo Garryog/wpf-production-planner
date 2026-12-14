@@ -144,7 +144,10 @@ const pastBack = async (p, wo, n) => { // ↩ from 📚 Past weeks (the newest r
       // Mark as applied
       await p.evaluate(() => { showTab('x'); render(); const b = document.getElementById('btn-mark'); b && b.click(); }); await w(150);
       const r2 = (await rows(p)).map(x => x.wo);
-      rec('J: after Mark as applied → J2, J3 listed (Cienapps still 8 / not in file), J1 not', r2.includes('WO-J3') && !r2.includes('WO-J1') && (r2.includes('WO-J2') || (await st(p, 'WO-J2')).cienStep === S9), JSON.stringify(r2));
+      // re-pointed (Tester round 1, 14 Dec — F1, Garry 11 Dec): hand-set 9 = shipped, so never on Delivered; after Mark as applied
+      // J2 / J3 are on "⬆ Planner is ahead of Cienapps" (Cienapps still 8 / not in file), J1 (Cienapps caught up) on neither.
+      const ah2 = await p.evaluate(() => aheadRows().map(o => o.wo));
+      rec('J: after Mark as applied → J2, J3 on Ahead (Cienapps still 8 / not in file), none on Delivered, J1 on neither (F1)', !r2.length && ah2.includes('WO-J3') && !ah2.includes('WO-J1') && (ah2.includes('WO-J2') || (await st(p, 'WO-J2')).cienStep === S9), JSON.stringify({ delivered: r2, ahead: ah2 }));
       // import then brings 9 for J2 and J3
       await save(p); await imp(p, [['WO-J2', S9], ['WO-J3', S9]]);
       const r3 = (await rows(p)).map(x => x.wo); const s3 = await shp(p);
