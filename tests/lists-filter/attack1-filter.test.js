@@ -357,13 +357,21 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
           for (const [role, sub] of views.concat(on ? [] : [['office', 'l'], ['design', null]])) {
             if (role !== cur) { if (t) await t.page.context().close(); t = await openHtml(browser, S, html, role, { width: 1280, height: 900 }, LSI); cur = role; }
             await t.page.evaluate(async ({ role, sub }) => { if (role === 'office') showTab(sub); if (role === 'prod') { prodTab = sub; render(); } await new Promise(r => setTimeout(r, 120)); }, { role, sub });
+            // (2 Dec) Saw / Stores show booked or sent work only — a deliberate change: on saw / stores / Management that ONE rule is set
+            // aside (every list counts as on the bench, every job as booked), the new grey SHIPPED tag taken out and the new empty-page wording
+            // put back, then compared as before
+            if (['saw', 'stores', 'dash'].includes(role) && await t.page.evaluate(() => typeof listOnBench === 'function')) { await t.page.evaluate(() => { window.listOnBench = () => true; window.woBooked = () => true; render(); document.querySelectorAll('#app .wl-shp').forEach(e => e.remove());
+              document.querySelectorAll('#app .wl-empty').forEach(e => { e.outerHTML = '<div class="flr-none">Nothing to ' + (ROLE === 'saw' ? 'cut' : 'pick') + ' for today — all clear ✓</div>'; }); }); RULE.n++; } // + the new wording of an empty page
             if (lw) { const r = await appHtmlLW(t.page); out[role + (sub ? ':' + sub : '')] = r.h; Object.keys(lwn).forEach(k => { lwn[k] += r.n[k]; }); }
             else out[role + (sub ? ':' + sub : '')] = await appHtml(t.page);
           }
           if (t) await t.page.context().close(); out._err = (S.errors || []).length; return out; };
+        const RULE = { n: 0 }; // (2 Dec) see grab
         const a = await grab(HEADHTML, LW && on), b = await grab(MAIN);
+        rec('11 lists switch ' + (on ? 'ON' : 'OFF') + ': the Saw / Stores scheduled-only rule (2 Dec, deliberate) was set aside on the saw, stores and Management screens before the comparison', RULE.n === 3, j(RULE));
         // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
-        Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.').join('and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.'); });
+        // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): main (PR #28) now has the same Shipped note — only put the old words back when main still has them
+        if (Object.values(b).some(v => typeof v === 'string' && /except a job loaded \/ on the road/.test(v))) Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).').join('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.'); });
         if (LW && on) rec('11 lists switch ON, list window release: the three deliberate changes ARE on these screens (PM list status, the three list owners named, Settings → Storage on this device) — they are taken out before the comparison below', lwn.pm > 0 && lwn.owner > 0 && lwn.store === 1, j(lwn));
         // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): office:d (🚚 Deliveries) is one line per work order on purpose
         // (feature/deliveries-shipped-compact): page class "pg pg-del" and a reworded intro sentence. Both are put back to main's, then office:d
@@ -377,6 +385,14 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
           rec(`11 lists switch ${on ? 'ON' : 'OFF'} (G_DELIV, allowed difference: one-line Deliveries rows + reworded intro): office:d ` + (na === b['office:d'] ? 'identical to origin/main once those are put back' : 'shows the same jobs as origin/main, no extra filter / list-window markup'), ok, na === b['office:d'] ? '' : '@' + i + ' HEAD «' + na.slice(Math.max(0, i - 60), i + 120) + '» MAIN «' + b['office:d'].slice(Math.max(0, i - 60), i + 120) + '» jobs HEAD ' + dws(na) + ' MAIN ' + dws(b['office:d']));
           delete a['office:d']; delete b['office:d'];
         }
+        // re-pointed (Tester, 7 Dec 2026 — named allowed difference NO_CLEARALL): the board's "Clear All Orders" button was removed on
+        // purpose (Garry: not needed going forward). Only when HEAD has no such button: take exactly that one <button> out of main's office:b;
+        // the rest of the board must still be character-for-character origin/main.
+        { const CA = ' <button class="btn btn-s" id="btn-clearall" style="border-color:var(--red);color:var(--red)">Clear All Orders</button>';
+          if (typeof a['office:b'] === 'string' && typeof b['office:b'] === 'string' && !/btn-clearall/.test(a['office:b']) && b['office:b'].includes(CA)) {
+            b['office:b'] = b['office:b'].replace(CA, '');
+            rec(`11 lists switch ${on ? 'ON' : 'OFF'} (NO_CLEARALL, allowed difference: Clear All Orders button removed): taken out of main's office:b; HEAD still has ＋ New Work Order and 📸 Offline Snapshot`, /id="btn-pwo"/.test(a['office:b']) && /id="btn-snap"/.test(a['office:b']));
+          } }
         const names = Object.keys(a).filter(k => k !== '_err');
         const same = names.filter(k => a[k] === b[k]), diff = names.filter(k => a[k] !== b[k]);
         diff.forEach(k => { let i = 0; while (i < a[k].length && a[k][i] === b[k][i]) i++; diffs.push((on ? 'ON ' : 'OFF ') + k + ' @' + i + ': HEAD «' + a[k].slice(Math.max(0, i - 60), i + 120) + '» MAIN «' + b[k].slice(Math.max(0, i - 60), i + 120) + '»'); });
@@ -409,15 +425,20 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
       await nw.page.context().close(); await old.page.context().close();
     }
 
-    // =========================================================== 13. "Clear All Orders" then a fresh import (Garry will do exactly this)
+    // =========================================================== 13. plan emptied (was "Clear All Orders", removed 7 Dec) then a fresh import
     {
       const S = X.server();
       const t = await office(browser, S), p = t.page;
       await p.evaluate(async () => { LH.kind = 'all'; render(); }); await pick(p, 'P1');
       const tplBefore = (await snap(p)).home.filter(r => /^T/.test(r.id)).map(r => r.id + '=' + r.proj).sort();
       const nLists = S.db.t.lists.length, nLines = S.db.t.list_lines.length, nProj = S.db.t.projects.length;
-      await p.evaluate(async () => { window.prompt = () => 'DELETE'; showTab('b'); await new Promise(r => setTimeout(r, 80)); document.getElementById('btn-clearall').click(); for (let i = 0; i < 60 && DB.orders.length; i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 400)); try { await lqSend(); } catch (e) {} await new Promise(r => setTimeout(r, 1800)); });
-      rec('13a (set-up) Clear All Orders ran: 0 orders in the planner and on the fake server, a safety backup was taken first', (await p.evaluate(() => DB.orders.length)) === 0 && (S.row.orders || []).length === 0 && S.backups.length >= 1, j([(S.row.orders || []).length, S.backups.length]));
+      /* re-pointed (Tester, 7 Dec 2026): the "Clear All Orders" button was removed (Garry: not needed going forward). The set-up now
+         empties the plan directly, the way that button did (orders + groups gone, lists untagged, nothing in the lists tables deleted);
+         13b–13o below are unchanged. */
+      await p.evaluate(async () => { showTab('b'); await new Promise(r => setTimeout(r, 80));
+        DB.orders = []; DB.grps = {}; grpSel.clear(); if (V2()) lists().forEach(l => (l.wos || []).slice().forEach(w => listTag(l, w, false))); else lists().forEach(l => { l.wos = []; });
+        Object.keys(orig).forEach(k => delete orig[k]); Object.keys(origStep).forEach(k => delete origStep[k]); sched(); render(); clearTimeout(saveT); await saveDB(); await new Promise(r => setTimeout(r, 400)); try { await lqSend(); } catch (e) {} await new Promise(r => setTimeout(r, 1800)); });
+      rec('13a (set-up) plan emptied directly (Clear All Orders button removed 7 Dec): 0 orders in the planner and on the fake server', (await p.evaluate(() => DB.orders.length)) === 0 && (S.row.orders || []).length === 0, j([(S.row.orders || []).length, S.backups.length]));
       rec('13b the lists tables are untouched: same number of lists, lines and projects (nothing deleted)', S.db.t.lists.length === nLists && S.db.t.list_lines.length === nLines && S.db.t.projects.length === nProj, j([S.db.t.lists.length, nLists, S.db.t.list_lines.length, nLines]));
       await p.evaluate(async () => { showTab('l'); await lsPoll(); render(); await new Promise(r => setTimeout(r, 100)); });
       let s = await snap(p);
@@ -426,7 +447,7 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
       await pick(p, ''); s = await snap(p);
       rec('13e All projects after the clear: all 7 templates under their own projects, all 6 lists still there', s.home.filter(r => /^T/.test(r.id)).length === 7 && s.home.filter(r => !/^T/.test(r.id)).length === 6 && all(s.home, r => r.proj), j(s.home.map(r => r.id + '=' + r.proj)));
       const unlinked = S.db.t.lists.filter(l => !l.is_template && l.project_id && !(l.wos || []).length).map(l => l.id).sort();
-      rec('13f NOTE (not new in this release — same code on main): Clear All Orders UNTAGS every existing list from its work order (L12, L14, LC1, LG5, LD7 now have no WO)', true, 'lists with no WO after the clear: ' + unlinked.join());
+      rec('13f NOTE (set-up as the removed Clear All Orders did): emptying the plan UNTAGS every existing list from its work order (L12, L14, LC1, LG5, LD7 now have no WO)', true, 'lists with no WO after the clear: ' + unlinked.join());
       await pick(p, 'P1');
       // fresh import of the Cienapps export (headers with trailing spaces)
       const rows = [['WO # ', 'Title ', 'Customer ', 'Due Date ', 'Step ', 'Sub-Total ', 'Unit '],

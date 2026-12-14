@@ -3,6 +3,7 @@
 // active and retired specs, counts on tabs / Lists page / PM tab / prints, sign-off by Project Managers only, escaping in
 // spec names. Fake Supabase only. Run: node tests/project-details/attack2-spec.test.js
 const X = require('./fixp.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { H, DP, rec, sleep } = X;
 const ev = (t, fn, a) => t.page.evaluate(fn, a);
 const open = async t => { await ev(t, () => { document.querySelectorAll('.pod-ovl').forEach(o => o.remove()); lsSpecDlg('P1'); }); await sleep(400); };
@@ -20,7 +21,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   const browser = await H.chromium.launch();
   // ---------- 1. two PCs start the default spec at the same moment (fixed id SPD:P1)
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     const a = await X.dev(browser, S, 'pm'), b = await X.dev(browser, S, 'office');
     await open(a); await open(b);
     const go = hold(S);
@@ -39,7 +40,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 2. two PCs add DIFFERENT specs while the project still has only its (unsaved) default sheet
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     const a = await X.dev(browser, S, 'pm'), b = await X.dev(browser, S, 'dash');
     await open(a); await open(b);
     const go = hold(S);
@@ -55,7 +56,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
     const m2 = await msg(a);
     rec('2d offline Add spec: nothing added, person told', !S.db.t.project_specs.some(s => s.name === 'Offline spec') && /Not added/.test(m2), m2);
     await a.close(); await b.close();
-    const S2 = X.makeServer(); const c = await X.dev(browser, S2, 'pm'); await open(c);
+    const S2 = X.makeServer(bookRow(X.v2Row())); const c = await X.dev(browser, S2, 'pm'); await open(c);
     S2.offlineP = true; await setVal(c, 'Hinges', 'Blum'); await sleep(500); S2.offlineP = false;
     const m3 = await msg(c);
     rec('2e offline first edit (default spec not yet made): told "Not saved", nothing half-made', /Not saved/.test(m3) && !S2.db.t.project_specs.length && !S2.db.t.project_spec_items.length, m3);
@@ -63,7 +64,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 3. retire races and retired specs (round 3: the database keeps one spec in use; "Bring back")
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     X.sheet(S, 'SPD:P1', 'Kitchens'); X.sheet(S, 'SR', 'Robes', 'robes');
     const a = await X.dev(browser, S, 'pm'), b = await X.dev(browser, S, 'office');
     await open(a); await open(b); await tab(a, 'Kitchens'); await tab(b, 'Robes');
@@ -101,7 +102,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 4. retire on one PC while another edits / signs off an item on that spec; rename vs edit; rename vs rename
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     X.sheet(S, 'SPD:P1', 'Kitchens'); X.sheet(S, 'SR', 'Robes', 'robes'); X.spec(S, 'R-H', 'Handles', 'Bar', { spec_id: 'SR' });
     const a = await X.dev(browser, S, 'office'), b = await X.dev(browser, S, 'pm');
     await open(a); await open(b); await tab(a, 'Robes'); await tab(b, 'Robes');
@@ -127,7 +128,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 5. the red rule, counts and prints with 2 active specs + 1 retired
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     X.sheet(S, 'SPD:P1', 'Kitchens'); X.sheet(S, 'SR', 'Robes', 'robes'); X.sheet(S, 'SO', 'Old Type', 'kitchens');
     DP.updateSpec(S.db, S.db.t.project_specs.find(s => s.id === 'SO'), { active: false });
     const pm = await X.dev(browser, S, 'pm');
@@ -160,7 +161,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
     rec('5h everything on the active specs signed off: green, the retired (empty) spec ignored', await ev(st, () => specOpen('P1').length === 0 && !document.querySelector('.spec-chip')));
     await st.close();
     // a project whose only specs are all retired
-    const S2 = X.makeServer(); X.sheet(S2, 'SPD:P1', 'Kitchens'); X.sheet(S2, 'SR', 'Robes', 'robes');
+    const S2 = X.makeServer(bookRow(X.v2Row())); X.sheet(S2, 'SPD:P1', 'Kitchens'); X.sheet(S2, 'SR', 'Robes', 'robes');
     S2.db.t.project_specs.forEach(s => { s.active = false; }); // a state the database now refuses (attack2-pg 4): forced here to check the screen's fallback
     const sw = await X.dev(browser, S2, 'saw');
     const r2 = await ev(sw, () => ({ open: specOpen('P1').length, btn: specBtn('P1').replace(/<[^>]+>/g, '').trim() }));
@@ -173,7 +174,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 6. sign-off: Project Managers only
   {
-    const S = X.makeServer(); X.spec(S, 'SP-1', 'Hinges', 'Blum');
+    const S = X.makeServer(bookRow(X.v2Row())); X.spec(S, 'SP-1', 'Hinges', 'Blum');
     for (const role of ['office', 'dash', 'prod', 'design']) {
       const t = await X.dev(browser, S, role);
       const r = await ev(t, () => { const out = {}; let n = 0; window.prompt = () => { n++; return null; };
@@ -225,7 +226,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 7. escaping in spec names (tabs, chip, prints, prompts)
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     const bad = '<img src=x onerror="window.__x=1"> O\'Grady "B" 🙂';
     const pm = await X.dev(browser, S, 'pm'); await open(pm);
     await ev(pm, () => { window.__x = 0; }); await addSpec(pm, bad, 'robes'); await sleep(600);
@@ -250,7 +251,7 @@ function signAll(S, sid, items) { items.forEach((it, i) => { if (/^other info/i.
   }
   // ---------- 8. round 4: retiring a spec with open items needs a Project Manager; history of the specs themselves
   {
-    const S = X.makeServer();
+    const S = X.makeServer(bookRow(X.v2Row()));
     X.sheet(S, 'SPD:P1', 'Kitchens');
     const mk = (id, name) => X.sheet(S, id, name, 'robes');
     const retire = (t, sid, answers) => ev(t, async ([sid, ans]) => { document.querySelectorAll('.pod-ovl').forEach(o => o.remove()); lsSpecDlg('P1', sid); await new Promise(r => setTimeout(r, 300));

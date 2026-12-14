@@ -123,7 +123,12 @@ const setPrompt = (p, v) => p.evaluate(v => { window.prompt = () => v; }, v);
       const T = () => document.getElementById('app').innerText.replace(/\d{1,2}:\d{2}(:\d{2})?/g, 'hh:mm').replace(/📦 Items sent/g, '').replace(/\s+/g, ' ').trim();
       for (const tb of tabs) { showTab(tb); await W(120); o['office:' + tb] = T(); }
       showTab('b');
-      for (const r of roles) { ls.set('wpfPin_' + r, pins()[r]); ROLE = r; render(); await W(120); o[r] = T(); }
+      for (const r of roles) { ls.set('wpfPin_' + r, pins()[r]); ROLE = r; render(); await W(120);
+        // ALLOWED DIFFERENCE (Garry 2 Dec — Saw / Stores show scheduled work only): saw / stores read with that ONE rule set aside
+        // (every list counts as on the bench) and an empty page's new wording put back; everything else must still match
+        if ((r === 'saw' || r === 'stores') && typeof listOnBench === 'function') { const ob = listOnBench; window.listOnBench = () => true; render(); await W(60);
+          document.querySelectorAll('#app .wl-empty').forEach(e => { e.textContent = 'Nothing to ' + (r === 'saw' ? 'cut' : 'pick') + ' for today — all clear ✓'; }); o[r] = T(); window.listOnBench = ob; continue; }
+        o[r] = T(); }
       ROLE = 'office'; render(); return o; }, { roles: ROLES, tabs: TABS });
     out.__errs = errs;
     await t.close(); return out;
@@ -164,7 +169,9 @@ const setPrompt = (p, v) => p.evaluate(v => { window.prompt = () => v; }, v);
     const nl = s => s.replace(/On delivery board \([^)]*\)/g, 'On delivery board (…)');
     rec('E1 lists OFF: Deliveries week tabs DO apply (week bar + tabs on the Deliveries page) — the release is not behind the lists switch', /Wk 46/.test(b['office:d']) && /Next week · Wk 47/.test(b['office:d']) && !/Next week · Wk 47/.test(a['office:d']), b['office:d'].slice(0, 200));
     // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose ("…and off 🚚 Deliveries — except…"); every other word must still match live
-    const shipNote = x => String(x || '').replace('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.', 'and out of the week totals; jobs on a van stay on 🚚 Deliveries until the driver confirms.');
+    // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): main (PR #28) now has the same Shipped note — only put the old words back when main still has them
+    const mainOld = /except a job loaded \/ on the road/.test(a['office:h'] || '');
+    const shipNote = x => !mainOld ? String(x || '') : String(x || '').replace('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).', 'and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.');
     rec('E2 lists OFF: the Import page, History, saw, stores and drawing-office screens are word for word the live ones (bar the reworded Shipped note — E)', ['office:i', 'office:h', 'saw', 'stores', 'design'].every(k => a[k] === shipNote(b[k])), ['office:i', 'office:h', 'saw', 'stores', 'design'].filter(k => a[k] !== shipNote(b[k])).map(k => k + ' ' + firstDiff(a[k], shipNote(b[k]))).join(' || '));
     rec('E2b lists OFF: the Cutting Lists page differs from live ONLY in the "On delivery board (…)" label, which now names the van and date; no Project filter, no project tags', a['office:l'] !== b['office:l'] && nl(a['office:l']) === nl(b['office:l']) && /On delivery board \(Volvo Wed 11 Nov\)/.test(b['office:l']) && !/🏗/.test(b['office:l']), firstDiff(nl(a['office:l']), nl(b['office:l'])));
     rec('E3 lists OFF: every screen that differs from live is one the plan says changes (Board, Deliveries, Cutting Lists label, Export Changes, Settings, PM, management, Production Manager, driver, floor)', diff.every(k => intended.includes(k)) && diff.length === intended.length, 'differs: ' + diff.join(', '));
@@ -413,14 +420,21 @@ const setPrompt = (p, v) => p.evaluate(v => { window.prompt = () => v; }, v);
       const S = makeServer(row);
       const OL = await openOld(browser, S, { now: NOW, ref: LIVE });
       await setPrompt(OL.page, 'DELETE');
-      await OL.page.evaluate(async () => { showTab('b'); await new Promise(r => setTimeout(r, 120)); const b = document.getElementById('btn-clearall'); if (b) await b.onclick(); await new Promise(r => setTimeout(r, 400)); });
+      /* re-pointed (Tester, 7 Dec 2026): "Clear All Orders" is removed on health/2026-12-07-remove-clear-all. While LIVE still has the
+         button it is used as before; once it is gone (after merge) the plan is emptied directly the way the button did, with a safety
+         backup first — so G passes before and after the merge. */
+      await OL.page.evaluate(async () => { showTab('b'); await new Promise(r => setTimeout(r, 120)); const b = document.getElementById('btn-clearall');
+        if (b) await b.onclick();
+        else { if (await backupFirst('Clear all orders (test set-up)')) { DB.orders = []; DB.grps = {}; grpSel.clear(); if (V2()) lists().forEach(l => (l.wos || []).slice().forEach(w => listTag(l, w, false))); else lists().forEach(l => { l.wos = []; });
+          Object.keys(orig).forEach(k => delete orig[k]); Object.keys(origStep).forEach(k => delete origStep[k]); sched(); render(); } }
+        await new Promise(r => setTimeout(r, 400)); });
       await save(OL.page);
       const cleared = S.row.orders.length;
       await setPrompt(OL.page, 'Tester');
       await H.importAoa(OL.page, aoa);
       await OL.page.evaluate(async () => { const b = document.getElementById('imp-apply'); if (b) await b.onclick(); }); await w(300);
       await save(OL.page);
-      rec('G0' + tag + ' set-up on the live code: Clear All Orders emptied the plan, a safety backup was taken, the new import brought 5 jobs', cleared === 0 && S.backups.length >= 1 && S.row.orders.length === 5, j({ cleared, bk: S.backups.length, n: S.row.orders.length }));
+      rec('G0' + tag + ' set-up on the live code: Clear All Orders (or, once removed, the same emptying done directly) emptied the plan, a safety backup was taken, the new import brought 5 jobs', cleared === 0 && S.backups.length >= 1 && S.row.orders.length === 5, j({ cleared, bk: S.backups.length, n: S.row.orders.length }));
       await OL.close();
       // go-live: the release opens that database
       const N = await open(browser, S, { now: '2026-11-16T09:00:00Z' });

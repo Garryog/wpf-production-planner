@@ -54,19 +54,20 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
     out.back1 = !!document.querySelector('[data-shd="WO-3001-1"]');
     return out;
   });
-  rec('delAll: shipped jobs in the pool / Later / booked next week are gone; on a van this week, loaded, past unclosed week, live, hand job stay',
-    JSON.stringify(r1.all) === JSON.stringify(['JOB-M1', 'WO-3003-1', 'WO-3005-1', 'WO-3006-1', 'WO-3008-1', 'WO-3010-1']), JSON.stringify(r1.all));
-  rec('🚚 badge counts only what is shown and not delivered (5)', r1.badge === '5', r1.badge);
+  // re-pointed (Garry 4 Dec — shipped jobs NEVER show on Deliveries, no exceptions): on a van this week, loaded, past unclosed week are hidden too
+  rec('delAll: every shipped job is gone (pool, Later, next week, this week on a van, loaded, past unclosed week); live, delivered-again (brought back) and hand job stay',
+    JSON.stringify(r1.all) === JSON.stringify(['JOB-M1', 'WO-3006-1', 'WO-3008-1']), JSON.stringify(r1.all));
+  rec('🚚 badge counts only what is shown and not delivered (2)', r1.badge === '2', r1.badge);
   rec('This week pool: the live job and the hand job only', JSON.stringify(r1.pool) === JSON.stringify(['JOB-M1', 'WO-3006-1']), JSON.stringify(r1.pool));
-  rec('This week grid: shipped-not-ticked, loaded and delivered jobs stay on their vans', JSON.stringify(r1.grid) === JSON.stringify(['WO-3003-1', 'WO-3005-1', 'WO-3008-1']), JSON.stringify(r1.grid));
-  rec('📦 SHIPPED mark on the shipped job not ticked; not on the loaded one', r1.ship3 === true && r1.ship5 === false, JSON.stringify([r1.ship3, r1.ship5]));
+  rec('This week grid: only the delivered (not shipped) job stays on its van; shipped-not-ticked and shipped+loaded are gone', JSON.stringify(r1.grid) === JSON.stringify(['WO-3008-1']), JSON.stringify(r1.grid));
+  rec('no 📦 SHIPPED card left on a van (no exception any more)', r1.ship3 === null && r1.ship5 === null, JSON.stringify([r1.ship3, r1.ship5]));
   rec('display rule only: tag, van, day and week kept on the hidden jobs', JSON.stringify(r1.data) === JSON.stringify(['WO-3001-1:true:::', 'WO-3004-1:true:ARTIC:Mon:' + W1, 'WO-3007-1:true:::', 'P-1001:true:::']), JSON.stringify(r1.data));
-  rec('delOnPage follows (hidden = not on the page; hand job always)', JSON.stringify(r1.onPage) === JSON.stringify(['WO-3001-1=false', 'WO-3003-1=true', 'WO-3004-1=false', 'JOB-M1=true']), JSON.stringify(r1.onPage));
+  rec('delOnPage follows (hidden = not on the page; hand job always)', JSON.stringify(r1.onPage) === JSON.stringify(['WO-3001-1=false', 'WO-3003-1=false', 'WO-3004-1=false', 'JOB-M1=true']), JSON.stringify(r1.onPage));
   rec('holdUntag (import, on hold) leaves a shipped job\'s tag alone', r1.afterHoldUntag === true);
   rec('Later tab: the shipped step-11 job is not there', !r1.later.includes('WO-3002-1'), JSON.stringify(r1.later));
   rec('Next week: the shipped job booked there is not on the grid; tab count excludes it', !r1.next.includes('WO-3004-1') && r1.tab1 === '(0)', JSON.stringify(r1.next) + ' ' + r1.tab1);
-  rec('Past unclosed week: the shipped job not ticked stays on its van', r1.past.includes('WO-3010-1'), JSON.stringify(r1.past));
-  rec('📦 Shipped tab pill: hidden job "Off Deliveries", the one on a van "🚚 On Deliveries"', /Off Deliveries/.test(r1.pill1) && /On Deliveries/.test(r1.pill3), r1.pill1 + ' | ' + r1.pill3);
+  rec('Past unclosed week: the shipped job is not on its van either', !r1.past.includes('WO-3010-1'), JSON.stringify(r1.past));
+  rec('📦 Shipped tab pill: "Off Deliveries" for the pool job and the one booked on a van', /Off Deliveries/.test(r1.pill1) && /Off Deliveries/.test(r1.pill3), r1.pill1 + ' | ' + r1.pill3);
   rec('📦 Shipped tab: "↩ Back to Deliveries" offered on a hidden step-9 job', r1.back1 === true);
 
   // ---- Close This week
@@ -78,7 +79,7 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
   }, W0);
   const NAME = async n => { if (await p.$('#pick-other')) { await p.fill('#pick-other', n); await p.click('#pick-ok'); await p.waitForTimeout(120); } };
   await NAME('Bob'); await p.waitForTimeout(1200);
-  rec('Close week confirm has its own line for shipped — not ticked (1)', r2.seen.length && /• 1 shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked"/.test(r2.seen[0]) && /• 0 booked but not delivered/.test(r2.seen[0]), r2.seen[0]);
+  rec('Close week confirm has its own line for shipped — not ticked (2: on a van, and loaded — both hidden, still filed)', r2.seen.length && /• 2 shipped in Cienapps, no driver tick — filed in 📚 Past weeks as "shipped — not ticked"/.test(r2.seen[0]) && /• 0 booked but not delivered/.test(r2.seen[0]), r2.seen[0]);
   const r3 = await p.evaluate(async () => {
     const g = w => DB.orders.find(o => o.wo === w);
     const ks = Object.keys(DB.delArchive || {}).sort(), a = DB.delArchive[ks[ks.length - 1]];
@@ -101,11 +102,11 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
     document.querySelector('.pod-ovl').remove();
     return out;
   });
-  rec('archive: WO-3003-1 filed with sh:1, WO-3008-1 delivered; the loaded job is not archived', JSON.stringify(r3.rows) === JSON.stringify(['WO-3003-1:sh:-', 'WO-3008-1:-:D']), JSON.stringify(r3.rows));
+  rec('archive: hidden WO-3003-1 and hidden shipped+loaded WO-3005-1 filed with sh:1, WO-3008-1 delivered', JSON.stringify(r3.rows) === JSON.stringify(['WO-3003-1:sh:-', 'WO-3005-1:sh:-', 'WO-3008-1:-:D']), JSON.stringify(r3.rows));
   rec('WO-3003-1: van and day cleared, tag kept, NOT marked rebook, not delivered, now hidden', r3.o3.delv === true && r3.o3.veh === '' && r3.o3.day === '' && !r3.o3.rb && !r3.o3.done && r3.o3.on === false, JSON.stringify(r3.o3));
   rec('…logged "Week closed — shipped in Cienapps, no driver tick" with the name', r3.o3.log && /^Week closed — shipped in Cienapps, no driver tick \(was Volvo Tue/.test(r3.o3.log.what) && r3.o3.log.by === 'Tester', JSON.stringify(r3.o3.log));
   rec('To plan does not get it back', !r3.pool.includes('WO-3003-1'), JSON.stringify(r3.pool));
-  rec('loaded job stays on its van (unchanged rule)', r3.o5.veh === 'IVECO' && r3.o5.day === 'Mon' && r3.o5.ld, JSON.stringify(r3.o5));
+  rec('shipped + loaded job: filed with the week, van and day cleared (nothing left dangling)', r3.o5.veh === '' && r3.o5.day === '', JSON.stringify(r3.o5));
   rec('📚 Past weeks row says "shipped — not ticked"', /shipped — not ticked/.test(r3.pastRow), r3.pastRow);
   rec('…and the week export says it in the Delivered column', /WO-3003-1\/[^;]*shipped — not ticked/.test(r3.xl), r3.xl.slice(0, 400));
   rec('E5: brought back + delivered again + week closed → shipBack cleared, back on Shipped (shippedAt, step 9), still delivered', !r3.o8.sb && !!r3.o8.sh && r3.o8.st === S9 && r3.o8.done === true && r3.o8.fin === true, JSON.stringify(r3.o8));

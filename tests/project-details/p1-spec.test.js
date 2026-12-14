@@ -1,6 +1,7 @@
 // Project details P1 (Coder): the spec sheet — hidden before the SQL, the checklist, saving, sign-off rules, the red chip on
 // the cutting-list window, the saw / stores cards and the printed sheets. Fake Supabase only. Run: node tests/project-details/p1-spec.test.js
 const X = require('./fixp.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { H, D, DP, rec, sleep } = X;
 (async () => {
   const browser = await H.chromium.launch();
@@ -17,7 +18,7 @@ const { H, D, DP, rec, sleep } = X;
   await o0.close();
 
   // ---- with the SQL
-  const S = X.makeServer();
+  const S = X.makeServer(bookRow(X.v2Row()));
   X.spec(S, 'SP-1', 'Hinges', 'Hettich Stock');
   const pm = await X.dev(browser, S, 'pm');
   rec('spec table found', await pm.page.evaluate(() => SPECP.st === 'ok'));

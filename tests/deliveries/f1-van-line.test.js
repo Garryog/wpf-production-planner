@@ -14,7 +14,8 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
     O('WO-4001-1', { delVeh: 'VOLVO', delDay: 'Tue', delWk: W0 }),
     O('WO-4002-1', { delVeh: 'VOLVO', delDay: 'Tue', delWk: W0, unit: '14', floor: 'GF', title: 'Wardrobes' }),
     O('WO-4003-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Cairn <b>Homes</b>', title: '<img src=x onerror="window.__x=1">Doors' }),
-    O('WO-4004-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Glenveagh', step: '9. JOB SHIPPED', shippedAt: '2026-12-01T10:00:00Z' }), // rule 1: shipped this week, so it stays on its van
+    O('WO-4004-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Glenveagh' }), // (Garry 4 Dec: a shipped job never shows — this one is not shipped, so the cell has two customers)
+    O('WO-4006-1', { delVeh: 'ARTIC', delDay: 'Thu', delWk: W0, customer: 'Glenveagh', step: '9. JOB SHIPPED', shippedAt: '2026-12-01T10:00:00Z' }), // shipped, booked this week → not shown
     O('WO-4005-1', {}),
   ] };
   const t = await H.open({ browser, now: '2026-12-02T10:00:00Z', row }); const p = t.page;
@@ -28,7 +29,7 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
       head1: (cell('VOLVO|Tue|' + '2026-11-30').querySelector('.dcell-cust') || {}).textContent || '',
       head3: !!cell('ARTIC|Thu|2026-11-30').querySelector('.dcell-cust'),
       c3cust: c3 && c3.querySelector('.dv-c') && c3.querySelector('.dv-c').innerHTML, c3t: c3 && c3.querySelector('.dv-t').innerHTML, x: window.__x || 0,
-      c4warn: c4 && (c4.querySelector('.dv-more.warn') || {}).title || '', c4st: c4 && c4.querySelector('[data-dd]').textContent, c4cust: c4 && (c4.querySelector('.dv-c') || {}).textContent,
+      c6: !!document.querySelector('.dchip[data-dw="WO-4006-1"]'), c4cust: c4 && (c4.querySelector('.dv-c') || {}).textContent,
       m1: m1 && { ref: (m1.querySelector('.dv-ref') || {}).textContent, fu: m1.querySelectorAll('.dvfu').length, t: m1.querySelector('.dv-t').textContent, cls: m1.className },
       pool: (c => c && { row: c.classList.contains('drow'), cust: (c.querySelector('.dr-c') || {}).textContent, grp: (c.closest('.dgrp').querySelector('.dgrp-n') || {}).textContent, v: c.classList.contains('dchip-v'), wo: /WO-4005-1/.test(c.innerText.replace('Kitchen WO-4005-1', '')), tip: /^WO-4005-1 · /.test(c.title) })(document.querySelector('#dpool .dchip[data-dw="WO-4005-1"]')),
     };
@@ -44,7 +45,7 @@ const O = (wo, x) => H.order(Object.assign({ wo, dueDate: '2026-12-02', origDueD
   rec('cell with one customer: heading at the top, not on the cards', r1.head1 === 'ASPECT' && r1.v1.cust === false, r1.head1);
   rec('cell with two customers: no heading, customer on each card', r1.head3 === false && r1.c4cust === 'Glenveagh', r1.c4cust);
   rec('customer and title are escaped', r1.c3cust === 'Cairn &lt;b&gt;Homes&lt;/b&gt;' && /&lt;img/.test(r1.c3t) && !/<img/.test(r1.c3t) && r1.x === 0, r1.c3cust + ' | ' + r1.c3t);
-  rec('shipped job on a van: 📦 on its status button, red ⋯ says 📦 shipped', /📦 Shipped in Cienapps/.test(r1.c4warn) && r1.c4st === '📦', r1.c4warn);
+  rec('shipped job booked on a van this week: not shown at all (Garry 4 Dec — shipped jobs never show on Deliveries)', r1.c6 === false);
   rec('hand job: its reference + title, no floor / unit badges', r1.m1 && r1.m1.ref === 'JOB-M1' && r1.m1.fu === 0 && r1.m1.t === 'Spare doors' && /manual/.test(r1.m1.cls), JSON.stringify(r1.m1));
   rec('pool card: a one-line row (G) in its customer group (heading = customer, no column), WO on the line (Garry 4 Dec) and in the hover text', r1.pool && r1.pool.row && r1.pool.cust === undefined && r1.pool.grp === 'ASPECT' && !r1.pool.v && r1.pool.wo && r1.pool.tip, JSON.stringify(r1.pool));
 

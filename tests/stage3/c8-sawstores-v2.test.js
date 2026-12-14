@@ -34,7 +34,7 @@ const run = f => new Promise(r => execFile('node', ['-r', path.join(__dirname, '
     if (!SETUP_OLD[f] && /DB\.(listWBs|listRow|listHold|listDone)\s*(\.|\[|=)/.test(fs.readFileSync(path.join(ROOT, 'tests/sawstores', f), 'utf8')) && /TypeError|Error:/.test(o)) SETUP_OLD[f] = 'writes DB.listWBs / DB.listRow / DB.listHold directly (found in the file)';
     if (SETUP_OLD[f]) { na += X.length; console.log('INFO [v2] ' + f + ': ' + P.length + ' pass; set-up writes the old record (' + SETUP_OLD[f] + ') — ' + X.length + ' check(s) n/a' + (/TypeError|Error:/.test(o) ? ', stops at that set-up' : '') + '; covered by c8-bench-v2 / c4 / c6'); continue; }
     const bad = X.filter(x => { const m = (NA[f] || []).find(([re]) => re.test(x)); if (m) { na++; console.log('INFO [v2] ' + f + ' n/a: ' + x.slice(0, 90) + ' — ' + m[1]); } return !m; });
-    rec('[v2] ' + f + ': ' + P.length + ' pass, no failures except old-record checks', !bad.length && /failed of/.test(o), bad.join(' | ').slice(0, 400) || (/failed of/.test(o) ? '' : o.slice(-300)));
+    rec('[v2] ' + f + ': ' + P.length + ' pass, no failures except old-record checks', !bad.length && /failed of|\d+ passed, \d+ failed/.test(o), bad.join(' | ').slice(0, 400) || (/failed of|\d+ passed, \d+ failed/.test(o) ? '' : o.slice(-300))); // (2 Dec) the Tester's files end "n passed, m failed"
   }
   MUST.forEach(([f, re]) => rec('[v2] ' + f + ': "' + re.source.replace(/\\/g, '').slice(1, 60) + '" passes in v2', (out[f] || '').split('\n').some(l => l.startsWith('PASS ') && re.test(l.slice(5)))));
   console.log('INFO [v2] sawstores total: ' + pass + ' checks pass with the switch on; ' + na + ' old-record checks not applicable');

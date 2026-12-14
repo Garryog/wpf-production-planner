@@ -46,7 +46,11 @@ const normDates = s => norm(s).replace(/^🧭 Today 🚚 Deliveries /, '').repla
     const t = await A.openOld(browser, S, html);
     const out = {};
     for (const [role, tab] of views) {
+      // ALLOWED DIFFERENCE (Garry 2 Dec — Saw / Stores show scheduled work only): on saw / stores / Management the new screen is read
+      // with that ONE rule set aside (every list counts as on the bench); everything else must still match exactly.
       const got = await t.page.evaluate(async ({ role, tab }) => { localStorage.setItem('wpfPin_' + role, '9000'); setRole(role); if (tab) showTab(tab); await new Promise(r => setTimeout(r, 150));
+        if (['saw', 'stores', 'dash'].includes(role) && typeof listOnBench === 'function') { window.listOnBench = () => true; render(); await new Promise(r => setTimeout(r, 50));
+          document.querySelectorAll('#app .wl-empty').forEach(e => { e.textContent = 'Nothing to ' + (role === 'saw' ? 'cut' : 'pick') + ' for today — all clear ✓'; }); } // + the new wording of an empty page
         const app = document.getElementById('app'), bar = app ? [...app.querySelectorAll('.dk-bar')] : [];
         const barText = bar.map(b => b.innerText).join(' '); bar.forEach(b => { b.dataset.dkHide = b.style.display; b.style.display = 'none'; });
         const txt = app ? app.innerText : document.body.innerText; bar.forEach(b => { b.style.display = b.dataset.dkHide; });

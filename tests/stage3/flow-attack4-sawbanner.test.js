@@ -4,7 +4,10 @@
 //  S3 localStorage blocked (private mode / policy): ✓ Seen must still clear the banner for this session
 //  K1 Link to project with no PIN on this PC: links, no PIN asked
 // Browser, fake Supabase only. Run: node tests/stage3/flow-attack4-sawbanner.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
+F.makeServer = (mk => (row, ...a) => mk(require('../sawstores/book-due').bookRow(row), ...a))(F.makeServer); // (2 Dec) Saw / Stores show booked work only: every job in this file's fixtures is booked on a van on its due date (dates unchanged)
 const { H, D } = F;
 let pass = 0, fail = 0; const rec = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || !d ? '' : '  -> ' + String(d).slice(0, 600))); };
 function server(n) {

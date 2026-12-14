@@ -8,6 +8,7 @@
 //     "Not right — edit" at the bottom. Only Confirm checks it (same PIN / who rules); Close changes nothing.
 // Fake Supabase only. Run: node tests/list-window/h19-green-step-check.test.js   (SHOTS=<dir> also saves screenshots)
 const L = require('./lw.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { X, H, D, sleep, rec, finish, closeAll, asks, setv, rows, liveFor } = L;
 const SHOTS = process.env.SHOTS || '';
 const J = JSON.stringify;
@@ -156,6 +157,7 @@ const GREEN = 'rgb(45, 158, 84)';
     } else rec('3 set-up: LD waiting for check on Cutting lists to issue', false);
 
     // ---------- 2. step badge on the other pages ----------
+    bookRow(S.row); // (2 Dec / 4 Dec) booked on a van only now, after the Deliveries-card checks above: the saw shows booked work only
     const saw = await X.dev(browser, S, 'saw'); await saw.page.evaluate(() => { render(); }); await sleep(400);
     const sb = await saw.page.evaluate(() => [...document.querySelectorAll('.wl-wo')].map(w => w.innerText));
     rec('2 Saw: the step badge beside the WO on the list card', sb.some(x => /WO-1/.test(x) && /ASSEMBLY COMPLETE|WORK ORDER PROCESSED/.test(x)), J(sb));

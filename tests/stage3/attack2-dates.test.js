@@ -4,6 +4,7 @@
 // ahead") should follow the day the saw really cuts. Fake Supabase only. Run: node tests/stage3/attack2-dates.test.js
 const A = require('./atk.js');
 const { F, H, D, rec } = A;
+F.makeServer = (mk => (row, ...a) => mk(require('../sawstores/book-due').bookRow(row), ...a))(F.makeServer); // (2 Dec) Saw / Stores show booked work only: every job in this file's fixtures is booked on a van on its due date (dates unchanged)
 async function at(browser, now, dues) {
   const row = F.v2Row(); row.orders = dues.map(([wo, due]) => H.order({ wo, customer: 'Aderrig Homes', dueDate: due, origDueDate: due }));
   const S = F.makeServer(row);
