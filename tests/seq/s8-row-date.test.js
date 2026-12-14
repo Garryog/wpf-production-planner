@@ -11,6 +11,7 @@ const pj = async (p, wo) => p.evaluate(wo => JSON.parse(JSON.stringify(DB.orders
   const browser = await H.chromium.launch();
   const row = X.v2Row();
   row.orders.find(o => o.wo === 'WO-4').delVeh = 'VOLVO'; row.orders.find(o => o.wo === 'WO-4').delDay = 'Wed'; row.orders.find(o => o.wo === 'WO-4').delWk = '2026-11-23';
+  row.settings.seqAsk = true; // (30 Nov) the PM-inside-the-window checks are the B7 request flow (Settings tick, default OFF)
   const S = X.makeServer(row);
   X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
   X.seqRow(S, 'QA', 'P1', { wo: 'WO-3', floor: 'T09', unit: '13' }); X.seqRow(S, 'QB', 'P1', { wo: 'WO-4', floor: 'T09', unit: '13' });
