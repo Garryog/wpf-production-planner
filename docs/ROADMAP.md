@@ -669,6 +669,13 @@ Display / logic only — no Supabase change, nothing deleted, role rules unchang
   on Management, the Production Manager customer view and the scorecard all use the same jobs Close week files for this week (old
   never-closed weeks no longer counted as this week); a shipped job the driver ticked is judged on time the same way live and after
   Close week. The step filter "no step" also finds a job whose Cienapps step came blank.
+- **Round 3 fixes (Coder, 14 Dec, after the Tester's round 2):** a job shipped BY HAND that Cienapps then puts ON HOLD (12) and
+  releases (7 / 8) is no longer reversed — 12 ON HOLD never counts as "Cienapps has caught up" (same for "Undo complete"); this also
+  keeps "↩ Bring back to board" able to put the old step back after a hold import. One explicit marker on the job, **cienShipped**
+  (the 9 / 10 / 11 step Cienapps itself last said), decides reversals: a job shipped from Deliveries or by hand that Cienapps later
+  confirmed at 9+ is reversed when Cienapps goes below 9 (also across a hold), the same way; a job Cienapps never had at 9+ never is.
+  No Supabase change (a new field inside a job). "DELIVERED this week" now also counts a shipped job the driver ticked delivered
+  with no van booking (same list Close week files); "📦 shipped … — not ticked" shows the date when it shipped outside the week.
 - **Open questions for Garry (shipped follow-ups, round 2 — not blockers):**
   1. **(M1) Reversal after the driver ticked DELIVERED.** When Cienapps reverses a shipment (9 → below 9) for a job the driver had
      already ticked DELIVERED, the planner currently clears his tick, puts the job back on Deliveries in "To plan — rebook" and
