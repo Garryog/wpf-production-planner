@@ -12602,14 +12602,21 @@ function impOneStepTxt(x){return 'This file only contains jobs at step'+(x.steps
    shipped, 9+ shipped step, and no sign of a planner ship (stepHand = set by hand, delShipD = from Deliveries; every planner ship path
    leaves one of them, and they exist since hand shipping does, 12 Nov / 3 Dec), with the Cienapps step since then blank (old jobs from
    before cienStep, WO-R9) or ON HOLD (9 → 12 → 7: the hold import overwrote cienStep with 12). A Cienapps step below 9 seen since wins. */
-function shipRevImp(ex){const c=String(ex.cienStep||'').trim();return isShipped(ex)&&stepIsShipped(ex.shippedStep)&&!ex.stepHand&&!ex.delShipD&&(!c||stepOnHold(c));}
-function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&(isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step)))&&(stepIsShipped(ex.cienStep)||shipRevImp(ex))&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
+/* Round 3 (one explicit marker): cienShipped = the shipped step (9 / 10 / 11) Cienapps itself last said for this job. Set by an import
+   that brings 9 / 10 / 11 (or, for a job saved before this marker, by the first ON HOLD import while the last Cienapps step was 9+).
+   Kept through ON HOLD, a blank step and a file the job is missing from. Cleared by the reversal (shipRevApply) or by an import below 9
+   while the planner does not have it shipped. It does not count when the last Cienapps step seen is below 9 (an old screen's import
+   cannot clear it). shipRevImp (the old-data guess) is only for jobs with no marker — after this change every import ship sets it. */
+function shipRevImp(ex){const c=String(ex.cienStep||'').trim();return !ex.cienShipped&&isShipped(ex)&&stepIsShipped(ex.shippedStep)&&!ex.stepHand&&!ex.delShipD&&(!c||stepOnHold(c));}
+function cienSaidShip(ex){const r=stepRank(ex.cienStep);return !!ex.cienShipped&&!(r!==null&&r<9);}
+function plShipped(ex){return isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step));} // the planner has it shipped
+function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&plShipped(ex)&&(stepIsShipped(ex.cienStep)||cienSaidShip(ex)||shipRevImp(ex))&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
 // the planner's side of a reversed shipment (after the update has set the Cienapps step): off 📦 Shipped, back on the board;
 // on Deliveries (tagged) → To plan, old van / day / stamps cleared (kept in the job's history), marked "↩ shipment reversed — rebook".
 function shipRevApply(ex,rv,at){
   const was=ex.delVeh&&ex.delDay?slotLblO(ex):'',st=delStampTxt(ex);
   logEdit(ex,'Shipment reversed in Cienapps: '+(rv.cienWas||rv.from||'—')+' → '+rv.to+' — back on the board'+(st?' (was'+st+')':''),'(import)');
-  ['shippedAt','shippedStep','installedAt','completeAt','completeBy','completeOverride','stepHand','delShipD','shipBack'].forEach(k=>delete ex[k]);
+  ['shippedAt','shippedStep','installedAt','completeAt','completeBy','completeOverride','stepHand','delShipD','shipBack','cienShipped'].forEach(k=>delete ex[k]);
   if(ex.delv){['delLoadedAt','delDispAt','delDelivAt','ldBy','delivBy','delWk','missWhy','delPlacedBy','delPlacedAt'].forEach(k=>delete ex[k]);
     ex.delDone=false;ex.delVeh='';ex.delDay='';ex.delRebook={at,by:'(import)',why:'Shipment reversed in Cienapps — rebook',was,rev:1,back:1};}
 }
@@ -12720,6 +12727,10 @@ function analyzeImport(input,source){
         /*round 5: not when this same import ships it (9/10/11) — it goes to Shipped, no To plan tick and no rebook note*/
         set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
+      /*round 3: Cienapps itself said shipped (cienShipped — see shipRevImp)*/
+      if(isShipC){if(ex.cienShipped!==cs)fill.cienShipped=cs;}
+      else if(isHoldC){if(!ex.cienShipped&&stepIsShipped(ex.cienStep))fill.cienShipped=String(ex.cienStep).trim();} // saved before the marker: the hold keeps what Cienapps had
+      else if(cs&&ex.cienShipped&&(stepRank(cs)??99)<9&&!plShipped(ex))fill.cienShipped=undefined; // below 9 and not shipped here — nothing to reverse (a reversal clears it in shipRevApply)
       /*F6 (Garry 11 Dec: "flag"): an existing job whose Cienapps step cell is blank — flagged in the preview and marked on the board
         (cienNoStep = the day first seen) until an import brings a step. The planner's step is never changed by a blank cell.*/
       if(!cs&&fileStep&&!r.synth){flags.push('no Cienapps step — check in Cienapps');if(!ex.cienNoStep)fill.cienNoStep=todayLocal();}
@@ -14203,7 +14214,7 @@ async function pBare(o){const why=[];
    (same row: position and Johnny's tick kept). The P-job then leaves the job list — NEVER just deleted: a full copy stays on
    the WO (pFrom, permanent) and in settings pMerged. */
 let PMERGE_RUN=null;
-const PM_SKIP=new Set(['wo','ref','floor','unit','f','u','title','customer','value','hours','hoursEstimated','hoursSrc','dueDate','origDueDate','dueKeep','dueHist','step','cienStep','salesRep','orderNo','sheetsCien','adds','log','pid','pov','plannedWeek','delivDate','origDelivDate','delivKeep','notes','pFrom','manual','stepHand']);
+const PM_SKIP=new Set(['wo','ref','floor','unit','f','u','title','customer','value','hours','hoursEstimated','hoursSrc','dueDate','origDueDate','dueKeep','dueHist','step','cienStep','salesRep','orderNo','sheetsCien','adds','log','pid','pov','plannedWeek','delivDate','origDelivDate','delivKeep','notes','pFrom','manual','stepHand','cienShipped']);
 const PM_DEL=['delv','delVeh','delDay','delWk','delLoadedAt','delDispAt','delDelivAt','delDone','delRebook','delvOverride','holdDel'];
 function pmBooked(o){return !!(o&&(o.delVeh||o.delDay||o.delWk||o.delLoadedAt||o.delDispAt));}
 function pmLbl(o){return [fuF(o)?'Fl '+fuF(o):'',fuU(o)?'Unit '+fuU(o):'',o.title||''].filter(Boolean).join(' · ');}
