@@ -2,7 +2,57 @@
 
 Weekly read-only check of the live planner (main branch + Supabase project WPF-Tracker). Newest entry at the top.
 
-## Mon 7 Dec 2026 — AMBER
+## Mon 14 Dec 2026 — AMBER
+
+**Live?** Yes. Live record version 613 (490 last week), **1,196 jobs** (1,011). Last save Thu 10 Dec 17:06 UTC, by Garry. Nobody saved Fri–Sun. Releases this week: #27 and #28 (shipped jobs never on Deliveries / never back on the board, delivered tick on Export Changes, import flags a job with no Cienapps step, step-follow fixes), all on 10 Dec.
+
+**1. Data safety: OK**
+- Compared every backup 4 → 7 → 8 → 9 → 10 → 11 Dec, each against the next: no jobs gone, no due dates or planned weeks blanked, no notes shortened, no hand-set hours changed, no step went backwards, no delivery / "no list needed" / site-ready / delivered / due-hold ticks lost. Settings (PINs, holds, staff, week caps) unchanged.
+- No duplicate WO numbers. Server logs 7–14 Dec: no failed or refused saves, no Postgres errors; only the daily bare 401 probe (plus 2 storage 400s on 7 Dec from the tender app's file bucket, not the planner).
+- 10 Dec Cienapps import (10:33–10:53): **185 new jobs** (Conack St Colmans CNU 86, Clancy Beacon Hospital 39, Elliotts Aderrig 4 57, Quadrant Wallbury 3), 61 import changes, no step moved back. The 10 Dec daily backup was taken 20 min before it, so it is covered.
+- **New: WO-2884-1, -2, -3** (Quadrant Wallbury NUIG, bedrooms, €9,175) came in with **no due date** (delivery date 25 Jan). They won't sit in the right week on the board until a date is set.
+- Still open from last week: WO-BI-2857-5 still has no step; WO-E-2737-9 / -10 (possible double entry) both still there, now at step 5; 6 TRAINING CIENAPPS jobs still on the board.
+- Editors this week: only Garry (171 changes, 119 jobs) and the import (61). John Cheevers and Johnny Glynn made no planner edits.
+
+**2. Backups: AMBER (unchanged)**
+- Daily backups for 7, 8, 9, 10 and 11 Dec. **None for Sat 12, Sun 13 or Mon 14 Dec (so far)**. Four of the five were taken by screens with no name ("? [office]") or by Garry.
+- The newest (11 Dec 10:05, 1,196 jobs) reads back fine and matches live exactly (orders and settings). Nothing has changed since, so nothing is unprotected right now.
+- Nightly server backup: **approved by Garry on 11 Dec but not run yet** — pg_cron is not switched on and the 18 Nov empty-save guard is not in the database either. Step-by-step is on `health/2026-12-11-supabase-steps` (merges cleanly).
+
+**3. Supabase health: OK**
+- Pro plan, healthy, database 51 MB (52 MB last week).
+- Security advisor: unchanged — 31 functions with a mutable search path (fix is step 3 of the 11 Dec step-by-step), 16 SECURITY DEFINER functions anyone can call (by design until sign-in).
+- Performance advisor: info notices only.
+
+**4. Usage: AMBER (slightly better)**
+- **First floor use of Saw/Stores:** "Stores" marked 3 lines got out and put 3 lists on the fit queue on Wed 9 Dec (11:45). Everything else was Garry: 146 lines cut, 21 lists sent to saw, 20 lists saw-done, 18 lines got out. The saw itself still recorded nothing (4th week).
+- Lists: 298 live (252), 46 made this week + 11 templates, all by Garry.
+- Of the 322 jobs at steps 4–6: 75 have a list, 153 "no list needed", **94 have neither — 82 of them planned for this week or earlier** (97 / 91 last week).
+- **John Cheevers' 27 Nov date request for WO-2794-1/-2/-3 is still open** (3rd week). Jobs are at step 7.
+- Holds: only the two old October examples. 1 job on a Cienapps hold. PM sequence: Garry 116 events, nobody else.
+- Stores dockets: still only the 1 test.
+
+**5. Security: AMBER (unchanged)**
+- Drawing office and Pre-production PINs still never set (defaults). Other PINs changed.
+- Repo: no secret keys, emails or phone numbers in main or this week's changes.
+
+**Last week's items**
+- Nightly backup approved (11 Dec) — SQL not yet run. Clear All: Garry decided 7 Dec to remove it, but that branch was never merged and had gone into conflict.
+- WO-BI-2857-5, WO-E-2737-9/-10, TRAINING jobs, John's request: all unchanged.
+
+**Fix ready this week**
+- `health/2026-12-14-remove-clear-all-refresh` — Garry's 7 Dec "remove Clear All Orders", refreshed onto today's main. App change = 11 lines taken out (the button and its handler), nothing else. Full suite: 11,315 pass / 237 fail, all also failing on main (one stale main test re-pointed). Tester: no Blocker/Critical, new role/width check 103/103. Manager: **GO**. Replaces `health/2026-12-07-remove-clear-all` and all `…clear-all-guard…` branches (delete after merging). No Supabase SQL needed.
+
+**Test-suite housekeeping (Manager, not blocking)**
+- About 4 test files fail on main since PR #28 because their "allowed differences" went stale (h5-knockon 3 checks, attack2-basics 1, attack1-filter check 11, attack6-release E2) and are not on ACCEPTED-FAILURES. To re-point next week. s10b's page-error check reads the wrong list (s10c covers it).
+
+**For Garry**
+1. Run the 11 Dec Supabase step-by-step (guard, then switch on pg_cron + nightly backup, then search path). Until then, open the planner each morning.
+2. Merge `health/2026-12-14-remove-clear-all-refresh`, check the live board in incognito, delete the old clear-all branches.
+3. Set due dates for WO-2884-1/-2/-3 (Quadrant) in Cienapps.
+4. Still open: WO-BI-2857-5 step, WO-E-2737-9/-10 double entry, 6 TRAINING jobs, close John's WO-2794 request.
+5. Saw: 4 weeks and still not recording its own cuts; stores has started.
+
 
 **Live?** Yes. Live record version 490 (333 last week), **1,011 jobs** (912 last week). Last save Fri 4 Dec 16:23 UTC, by Garry. Nobody saved over the weekend. Releases this week: #24 import drawing-stage "None" fix and #25 Deliveries one-line rows + 📦 Shipped from Deliveries (3–4 Dec).
 
