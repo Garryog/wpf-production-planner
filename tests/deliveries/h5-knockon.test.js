@@ -76,6 +76,13 @@ const SNAP = async () => {
       JSON.stringify({ headSame: a.head === b.head, branch: a.parts.map(x => x.slice(0, 8)), mainKept: bKeep.map(x => x.slice(0, 8)), todo }));
     A[m] = B[m] = '<compared above>';
   }
+  // re-pointed (health check 14 Dec 2026 — named allowed difference NO_CLEARALL, same as list-window attack2-basics): the board's
+  // "Clear All Orders" button was removed on purpose (Garry, 7 Dec). Only when the branch has no such button: take that one button's
+  // text out of main's board text; everything else on the board must still read the same as main.
+  if (/📸 Offline Snapshot Clear All Orders/.test(B.board || '') && !/Clear All Orders/.test(A.board || '')) {
+    B.board = B.board.replace('📸 Offline Snapshot Clear All Orders', '📸 Offline Snapshot');
+    rec('(NO_CLEARALL, allowed difference: Clear All Orders button removed) Capacity Board — branch still shows ＋ New Work Order and 📸 Offline Snapshot', /＋ New Work Order 📸 Offline Snapshot/.test(A.board || ''), '');
+  }
   for (const k of Object.keys(lbl)) {
     const a = A[k] || '', b = B[k] || ''; let i = 0; while (i < a.length && a[i] === b[i]) i++;
     rec('unchanged vs origin/main: ' + lbl[k], a === b, a === b ? '' : 'BRANCH…' + a.slice(Math.max(0, i - 100), i + 150) + ' ‖ MAIN…' + b.slice(Math.max(0, i - 100), i + 150));
