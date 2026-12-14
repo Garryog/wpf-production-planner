@@ -10571,7 +10571,7 @@ function renderDash(app){
   const planned=all.filter(o=>slotIn(o,wk0)); /*dates: this week's bookings; missed / never left = any open booking whose date has gone*/
   const gone=all.filter(o=>o.delDay&&slotDate(o)<tdy);
   const onTruck=all.filter(o=>st(o)==='disp');
-  const delivered=all.filter(o=>st(o)==='deliv').concat(DB.orders.filter(o=>delShipBooked(o)&&slotWk(o)<=wk0)); // F2 (Garry 11 Dec): + shipped jobs still booked (week not closed) count as delivered
+  const delivered=delivThisWk(all); // F2 (Garry 11 Dec): + shipped jobs booked THIS week count as delivered (M3: not older never-closed weeks)
   const loadedNotGone=all.filter(o=>st(o)==='load');
   const missed=gone.filter(o=>st(o)!=='deliv');
   const val=a=>a.reduce((s,o)=>s+(+o.value||0),0);
@@ -10609,7 +10609,7 @@ function renderDash(app){
     <div class="dsh-cols">
       ${panel('⚠ MISSED — planned for a day already gone, not delivered','#c0392b',missed.sort((a,b)=>slotDate(a).localeCompare(slotDate(b))).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#c0392b;font-weight:800">${escA(o.delDay+' '+dShort(slotDate(o)))} · ${st(o)?dStageLbl[st(o)]:'NEVER LOADED'}</span></div>`),'None — every planned delivery is on time ✓')}
       ${panel('🚚 ON TRUCKS NOW','#1450a8',onTruck.map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${escA(vehLbl(o.delVeh)||'')} · out since ${dStageTime(o)}</span></div>`),'Nothing out for delivery right now')}
-      ${panel('✓ DELIVERED THIS WEEK','#0d6e46',delivered.sort((a,b)=>String(b.delDelivAt||b.shippedAt||'').localeCompare(String(a.delDelivAt||a.shippedAt||''))).slice(0,20).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}${st(o)!=='deliv'&&delShipBooked(o)?'📦 shipped'+(o.shippedAt?' '+new Date(o.shippedAt).toLocaleDateString('en-IE',{weekday:'short'}):'')+' — not ticked by the driver':''}</span></div>`),'No confirmed deliveries yet this week')}
+      ${panel('✓ DELIVERED THIS WEEK','#0d6e46',delivered.sort((a,b)=>String(b.delDelivAt||b.shippedAt||'').localeCompare(String(a.delDelivAt||a.shippedAt||''))).slice(0,20).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}${st(o)!=='deliv'&&delIsShipped(o)?'📦 shipped'+(o.shippedAt?' '+new Date(o.shippedAt).toLocaleDateString('en-IE',{weekday:'short'}):'')+' — not ticked by the driver':''}</span></div>`),'No confirmed deliveries yet this week')}
       ${panel('🪚 CUTTING — next up (cut by the day before delivery)','#7c5cd6',sawOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l,true)?(listOverdue(l,true)?`<span style="color:#c0392b;font-weight:800">cut by ${fmt(listDeadline(l,true))} — OVERDUE</span>`:'cut by '+fmt(listDeadline(l,true))):'no date'}</span></div>`),'Cutting queue is clear ✓')}
       ${panel('🧰 STORES — next up (pick by the day before delivery)','#0e7490',fitOpen.sort(srt).slice(0,8).map(l=>`<div class="dsh-row"><b>${escA(l.name)}</b><span class="dsh-t">${escA(l.project||'')}</span><span class="dsh-c">${escA(listCust(l))}</span><span class="dsh-x">${listDueKey(l,true)?(listOverdue(l,true)?`<span style="color:#c0392b;font-weight:800">pick by ${fmt(listDeadline(l,true))} — OVERDUE</span>`:'pick by '+fmt(listDeadline(l,true))):'no date'}</span></div>`),'Stores queue is clear ✓')}
       ${panel('📋 LISTS MISSING — scheduled, no cutting list','#c0392b',needed.slice(0,8).map(o=>`<div class="dsh-row"><b>${escA(o.wo)}</b><span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-c">${escA(o.customer||'')}</span><span class="dsh-x">${fmt(o.dueDate)}</span></div>`),'Every scheduled job has its list ✓')}
@@ -10636,7 +10636,7 @@ function renderPM(app){
   const block=c=>{
     const mine=all.filter(o=>(o.customer||'')===c);
     const sched=mine.filter(o=>o.delDay&&dStage(o)!=='deliv').sort((a,b)=>slotDate(a).localeCompare(slotDate(b))); /*dates: by real date, any week*/
-    const delivWk=mine.filter(o=>dStage(o)==='deliv').sort((a,b)=>String(b.delDelivAt||'').localeCompare(String(a.delDelivAt||'')));
+    const delivWk=delivThisWk(all).filter(o=>(o.customer||'')===c).sort((a,b)=>String(b.delDelivAt||b.shippedAt||'').localeCompare(String(a.delDelivAt||a.shippedAt||''))); // M5: the same jobs as Management's DELIVERED this week
     const past=Object.values(DB.delArchive||{}).flatMap(a=>a.jobs.filter(j=>(j.c||'')===c&&j.vAt).map(j=>({...j,_at:j.vAt})))
       .sort((a,b)=>String(b._at).localeCompare(String(a._at))).slice(0,15);
     const coming=DB.orders.filter(o=>(o.customer||'')===c&&!o.delDay&&!o.delDone&&!delIsShipped(o)&&!isOnHold(o)&&o.dueDate&&o.dueDate>=todayISO)
@@ -10645,7 +10645,7 @@ function renderPM(app){
         return `<div class="dsh-p" style="margin-bottom:14px">
       <div class="dsh-ph" style="background:#14335c;font-size:15px">👤 ${escA(c)} — ${sched.length} scheduled · ${delivWk.length} delivered this week · ${past.length?past.length+' past':'no earlier deliveries'} · ${coming.length} coming up</div>
       ${sched.length?`<div class="pm-sec">🚚 SCHEDULED — on a van${sched.some(siteNotOk)&&siteCanOk()?` <button class="btn btn-s" data-sitecust="${escA(c)}" style="margin-left:8px;min-height:36px">✓ Site ready for all ${sched.filter(siteNotOk).length}</button>`:''}</div>`+sched.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x">${escA(slotLblO(o))}${slotWk(o)!==thisWk()?' (Wk '+wkNum(slotWk(o))+')':''} · ${stageLbl(o)}</span>${siteChip(o)}${lsTxt(o)}`,V2()?' pm-lr':'')).join(''):''}
-      ${delivWk.length?`<div class="pm-sec" style="color:#0d6e46">✓ DELIVERED THIS WEEK</div>`+delivWk.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}</span>`)).join(''):''}
+      ${delivWk.length?`<div class="pm-sec" style="color:#0d6e46">✓ DELIVERED THIS WEEK</div>`+delivWk.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x" style="color:#0d6e46">${o.delDelivAt?new Date(o.delDelivAt).toLocaleDateString('en-IE',{weekday:'short',day:'numeric',month:'short'})+' '+dStageTime(o):''}${o.delivBy?' · '+escA(o.delivBy):''}${dStage(o)!=='deliv'&&delIsShipped(o)?'📦 shipped'+(o.shippedAt?' '+new Date(o.shippedAt).toLocaleDateString('en-IE',{weekday:'short'}):'')+' — not ticked by the driver':''}</span>`)).join(''):''}
       ${past.length?`<div class="pm-sec" style="color:var(--t3)">📚 DELIVERED — PAST WEEKS</div>`+past.map(j=>row(`<b>${escA(j.wo)}</b>${stepBadge(j.wo)}${fuHTML(j,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(j.t||'')}</span><span class="dsh-x">${new Date(j._at).toLocaleDateString('en-IE',{day:'numeric',month:'short'})}${j.vBy?' · '+escA(j.vBy):''}</span>`)).join(''):''}
       ${coming.length?`<div class="pm-sec" style="color:#8a6d00">📅 COMING UP — due, not yet on the delivery board</div>`+coming.map(o=>row(`<b>${escA(o.wo)}</b>${seqBadge(o)}${stepBadge(o)}${fuHTML(o,'flr-fu','font-size:12px')}<span class="dsh-t">${escA(o.title||'')}</span><span class="dsh-x">${o.delivDate&&o.delivDate!==o.dueDate?'<b>required on site '+escA(fmt(o.delivDate))+'</b> · ':''}due ${fmt(o.dueDate)}${o.plannedWeek?' · build '+wkLbl(o.plannedWeek):''}</span>${lsTxt(o)}`,V2()?' pm-lr':'') /*merge 25 Nov (Tester m1 A2): the PM sees the Required date he set in the sequence*/).join(''):''}
     </div>`;
@@ -14670,12 +14670,20 @@ function printWorkList(mode,days){
 }
 
 /* ---------- Delivery performance: moved, partial runs, never left, on-time — live week + archive ---------- */
+/* M3 / M4a / M5 (round 2): the SHIPPED jobs that count for a week's numbers = exactly what 🔒 Close week files for that week
+   (closeWeekJobs: tagged, shipped / hidden as shipped, booked on a day of that week — any stage, ticked or not). The scorecard
+   (liveWeekJobs), Management "DELIVERED this week" and the Production Manager's "delivered this week" all use it, so live and
+   closed agree. A booking left in an older, never-closed week belongs to that week, not this one. A job shipped BEFORE its booked
+   week (a leftover booking — not on the driver's phone, F1) counts here on time, as Close week files it ("shipped — not ticked"). */
+function shipWkJobs(wk){wk=wk||thisWk();return DB.orders.filter(o=>o.delv&&delShipOff(o)&&!!o.delDay&&slotWk(o)===wk);}
+// Management and the Production Manager: delivered this week = ticked DELIVERED (on Deliveries) + shipped jobs booked this week
+function delivThisWk(all){return (all||delAll()).filter(o=>dStage(o)==='deliv').concat(shipWkJobs(thisWk()));}
 function liveWeekJobs(wk){ /*dates: one week's bookings (default this week)*/
   wk=wk||thisWk();
   const row=o=>({wo:o.wo,t:o.title||'',c:o.customer||'',v:o.delVeh||'',d:o.delDay||'',w:o.delDay?slotWk(o):'',dt:o.delDay?slotDate(o):'',
     lAt:o.delLoadedAt||'',dAt:o.delDispAt||'',vAt:o.delDelivAt||(o.delDone?'x':''),mv:o.delMoves||[],fd:o.delFirst||'',mw:o.missWhy||null});
   return delAll().filter(o=>o.delDay?slotWk(o)===wk:(!!o.delVeh&&wk===thisWk())).map(row)
-    .concat(DB.orders.filter(o=>delShipBooked(o)&&slotWk(o)===wk).map(o=>Object.assign(row(o),{sh:1,sAt:o.shippedAt||''}))); // F2 (Garry 11 Dec): shipped jobs booked that week count too
+    .concat(shipWkJobs(wk).map(o=>Object.assign(row(o),{sh:1,sAt:o.shippedAt||''}))); // F2 (Garry 11 Dec): shipped jobs booked that week count too — the same jobs Close week files (M4a)
 }
 /* F2 (Garry 11 Dec, "yes" — a job Cienapps / the planner says is shipped counts as delivered on time): a SHIPPED job booked for the
    week (row sh = shipped, live or filed by Close week as "shipped — not ticked"; sAt = when it was shipped, stored from 11 Dec) is
