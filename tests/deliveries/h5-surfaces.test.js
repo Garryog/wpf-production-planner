@@ -105,9 +105,24 @@ const SNAP = async (W) => {
   const groups = { 'Deliveries week tabs / Later': k => /^del:/.test(k), 'tab counts': k => k === 'tabs', '🚚 badge': k => k === 'badge', 'search box': k => /^search:/.test(k), 'driver phone': k => /^drv:/.test(k),
     'floor screen': k => k === 'floor', 'Production Manager': k => k === 'prod', 'PM customer view': k => k === 'pm', 'dashboard': k => k === 'dash', 'run sheets': k => /^run:/.test(k), 'poster': k => /^poster:/.test(k),
     'Excel export': k => /^xlsx:/.test(k), 'week counts / day values': k => /^cnt:/.test(k), 'missed list': k => k === 'missed', 'on-van list for Close week': k => k === 'onvan' };
-  for (const [g, f] of Object.entries(groups)) { const d = diff.filter(f); rec('no shipped job shown or counted on: ' + g, !d.length, d.slice(0, 3).map(show).join('  ##  ')); }
-  const leak = keys.filter(k => /ZX\d\d|Hidden ZX/.test(A[k] || ''));
-  rec('no shipped WO number (ZX..) anywhere in any surface text', !leak.length, leak.slice(0, 6).map(k => k + ': …' + A[k].slice(Math.max(0, A[k].search(/ZX\d\d/) - 120), A[k].search(/ZX\d\d/) + 120)).join(' ## '));
+  /* re-pointed (Tester round 1, 14 Dec — shipped follow-ups F1 / F2, Garry 11 Dec): a shipped job booked on a van + day in (or before)
+     the week it shipped (delShipBooked) now stays on the DRIVER's run marked 📦 SHIPPED (F1), and counts as DELIVERED on the
+     scorecard / Management "delivered this week" (F2). Those — and only those — are allowed differences on the driver phone, the
+     Production Manager and the dashboard; every office Deliveries surface must still be identical. Here: ZX05 (step 9, no
+     shippedAt, Volvo Thu this week). ZX09 (booked in the never-closed week of 16 Nov) is NOT allowed on "delivered this week"
+     (Tester round 1 finding: an old unclosed week is not this week). Every other shipped job is still a leak. */
+  const SB = await full.page.evaluate(w0 => DB.orders.filter(o => delShipBooked(o)).map(o => ({ wo: o.wo, k: 'drv:' + o.delVeh + ':' + o.delDay + ':' + slotWk(o), wk: slotWk(o), due: slotWk(o) === w0 && DEL_DAYS.indexOf(o.delDay) < todayDayIx() })), W0);
+  const SBW = SB.filter(x => x.wk === W0), SBn = SBW.filter(x => x.due).length;
+  const sbRow = wo => new RegExp(wo + '(?:(?!ON VAN|ZX\\d\\d|WO-|JOB-)[\\s\\S])*?📦 SHIPPED(?:(?!ON VAN)[\\s\\S])*ON VAN', 'gu');
+  const drvNorm = t => SBW.reduce((x, j) => x.replace(sbRow(j.wo), ''), t).replace(/· \d+ jobs?\s*\d+\/\d+ on van/g, '· N jobsN/N on van').replace(/\s+/g, ' ');
+  const offNorm = t => SBW.reduce((x, j) => x.replace(new RegExp(j.wo + '(?:House |Hidden )[^📦]*?📦 shipped[^—]*— not ticked by the driver', 'g'), ''), t)
+    .replace(/\d+%ON TIME THIS WEEK\d+ of \d+ due so far/g, '#ONTIME#').replace(/This week \(so far\)\d+% \d+\/\d+/g, '#SCROW#').replace(/\d+DELIVEREDthis week · €[\d,]+/g, '#DLV#');
+  const allowed = { 'driver phone': k => drvNorm(A[k] || '') === drvNorm(B[k] || '') && SBW.some(j => j.k === k), 'Production Manager': k => offNorm(A[k] || '') === offNorm(B[k] || ''), 'dashboard': k => offNorm(A[k] || '') === offNorm(B[k] || '') };
+  for (const [g, f] of Object.entries(groups)) { const d = diff.filter(f).filter(k => !(allowed[g] && allowed[g](k))); rec('no shipped job shown or counted on: ' + g + (allowed[g] ? ' (apart from the F1 / F2 shipped-and-booked rows: ' + SBW.map(j => j.wo).join(',') + ')' : ''), !d.length, d.slice(0, 3).map(show).join('  ##  ')); }
+  const onT = t => (m => m ? [+m[1], +m[2]] : null)((t || '').match(/ON TIME THIS WEEK(\d+) of (\d+) due so far/));
+  rec('F2: on-time this week = control + the ' + SBn + ' shipped-and-booked job(s) already due (on time, no usable date)', JSON.stringify(onT(A.dash)) === JSON.stringify((onT(B.dash) || [0, 0]).map(n => n + SBn)) && SBn === 1, JSON.stringify({ full: onT(A.dash), ctrl: onT(B.dash), SBn }));
+  const leak = keys.filter(k => { const t = /^drv:/.test(k) ? drvNorm(A[k] || '') : /^(prod|dash)$/.test(k) ? offNorm(A[k] || '') : A[k] || ''; return /ZX\d\d|Hidden ZX/.test(t); });
+  rec('no shipped WO number (ZX..) anywhere in any surface text (apart from the F1 / F2 rows above)', !leak.length, leak.slice(0, 6).map(k => k + ': …' + A[k].slice(Math.max(0, A[k].search(/ZX\d\d/) - 120), A[k].search(/ZX\d\d/) + 120)).join(' ## '));
   rec('rendering every surface wrote nothing to the database (no save)', full.server.patches.length === p0, (full.server.patches.length - p0) + ' saves');
   rec('rendering changed no job data in memory', before === after);
   const must = ['WO-V1', 'WO-V2', 'WO-V3', 'WO-V4', 'WO-V6', 'JOB-H1'];

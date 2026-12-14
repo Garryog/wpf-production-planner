@@ -67,7 +67,9 @@ const SH = (x) => Object.assign({ step: S9, cienStep: S9, shippedAt: '2026-11-28
   rec('Later tab: the shipped step-11 job is not there', !r1.later.includes('WO-3002-1'), JSON.stringify(r1.later));
   rec('Next week: the shipped job booked there is not on the grid; tab count excludes it', !r1.next.includes('WO-3004-1') && r1.tab1 === '(0)', JSON.stringify(r1.next) + ' ' + r1.tab1);
   rec('Past unclosed week: the shipped job is not on its van either', !r1.past.includes('WO-3010-1'), JSON.stringify(r1.past));
-  rec('📦 Shipped tab pill: "Off Deliveries" for the pool job and the one booked on a van', /Off Deliveries/.test(r1.pill1) && /Off Deliveries/.test(r1.pill3), r1.pill1 + ' | ' + r1.pill3);
+  // re-pointed (Tester round 1, F1 — Garry 11 Dec "stay on drivers phone"): a shipped job still booked on a van + day is on the
+  // DRIVER's run, so its Shipped card says "🚚 On the driver's run — <van · day>"; the pool one still says "Off Deliveries".
+  rec('📦 Shipped tab pill: "Off Deliveries" for the pool job; "🚚 On the driver\'s run — Volvo …" for the one booked on a van (F1)', /Off Deliveries/.test(r1.pill1) && /On the driver's run — Volvo/.test(r1.pill3), r1.pill1 + ' | ' + r1.pill3);
   rec('📦 Shipped tab: "↩ Back to Deliveries" offered on a hidden step-9 job', r1.back1 === true);
 
   // ---- Close This week

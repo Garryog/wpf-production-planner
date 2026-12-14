@@ -103,7 +103,9 @@ const bookOf = o => [o.wo, !!o.delv, o.delVeh || '', o.delDay || '', o.delWk || 
   });
   rec('Floor screen (today Wed / Thu): the hand job, not A9 (shipped by hand, on Artic Wed)', !/WO-A9/.test(scr.floor) && /JOB-H1/.test(scr.floor), scr.floor.slice(0, 300));
   rec('Floor screen: no hidden job', leaks(scr.floor, HIDDEN).length === 0, leaks(scr.floor, HIDDEN).join(','));
-  rec('Driver run Volvo Tue: A6 only — the shipped A1 is not on the run', !/WO-A1(?!\d)/.test(scr.drvTue) && /WO-A6/.test(scr.drvTue), scr.drvTue.slice(0, 300));
+  // re-pointed (Tester round 1, F1 — Garry 11 Dec): the shipped A1 (booked Volvo Tue this week, shipped this week) STAYS on the
+  // driver's run marked 📦 SHIPPED so he can tick it; the office surfaces above still never show it.
+  rec('Driver run Volvo Tue: A6 + the shipped A1 marked 📦 SHIPPED (F1: stays on the driver\'s phone)', /WO-A1(?!\d)[\s\S]{0,40}📦 SHIPPED/.test(scr.drvTue) && /WO-A6/.test(scr.drvTue), scr.drvTue.slice(0, 300));
   rec('Driver run Volvo next Mon: the hidden shipped A2 is not there', !/WO-A2(?!\d)/.test(scr.drvNext), scr.drvNext.slice(0, 300));
 
   // ---------- 3. display rule never wipes data — in memory and in what is saved
