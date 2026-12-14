@@ -2264,7 +2264,7 @@ function renderBoard(app){
       case 'hours':return String(o.hours);
       case 'dueDate':return (o.dueDate||'')+' '+(o.dueDate?fmt(o.dueDate)+' wk'+wkNum(o.dueDate):'');
       case 'value':return String(Math.round(o.value||0));
-      case 'step':return (o.step||'(no step)')+(o.cienNoStep?' · no step in cienapps · no cienapps step':''); // F6: a job with no step is findable ("no step") — also one with a planner step whose Cienapps step came blank (round 2)
+      case 'step':return (o.step||'(no step)')+(o.cienNoStep?' · no step · nostep · cienapps':''); // F6: a job with no step is findable ("no step") — also one with a planner step whose Cienapps step came blank (round 2; round 3: hidden words kept to "no step" / "nostep" / "cienapps" so short searches like "in" don't pick it up)
       case 'plannedWeek':return o.plannedWeek?(o.plannedWeek+' '+wkLbl(o.plannedWeek)):'unscheduled';
     }
     return '';
@@ -14690,7 +14690,7 @@ function shipWkJobs(wk){wk=wk||thisWk();return DB.orders.filter(o=>o.delv&&delSh
 // Management and the Production Manager: delivered this week = ticked DELIVERED (on Deliveries) + shipped jobs booked this week
 // round 3: " Fri" when it shipped in the week shown (this week), else " Fri 20 Nov" (a job shipped before its booked week)
 function shipDayTxt(o,wk){if(!o||!o.shippedAt)return'';const d=new Date(o.shippedAt);if(isNaN(d))return'';const inWk=wkOf(isoOf(d))===(wk||thisWk());
-  return ' '+d.toLocaleDateString('en-IE',inWk?{weekday:'short'}:{weekday:'short',day:'numeric',month:'short'});}
+  return ' '+d.toLocaleDateString('en-IE',{weekday:'short'})+(inWk?'':' '+d.toLocaleDateString('en-IE',{day:'numeric',month:'short'}));}
 function delivThisWk(all){return (all||delAll()).filter(o=>dStage(o)==='deliv').concat(shipWkJobs(thisWk()));}
 function liveWeekJobs(wk){ /*dates: one week's bookings (default this week)*/
   wk=wk||thisWk();
