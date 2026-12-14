@@ -3067,6 +3067,13 @@ function lsPut(t,rows,part){
   return n;
 }
 function lsFinishedRow(r){return !!(r.archived||r.is_template)||listFinished(lsAdapt(r));}
+/* H1 (round 2): F3 "items to follow" needs the lines of a FINISHED list (every job shipped) that still has a line WAITING on
+   material, or released and not cut / picked yet — the list row carries no sign of it. Two small reads at start-up (only those
+   lines, usually a handful); the lists they belong to then load whole, exactly as if opened. The poll catches later changes
+   from the changed lines it already reads. */
+function lsFollowLn(x){return !!x&&(x.status==='waiting'||x.status==='todo'&&!!x.released_at)&&x.removed_rev==null;}
+async function lsFollowGet(){const[a,b]=await Promise.all([lsGet('list_lines?select=id,list_id,status,released_at,removed_rev&status=eq.waiting'),lsGet('list_lines?select=id,list_id,status,released_at,removed_rev&status=eq.todo&released_at=not.is.null')]);return a.concat(b);}
+function lsFollowIds(rows){return [...new Set((rows||[]).filter(x=>lsFollowLn(x)&&LST.l.has(x.list_id)&&!LST.full.has(x.list_id)&&(r=>!r.archived&&!r.is_template)(LST.l.get(x.list_id))).map(x=>x.list_id))];}
 async function lsLines(ids){
   ids=[...new Set(ids)].filter(id=>!LST.full.has(id));
   for(let i=0;i<ids.length;i+=60){
@@ -3082,10 +3089,10 @@ async function lsLoad(){
     try{
       for(let go=0;go<3;go++){ // merge 24 Nov: a reset (lsReset) while this load was on its way must not leave it marked "loaded" with the projects emptied — the remembered project filter was dropped; load again instead
         const rs=LST.rs|0;
-        const[p,m,l,sn]=await Promise.all([lsGet('projects?select=*'),lsGet('project_materials?select=*'),lsGet('lists?select=*'),lsGet('snags?select=*')]);
+        const[p,m,l,sn,fw]=await Promise.all([lsGet('projects?select=*'),lsGet('project_materials?select=*'),lsGet('lists?select=*'),lsGet('snags?select=*'),lsFollowGet()]);
         if((LST.rs|0)!==rs)continue;
         lsPut('projects',p);lsPut('project_materials',m);lsPut('lists',l);lsPut('snags',sn);
-        await lsLines(l.filter(x=>!lsFinishedRow(x)).map(x=>x.id)); // finished lists' lines load when someone opens them
+        await lsLines(l.filter(x=>!lsFinishedRow(x)).map(x=>x.id).concat(lsFollowIds(fw))); // finished lists' lines load when someone opens them — except a finished list with a line still waiting on material / released and not done (F3 "items to follow")
         if((LST.rs|0)===rs)break;
       }
       LST.loaded=true;LST.err='';lsRescue();setTimeout(()=>pMineFix(),0); // (round 3) a P-number renumbered before a reload: our list still follows it
@@ -3103,11 +3110,14 @@ async function lsPoll(){
   if(!LST.loaded){await lsLoad();if(LST.loaded)lsRedraw();return;}
   LST.polling=true;let n=0;
   try{
+    let fol=[];
     for(const t of ['lists','list_lines','projects','project_materials','snags']){
       const s=LST.since[t]||LST.since.lists;
-      n+=lsPut(t,await lsGet(t+'?select=*'+(s?'&updated_at=gt.'+encodeURIComponent(new Date(Date.parse(s)-30000).toISOString()):'')+'&order=updated_at,id')); // id breaks ties: rows changed in one transaction share updated_at, and paging must not skip or repeat them
+      const rows=await lsGet(t+'?select=*'+(s?'&updated_at=gt.'+encodeURIComponent(new Date(Date.parse(s)-30000).toISOString()):'')+'&order=updated_at,id'); // id breaks ties: rows changed in one transaction share updated_at, and paging must not skip or repeat them
+      if(t==='list_lines')fol=lsFollowIds(rows); // H1: a finished list's line put on hold / released on another screen — load that list
+      n+=lsPut(t,rows);
     }
-    const need=[...LST.l.values()].filter(x=>!LST.full.has(x.id)&&!lsFinishedRow(x)).map(x=>x.id); // e.g. sent back for a re-cut
+    const need=[...LST.l.values()].filter(x=>!LST.full.has(x.id)&&!lsFinishedRow(x)).map(x=>x.id).concat(fol); // e.g. sent back for a re-cut
     if(need.length){await lsLines(need);n++;}
     n+=await specLoad(false);
     n+=await seqLoad(false);
