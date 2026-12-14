@@ -48,11 +48,13 @@ const xchg = p => p.evaluate(async () => { const got = []; const ow = XLSX.write
     const file = [row('WO-R1', S7), row('WO-R2', S8), row('WO-R3', S6), row('WO-R4', S12), row('WO-R5', ''), row('WO-R6', S7), row('WO-R7', S9), row('WO-R8', S7), row('WO-R9', S7), row('WO-R10', S9), row('WO-R11', S6), row('WO-L5', S5)];
     const pv = await imp(p, file, false);
     const rv = (pv.plan.reversed || []).map(x => x.wo).sort();
-    rec('I1 preview: reversed = R1, R2, R3, R8 (9→7, 10→8, 11→6, delivered-then-7)', JSON.stringify(rv) === JSON.stringify(['WO-R1', 'WO-R2', 'WO-R3', 'WO-R8']), JSON.stringify(rv));
+    // round 2 (M2 b132382): the old import-shipped job with no cienStep (R9) now counts as "Cienapps shipped it" → reversed too
+    rec('I1 preview: reversed = R1, R2, R3, R8, R9 (9→7, 10→8, 11→6, delivered-then-7, old no-cienStep → 7)', JSON.stringify(rv) === JSON.stringify(['WO-R1', 'WO-R2', 'WO-R3', 'WO-R8', 'WO-R9']), JSON.stringify(rv));
     rec('I1 preview: 9→12 hold, 9→blank, hand-shipped (Cienapps 8)→7, brought-back→9, 9→9, 8→6 are NOT reversals', !['WO-R4', 'WO-R5', 'WO-R6', 'WO-R7', 'WO-R10', 'WO-R11'].some(x => rv.includes(x)), JSON.stringify(rv));
     info('I1 old job shipped by import before cienStep existed (WO-R9, shippedStep 9, no cienStep) → import 7: reversed?', String(rv.includes('WO-R9')));
-    rec('I2 preview summary: "↩ 4 shipments reversed in Cienapps — back on the board" + its own section', /↩ 4 shipments reversed in Cienapps/.test(pv.iprev) && /Shipment reversed in Cienapps — 4 jobs/.test(pv.iprev), pv.iprev.slice(0, 400));
-    const revSec = (pv.iprev.match(/Shipment reversed in Cienapps — 4 jobs[\s\S]*?(?=📦 Moving|$)/) || [''])[0];
+    rec('I2 preview summary: "↩ 5 shipments reversed in Cienapps — back on the board" + its own section', /↩ 5 shipments reversed in Cienapps/.test(pv.iprev) && /Shipment reversed in Cienapps — 5 jobs/.test(pv.iprev), pv.iprev.slice(0, 400));
+    const revSec = (pv.iprev.match(/Shipment reversed in Cienapps — 5 jobs[\s\S]*?(?=📦 Moving|$)/) || [''])[0];
+    rec('I2 preview reversed section lists R9 (old import-shipped, no cienStep)', /WO-R9/.test(revSec), revSec.slice(0, 500));
     rec('I2 preview reversed section: R1 says "was Volvo …"', /WO-R1[\s\S]{0,120}was Volvo/.test(revSec), revSec.slice(0, 500));
     const fl = (pv.plan.flagged || []).map(f => JSON.stringify(f)).join(' ');
     rec('I3 blank step on R5 is flagged "no Cienapps step"', /WO-R5[\s\S]{0,200}no Cienapps step/.test(fl), fl.slice(0, 300));
@@ -73,7 +75,11 @@ const xchg = p => p.evaluate(async () => { const got = []; const ow = XLSX.write
     rec('A9 R11 (8 → 6, not shipped): planner keeps 8', J['WO-R11'].step === S8, J['WO-R11'].step);
     info('A10 R8 — driver had ticked it DELIVERED (Dan, 09:00) before Cienapps reversed the shipment: stamps after reversal', JSON.stringify({ step: J['WO-R8'].step, delDelivAt: J['WO-R8'].delDelivAt, delivBy: J['WO-R8'].delivBy, delDone: J['WO-R8'].delDone, rebook: J['WO-R8'].delRebook, log: (J['WO-R8'].log || []).slice(-1).map(x => x.what) }));
     rec('A10 R8: the driver\'s DELIVERED tick (who / when) is not silently lost by a reversal — kept on the job or at least in its history', !!J['WO-R8'].delDelivAt || /delivered[^|]*by Dan/.test((J['WO-R8'].log || []).map(x => x.what).join(' | ')), '');
-    rec('A10 R8: a job the driver ticked DELIVERED is not sent back to "To plan — rebook" (it is at the customer)', !(J['WO-R8'].delRebook && !J['WO-R8'].delDay && !J['WO-R8'].delDelivAt), JSON.stringify({ rebook: J['WO-R8'].delRebook, delDay: J['WO-R8'].delDay }));
+    // M1 — pending Garry (round 2): a reversal clears the driver's DELIVERED tick and sends the job to "To plan — rebook".
+    // Recorded as INFO (not a failure) until Garry decides; the tick survives in the job's history (checked just above).
+    const m1 = !(J['WO-R8'].delRebook && !J['WO-R8'].delDay && !J['WO-R8'].delDelivAt);
+    info('A10 M1 — pending Garry: a job the driver ticked DELIVERED and then reversed by Cienapps ' + (m1 ? 'is NOT' : 'IS') + ' sent back to "To plan — rebook" (current behaviour recorded, not judged)', JSON.stringify({ rebook: J['WO-R8'].delRebook, delDay: J['WO-R8'].delDay, delDelivAt: J['WO-R8'].delDelivAt }));
+    rec('A12 R9 (old import-shipped, no cienStep) → 7: reversed (M2), step 7, not shipped', J['WO-R9'].step === S7 && !J['WO-R9'].shippedAt, JSON.stringify({ s: J['WO-R9'].step, sa: J['WO-R9'].shippedAt }));
     info('A11 WO-R9 (old, no cienStep) after import 7', JSON.stringify({ step: J['WO-R9'].step, sa: J['WO-R9'].shippedAt, cs: J['WO-R9'].cienStep }));
     // surfaces
     const sc = await scanDel(p);
