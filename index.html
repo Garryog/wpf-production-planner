@@ -11601,7 +11601,7 @@ function closeWeekJobs(wk){
   // the week's bookings + delivered cards left in the pool (delivered in or before that week)
   // loaded / on the road but not confirmed delivered: physically on a van — they stay on it until the driver confirms (Tester round 1)
   return delAll().filter(o=>o.delDay?slotWk(o)===wk&&!(dStage(o)==='load'||dStage(o)==='disp'):(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk)))
-    .concat(DB.orders.filter(o=>o.delv&&delShipOff(o)&&( /*shipped wins over on hold: filed too*/o.delDay?slotWk(o)===wk:(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))))); // hidden jobs are still filed for their week, once (delAll above never holds a delShipOff job): shipped and booked (Garry 4 Dec — any stage: delivered → "delivered", else "shipped — not ticked"), and delivered in the pool — shipped, or delivered not on a van (Garry 7 Dec)
+    .concat(shipWkJobs(wk)); // hidden jobs are still filed for their week, once (delAll above never holds a delShipOff job): shipped and booked (Garry 4 Dec — any stage: delivered → "delivered", else "shipped — not ticked"), and delivered in the pool — shipped, or delivered not on a van (Garry 7 Dec)
 }
 function closeWeekOnVan(wk){return delAll().filter(o=>o.delDay&&slotWk(o)===wk&&(dStage(o)==='load'||dStage(o)==='disp'));}
 function closeWeek(wk){
@@ -14686,7 +14686,7 @@ function printWorkList(mode,days){
    (liveWeekJobs), Management "DELIVERED this week" and the Production Manager's "delivered this week" all use it, so live and
    closed agree. A booking left in an older, never-closed week belongs to that week, not this one. A job shipped BEFORE its booked
    week (a leftover booking — not on the driver's phone, F1) counts here on time, as Close week files it ("shipped — not ticked"). */
-function shipWkJobs(wk){wk=wk||thisWk();return DB.orders.filter(o=>o.delv&&delShipOff(o)&&!!o.delDay&&slotWk(o)===wk);}
+function shipWkJobs(wk){wk=wk||thisWk();return DB.orders.filter(o=>o.delv&&delShipOff(o)&&( /*shipped wins over on hold: filed too*/o.delDay?slotWk(o)===wk:(dStage(o)==='deliv'&&(!o.delDelivAt||wkOf(isoOf(new Date(o.delDelivAt)))<=wk))));} // round 3 (WO-P): the ONE list — closeWeekJobs files exactly these; + a shipped job the driver ticked delivered in the pool (no van booking)
 // Management and the Production Manager: delivered this week = ticked DELIVERED (on Deliveries) + shipped jobs booked this week
 function delivThisWk(all){return (all||delAll()).filter(o=>dStage(o)==='deliv').concat(shipWkJobs(thisWk()));}
 function liveWeekJobs(wk){ /*dates: one week's bookings (default this week)*/
