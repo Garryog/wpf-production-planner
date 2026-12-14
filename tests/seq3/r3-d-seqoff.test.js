@@ -1,10 +1,10 @@
-// Tester round 3 (11 Dec) — sequence OFF (sequence tables not there): every screen must be character-for-character the parent
-// PR #29 (1265cb9). Same fake data loaded into the parent's index.html and this branch's; #app HTML compared per screen.
+// Tester round 3 (11 Dec) — sequence OFF (sequence tables not there): every screen must be character-for-character the parent (re-pointed 14 Dec: parent = #29 after main with PR #31 merged in, 40b2a7b)
+// PR #29 (40b2a7b). Same fake data loaded into the parent's index.html and this branch's; #app HTML compared per screen.
 // Also the Excel exports (Export Changes, board export) cell-for-cell = parent, with the sequence ON on this branch.
 // Fake Supabase only. Run: node tests/seq3/r3-d-seqoff.test.js
 const L = require('../seq/shiplib.js');
 const { H, D, rec, sleep } = L;
-const PARENT = (() => { try { return require('child_process').execSync('git show 1265cb9:index.html', { cwd: require('path').resolve(__dirname, '../..'), maxBuffer: 64 << 20 }).toString(); } catch (e) { return null; } })();
+const PARENT = (() => { try { return require('child_process').execSync('git show 40b2a7b:index.html', { cwd: require('path').resolve(__dirname, '../..'), maxBuffer: 64 << 20 }).toString(); } catch (e) { return null; } })();
 const BRANCH = require('fs').readFileSync(require('path').resolve(__dirname, '../../index.html'), 'utf8');
 const VIEWS = [['office', 'b'], ['office', 'd'], ['office', 'l'], ['office', 'h'], ['office', 's'], ['saw'], ['stores'], ['driver'], ['floor'], ['pm'], ['prod', 'today'], ['dash']];
 function data(r) {
@@ -46,7 +46,7 @@ async function grab(browser, html, seqOn) {
 }
 (async () => {
   const browser = await H.chromium.launch();
-  if (!PARENT) { rec('parent 1265cb9 readable', false); L.finish(); }
+  if (!PARENT) { rec('parent 40b2a7b readable', false); L.finish(); }
   const a = await grab(browser, BRANCH, false), b = await grab(browser, PARENT, false);
   for (const k of Object.keys(b).filter(k => !k.startsWith('_'))) {
     let i = 0; while (i < a[k].length && a[k][i] === b[k][i]) i++;
