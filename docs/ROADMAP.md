@@ -662,6 +662,21 @@ Display / logic only — no Supabase change, nothing deleted, role rules unchang
 - **F6 Blank step** — Garry: "flag". An existing job with a blank Cienapps step in the file is flagged in the preview ("no
   Cienapps step — check in Cienapps") and shows "⚠ no Cienapps step" by its step on the Capacity Board until an import brings one;
   a job with no step shows "— no step —" and the step filter finds it with "no step". Not on Export Changes (no natural panel).
+- **Round 2 fixes (Coder, 14 Dec, after the Tester's round 1):** F3 with the live list store (v2) — a fully shipped list's waiting /
+  released lines now load on a fresh screen (two small extra reads at start-up; no extra poll requests). F4 — a shipment Cienapps
+  made and then reversed across a hold (9 → 12 ON HOLD → 7), and old jobs shipped by an import before the planner kept the Cienapps
+  step, are reversed too; a job shipped by hand / from Deliveries while Cienapps never had 9 still is not. F2 — "delivered this week"
+  on Management, the Production Manager customer view and the scorecard all use the same jobs Close week files for this week (old
+  never-closed weeks no longer counted as this week); a shipped job the driver ticked is judged on time the same way live and after
+  Close week. The step filter "no step" also finds a job whose Cienapps step came blank.
+- **Open questions for Garry (shipped follow-ups, round 2 — not blockers):**
+  1. **(M1) Reversal after the driver ticked DELIVERED.** When Cienapps reverses a shipment (9 → below 9) for a job the driver had
+     already ticked DELIVERED, the planner currently clears his tick, puts the job back on Deliveries in "To plan — rebook" and
+     writes the old stamps (who / when) into the job's history. The goods are at the customer, so should a driver-ticked job instead
+     stay delivered (only the step goes back on the board)? Left as built until you decide.
+  2. **(M4a) A job shipped BEFORE its booked week** (e.g. shipped Sunday, booked Monday next week) is a leftover booking: it is not
+     on the driver's phone. As built now it counts as delivered ON TIME in that week's numbers — live and after Close week (Close
+     week files it "shipped — not ticked"). The other choice is to count it in neither. Which do you want?
 
 ### Project sequence number on every page (Garry 7 Dec 2026) — plan docs/PLAN-seq-number-everywhere.md, branch feature/seq-number-everywhere
 Garry (7 Dec): "i need the project sequence number prominent on all pages - capacity, deliveries and cutting list". His answers:
