@@ -1,6 +1,8 @@
 // Tester attack: "Sheets needed" panel with messy Cienapps-style lists, hand-checked maths, date edges, speed.
 // Stubbed Supabase only (tests/stage1/srv.js). Run: node tests/sawstores/attack-sheets.test.js
-const { H, makeServer, open } = require('../stage1/srv');
+const { H, open } = require('../stage1/srv');
+const { bookRow } = require('./book-due'); // (2 Dec) Saw / Stores show booked work only: every job is booked on a van on its due date (dates unchanged)
+const makeServer = (r, o) => require('../stage1/srv').makeServer(bookRow(r), o);
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const base = (rows, due, extra = {}) => ({ id: 'main', version: 1, nid: 5, orders: [H.order({ wo: 'WO-1', dueDate: due, origDueDate: due })],
   settings: Object.assign({ lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'Proj', saw: rows.filter(r => r.k === 'saw').length, fit: 0, wos: ['WO-1'], up: '2026-10-20T09:00:00Z' }],

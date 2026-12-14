@@ -165,6 +165,7 @@ const o = (wo, floor, unit, title, due, x) => H.order(Object.assign({ wo, custom
     rec('I7: 🖨 Print of the list: the sheet is written, with the evil text escaped (no live <script> / <img onerror> / <svg onload> in it)', pr.n > 0 && !rawBad(pr.h) && /&lt;script/.test(pr.h) && /O(&#39;|'|&apos;)Grady/.test(pr.h), JSON.stringify([pr.n, pr.e, pr.h.length, (pr.h.match(/.{60}window\.__xss.{30}/) || [''])[0]]));
     await closeAll(p);
     // the saw and stores screens + their printed sheets
+    Object.assign(S.row.orders.find(x => x.wo === pw) || {}, { delv: true, delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-10-19' }); // (2 Dec) the new job booked on a van, so its list is on the saw / stores below
     for (const role of ['saw', 'stores']) {
       const s = await X.dev(browser, S, role), ps = s.page; await sleep(900);
       const seen = await ps.evaluate(() => document.body.innerText.includes('<script>window.__xss=1</script>') || /Emoji 🪚 hinge "soft" O'Grady/.test(document.body.innerText));

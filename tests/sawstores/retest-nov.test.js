@@ -3,7 +3,9 @@
 // (2) sheets = m2 / 5.75 + 10%, rounded up; (3) a line is never both got-out and missing — one screen, two devices, offline.
 // Plus round-3 fixes: due-today on weekends/bank holidays, clocks-go-back cut-by, long names at 360-412px, 2028 bank hols.
 // Stubbed Supabase only (tests/stage1/srv.js). Run: node tests/sawstores/retest-nov.test.js
-const { H, makeServer, open } = require('../stage1/srv');
+const { H, open } = require('../stage1/srv');
+const { bookRow } = require('./book-due'); // (2 Dec) Saw / Stores show booked work only: every job is booked on a van on its due date (dates unchanged)
+const makeServer = (r, o) => require('../stage1/srv').makeServer(bookRow(r), o);
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const NOW = '2026-10-21T09:00:00Z';
 const ROWS = [
@@ -186,7 +188,7 @@ const dev = async (browser, S, role, o) => { const t = await open(browser, S, Ob
     ['2026-10-24T10:00:00+01:00', ['2026-10-26', '2026-10-27', '2026-10-28'], ['2026-10-26', '2026-10-27'], ['2026-10-28'], 'Saturday (someone opens the saw on a weekend)'],
   ]) {
     const orders = dues.map((d, i) => H.order({ wo: 'WO-' + i, dueDate: d, origDueDate: d }));
-    const lists = dues.map((d, i) => ({ id: 'D' + i, wb: 'W', sheet: 'S' + i, name: 'Due ' + d, project: 'P', saw: 1, fit: 0, wos: ['WO-' + i], up: NOW }));
+    const lists = dues.map((d, i) => Object.assign({ id: 'D' + i, wb: 'W', sheet: 'S' + i, name: 'Due ' + d, project: 'P', saw: 1, fit: 0, wos: ['WO-' + i], up: NOW }, new Date(d + 'T12:00:00').getDay() === 0 ? { sentAt: NOW } : {})); // (2 Dec) a Sunday delivery can't be booked on a van: that list is sent instead
     const sheets = {}; dues.forEach((d, i) => sheets['S' + i] = [{ k: 'saw', item: 'p', qty: 1, L: 2400, W: 600, mat: 'M' + d }]);
     const S = makeServer({ id: 'main', version: 1, nid: 5, orders, settings: { lists, listWBs: { W: { sheets } } } });
     const A = await dev(browser, S, 'saw', { now });

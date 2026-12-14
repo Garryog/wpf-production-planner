@@ -357,13 +357,21 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
           for (const [role, sub] of views.concat(on ? [] : [['office', 'l'], ['design', null]])) {
             if (role !== cur) { if (t) await t.page.context().close(); t = await openHtml(browser, S, html, role, { width: 1280, height: 900 }, LSI); cur = role; }
             await t.page.evaluate(async ({ role, sub }) => { if (role === 'office') showTab(sub); if (role === 'prod') { prodTab = sub; render(); } await new Promise(r => setTimeout(r, 120)); }, { role, sub });
+            // (2 Dec) Saw / Stores show booked or sent work only — a deliberate change: on saw / stores / Management that ONE rule is set
+            // aside (every list counts as on the bench, every job as booked), the new grey SHIPPED tag taken out and the new empty-page wording
+            // put back, then compared as before
+            if (['saw', 'stores', 'dash'].includes(role) && await t.page.evaluate(() => typeof listOnBench === 'function')) { await t.page.evaluate(() => { window.listOnBench = () => true; window.woBooked = () => true; render(); document.querySelectorAll('#app .wl-shp').forEach(e => e.remove());
+              document.querySelectorAll('#app .wl-empty').forEach(e => { e.outerHTML = '<div class="flr-none">Nothing to ' + (ROLE === 'saw' ? 'cut' : 'pick') + ' for today — all clear ✓</div>'; }); }); RULE.n++; } // + the new wording of an empty page
             if (lw) { const r = await appHtmlLW(t.page); out[role + (sub ? ':' + sub : '')] = r.h; Object.keys(lwn).forEach(k => { lwn[k] += r.n[k]; }); }
             else out[role + (sub ? ':' + sub : '')] = await appHtml(t.page);
           }
           if (t) await t.page.context().close(); out._err = (S.errors || []).length; return out; };
+        const RULE = { n: 0 }; // (2 Dec) see grab
         const a = await grab(HEADHTML, LW && on), b = await grab(MAIN);
+        rec('11 lists switch ' + (on ? 'ON' : 'OFF') + ': the Saw / Stores scheduled-only rule (2 Dec, deliberate) was set aside on the saw, stores and Management screens before the comparison', RULE.n === 3, j(RULE));
         // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
-        Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).').join('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.'); });
+        // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): main (PR #28) now has the same Shipped note — only put the old words back when main still has them
+        if (Object.values(b).some(v => typeof v === 'string' && /except a job loaded \/ on the road/.test(v))) Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).').join('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.'); });
         if (LW && on) rec('11 lists switch ON, list window release: the three deliberate changes ARE on these screens (PM list status, the three list owners named, Settings → Storage on this device) — they are taken out before the comparison below', lwn.pm > 0 && lwn.owner > 0 && lwn.store === 1, j(lwn));
         // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): office:d (🚚 Deliveries) is one line per work order on purpose
         // (feature/deliveries-shipped-compact): page class "pg pg-del" and a reworded intro sentence. Both are put back to main's, then office:d

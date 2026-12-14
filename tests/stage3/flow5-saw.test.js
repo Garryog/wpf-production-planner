@@ -2,7 +2,9 @@
 // for every other job waiting, opens on a tap), the board's "📋 no list" chip (red once late), the Production Manager's
 // "Lists late" / "Lists to issue" tiles, the management tiles, and the "List due N working days" setting.
 // Switch off: none of it. Fake Supabase only. Run: node tests/stage3/flow5-saw.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const { H, D } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const far = '2026-12-15';
@@ -31,13 +33,11 @@ function server(on) {
     let w = await saw.page.evaluate(() => { const g = id => document.getElementById(id); return { red: g('wait-red') ? g('wait-red').innerText : null, redRows: g('wait-red') ? [...g('wait-red').querySelectorAll('[data-waitwo]')].map(r => r.dataset.waitwo) : [], amb: g('wait-amber') ? g('wait-amber').innerText : null, ambRows: g('wait-amber') ? g('wait-amber').querySelectorAll('[data-waitwo]').length : -1, order: document.body.innerText.indexOf('ON DELIVERY') < document.body.innerText.indexOf('waiting for a cutting list') }; });
     rec('saw RED: "ON DELIVERY – NO CUTTING LIST" with only the WO on a van AND a day, showing van and day', w.red && /ON DELIVERY – NO CUTTING LIST — 1 job/.test(w.red) && w.redRows.join() === 'WO-RED' && /Volvo Thu/.test(w.red), JSON.stringify(w));
     rec('saw RED: the undated pool, the automatic step 7 tag and a day with no van do NOT count for red', !/WO-POOL|WO-DAY/.test(w.red || ''), w.red);
-    rec('saw AMBER: one line "4 jobs waiting for a cutting list · 1 late", closed', w.amb && /4 jobs waiting for a cutting list · 1 late/.test(w.amb) && w.ambRows === 0 && w.order, JSON.stringify(w));
-    await saw.page.evaluate(() => document.getElementById('wait-tog').click());
-    w = await saw.page.evaluate(() => ({ rows: [...document.querySelectorAll('#wait-amber [data-waitwo]')].map(r => r.dataset.waitwo + (r.style.background ? ':late' : '')), t: document.getElementById('wait-amber').innerText }));
-    rec('saw AMBER: a tap opens it — the four jobs, the late one red', ['WO-LATE:late', 'WO-POOL', 'WO-DAY', 'WO-NEW'].every(x => w.rows.includes(x)) && w.rows.length === 4, JSON.stringify(w.rows));
-    rec('saw: rows say list due by (2 working days after processed) and owner', /WO-NEW[\s\S]*list due by 23 Oct 26[\s\S]*owner Production Manager/.test(w.t), w.t.slice(0, 400));
-    await saw.page.evaluate(() => document.getElementById('wait-tog').click());
-    rec('saw AMBER: a second tap closes it', (await saw.page.evaluate(() => document.querySelectorAll('#wait-amber [data-waitwo]').length)) === 0);
+    // (Garry 2 Dec) Saw / Stores show scheduled work only: jobs NOT booked on a van + day are no longer on the saw at all — the AMBER
+    // "n jobs waiting for a cutting list" line is gone (they stay on Cutting Lists → "lists to issue" and the board's "📋 no list" chip)
+    rec('saw (2 Dec): no AMBER line — the pool, the step 7 tag, a day with no van and the not-yet-booked jobs are not on the saw', w.amb === null && w.ambRows === -1 && !/WO-POOL|WO-DAY|WO-LATE|WO-NEW/.test(w.red || ''), JSON.stringify(w));
+    w = await saw.page.evaluate(() => ({ t: (document.getElementById('wait-red') || {}).innerText || '' }));
+    rec('saw: the RED row says cut by, list due by and owner', /WO-RED[\s\S]*cut by [\s\S]*list due by [\s\S]*owner Production Manager/.test(w.t), w.t.slice(0, 400));
     // ---- board chip
     const off = await F.dev(browser, S, 'office');
     const chips = await off.page.evaluate(() => { showTab('b'); return [...document.querySelectorAll('tr[data-wo]')].map(tr => { const c = tr.querySelector('.ls-nochip'); return c ? tr.dataset.wo + (c.classList.contains('late') ? ':late' : '') : null; }).filter(Boolean); });
@@ -64,8 +64,8 @@ function server(on) {
     // ---- 360 px
     const ph = await F.dev(browser, S, 'saw', { viewport: { width: 360, height: 760 } });
     await ph.page.evaluate(() => { sawWaitOpen = true; render(); });
-    const pw = await ph.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, red: Math.round(document.getElementById('wait-red').getBoundingClientRect().right), tog: Math.round(document.getElementById('wait-tog').getBoundingClientRect().right) }));
-    rec('360 px saw: both strips fit, no sideways scrolling', pw.sw <= 360 && pw.red <= 360 && pw.tog <= 360, JSON.stringify(pw));
+    const pw = await ph.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, red: Math.round(document.getElementById('wait-red').getBoundingClientRect().right), amber: !!document.getElementById('wait-tog') }));
+    rec('360 px saw: the red strip fits, no sideways scrolling (2 Dec: the amber strip is no longer on the saw)', pw.sw <= 360 && pw.red <= 360 && !pw.amber, JSON.stringify(pw));
     const pp = await F.dev(browser, S, 'prod', { viewport: { width: 360, height: 760 } });
     rec('360 px Production Manager Today: no sideways scrolling', (await pp.page.evaluate(() => document.documentElement.scrollWidth)) <= 360);
     await saw.close(); await off.close(); await pr.close(); await ds.close(); await ph.close(); await pp.close();

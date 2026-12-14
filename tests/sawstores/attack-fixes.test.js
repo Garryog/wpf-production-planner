@@ -2,7 +2,9 @@
 // out of combined list), c5de45b (waiting book grouping ignores case/spaces), 5af0656 (stale Release can't reopen finished
 // work, relOpen), 652aa3b (phone wrapping). Stubbed Supabase only (tests/stage1/srv.js).
 // Run: node tests/sawstores/attack-fixes.test.js
-const { H, makeServer, open } = require('../stage1/srv');
+const { H, open } = require('../stage1/srv');
+const { bookRow } = require('./book-due'); // (2 Dec) Saw / Stores show booked work only: every job is booked on a van on its due date (dates unchanged)
+const makeServer = (r, o) => require('../stage1/srv').makeServer(bookRow(r), o);
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const info = (n, d) => console.log('INFO ' + n + (d ? '  -> ' + d : ''));
 const NOW = '2026-10-21T09:00:00Z';

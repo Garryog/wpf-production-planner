@@ -1,6 +1,8 @@
 // Tester helpers for the Stage 3 attack tests. Fake Supabase only (srv3.js) — nothing reaches the live project.
 const path = require('path'), fs = require('fs'), cp = require('child_process');
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
 const S3 = require('./srv3.js');
 const { H, D } = F;
 const ROOT = path.join(__dirname, '../..');

@@ -1,5 +1,6 @@
 // Saw/Stores simplify (steps 1–3): sheetNeed maths, N/A box, openHold, two-device clash. Stubbed Supabase only.
 const { H, makeServer, open } = require('../stage1/srv');
+const { bookDue } = require('./book-due'); // (2 Dec) jobs booked on a van on their due date — Saw / Stores show booked work only
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const NOW = '2026-10-21T09:00:00Z'; // Wednesday
 const ROWS = [
@@ -9,7 +10,7 @@ const ROWS = [
   { k: 'saw', item: 'Shelf', qty: 2, L: 800, W: '', mat: 'MFC White', note: '' },
   { k: 'fit', item: 'Hinge', qty: 10, mat: 'Blum', note: '' },
 ];
-const row = (due = '2026-10-22') => ({ id: 'main', version: 1, nid: 5, orders: [H.order({ wo: 'WO-1', dueDate: due, origDueDate: due })],
+const row = (due = '2026-10-22') => ({ id: 'main', version: 1, nid: 5, orders: [bookDue(H.order({ wo: 'WO-1', dueDate: due, origDueDate: due }))],
   settings: { lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'Proj', saw: 3, fit: 1, wos: ['WO-1'], up: NOW }],
     listWBs: { W1: { project: 'Proj', sheets: { H1: ROWS } } } } });
 const keys = 'listRows(lists()[0]).filter(r=>r.k!=="hdr").map(rowKey)';
@@ -38,7 +39,7 @@ const click = (page, attr, i) => page.evaluate(({ attr, i }) => { const k = list
     await A.close();
   }
   { // ---- Friday 30 Oct: Monday-delivery work (cut-by Sun) is today's; Tuesday-delivery (cut-by Mon) is next working day
-    const r = row('2026-11-02'); r.orders.push(H.order({ wo: 'WO-2', dueDate: '2026-11-03', origDueDate: '2026-11-03' }));
+    const r = row('2026-11-02'); r.orders.push(bookDue(H.order({ wo: 'WO-2', dueDate: '2026-11-03', origDueDate: '2026-11-03' })));
     r.settings.lists.push({ id: 'L2', wb: 'W1', sheet: 'H1', name: 'House 2', project: 'Proj', saw: 3, fit: 1, wos: ['WO-2'], up: NOW });
     const S = makeServer(r);
     const A = await open(browser, S, { now: '2026-10-30T09:00:00Z', role: 'saw' });

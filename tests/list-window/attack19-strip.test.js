@@ -3,6 +3,7 @@
 // phone 360 px Deliveries card (readiness colour + strip + badge), every role's screen. Fake Supabase only.
 // Run: node tests/list-window/attack19-strip.test.js
 const L = require('./lw.js');
+const { bookDue } = require('../sawstores/book-due');
 const { X, D, sleep, rec, finish, closeAll, asks } = L;
 const J = JSON.stringify;
 const LONG = '5. ' + 'WORK ORDER PROCESSED AND WAITING FOR THE FACTORY MANAGER TO SIGN IT OFF BEFORE CUTTING '.repeat(2);
@@ -86,6 +87,7 @@ const LONG = '5. ' + 'WORK ORDER PROCESSED AND WAITING FOR THE FACTORY MANAGER T
     await q.screenshot({ path: '/tmp/claude-0/-home-claude/5de3b596-3088-50b3-ae12-ebf68b089f91/scratchpad/a19-phone.png', fullPage: true }).catch(() => {});
 
     // every role's screen: renders, HTML step never runs, badges escaped
+    S.row.orders.forEach(o => { if (!o.delDay) bookDue(o); }); // (2 Dec) Saw / Stores show booked work only: book the jobs (on their due date) so the saw / stores screens below still draw the lists
     for (const role of ['pm', 'prod', 'design', 'saw', 'stores', 'driver', 'floor']) {
       const tt = await X.dev(browser, S, role, { viewport: { width: 1280, height: 800 } }), z = tt.page; const e2 = []; z.on('pageerror', e => e2.push(String(e)));
       await z.evaluate(async () => { try { render(); } catch (e) {} }); await sleep(400);

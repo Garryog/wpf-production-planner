@@ -107,7 +107,7 @@ const closeEd = p => p.evaluate(() => document.querySelectorAll('.pod-ovl').forE
     await t.close();
     // the saw sees the chip too (a list on P-1001 that the saw has)
     X.F3.seedList(S, 'LP', { wos: ['P-1001'], name: 'House 40 saw' });
-    { const w1 = S.row.orders.find(o => o.wo === 'WO-1'), pp = S.row.orders.find(o => o.wo === 'P-1001'); pp.dueDate = w1.dueDate; pp.plannedWeek = w1.plannedWeek; } // in this week's saw work
+    { const w1 = S.row.orders.find(o => o.wo === 'WO-1'), pp = S.row.orders.find(o => o.wo === 'P-1001'); pp.dueDate = w1.dueDate; pp.plannedWeek = w1.plannedWeek; Object.assign(pp, { delv: true, delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-10-19' }); } // in this week's saw work (2 Dec: booked on a van — the saw shows booked work only)
     const sw = await X.dev(browser, S, 'saw');
     const saw = await sw.page.evaluate(() => [...document.querySelectorAll('.lst-chip')].map(c => c.className + '|' + c.textContent.trim()));
     rec('saw screen: P-1001 purple "P-1001 · not from Cienapps"', saw.some(x => x === 'lst-chip p-wo|P-1001 · not from Cienapps'), JSON.stringify(saw).slice(0, 300));

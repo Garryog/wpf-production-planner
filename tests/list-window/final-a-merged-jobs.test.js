@@ -5,6 +5,7 @@
 //  4. P-number last resort, then the real Cienapps import arrives for that house: nothing lost, honest screen.
 // Fake Supabase only. Run: node tests/list-window/final-a-merged-jobs.test.js
 const L = require('./lw.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the jobs are booked on a van on their due date (dates unchanged)
 const { X, H, D, sleep, rec, closeAll, ed, asks, setv, setid, click, fillSaw, save, donep, err, job, rows, liveFor, linesOf, snap } = L;
 const HDR = ['WO # ', 'Title', 'Customer ', 'Due Date', 'Step', 'Sub-Total', 'Reference', 'Floor ', 'Unit'];
 const SER = iso => Math.round((Date.parse(iso + 'T00:00:00Z') - Date.parse('1899-12-30T00:00:00Z')) / 864e5);
@@ -37,7 +38,7 @@ function row() {
 (async () => {
   const browser = await H.chromium.launch();
   try {
-    const S = X.makeServer(row());
+    const S = X.makeServer(bookRow(row()));
     const t = await X.dev(browser, S, 'office'), p = t.page; await asks(p);
     const d = await X.dev(browser, S, 'design'), q = d.page; await asks(q);
     const refresh = async pg => { await pg.evaluate(async () => { await loadDB(); lsReset(); await lsLoad(); render(); }); await sleep(700); };

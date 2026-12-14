@@ -1,7 +1,10 @@
 // Tester round 6 (4 Nov) — attack on "Photo of a list" (Coder 52f733f) and the paper-mark removal (ea9a04d).
 // The Storage upload and the pictures are FAKED here (never the live bucket), like tests/stage3/photo-list.test.js.
 // Run: node tests/stage3/attack-photo.test.js
-const F = require('./fix3.js');
+const F0 = require('./fix3.js');
+const { bookRow } = require('../sawstores/book-due'); // (2 Dec) Saw / Stores show booked work only: the fixture's jobs are booked on a van on their due date (dates unchanged)
+const F = Object.assign({}, F0, { v2Row: x => bookRow(F0.v2Row(x)) });
+F.makeServer = (mk => (row, ...a) => mk(require('../sawstores/book-due').bookRow(row), ...a))(F.makeServer); // (2 Dec) Saw / Stores show booked work only: every job in this file's fixtures is booked on a van on its due date (dates unchanged)
 const { H } = F;
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + d : '')); };
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
