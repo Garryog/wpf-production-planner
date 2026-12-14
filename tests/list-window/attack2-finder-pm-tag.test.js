@@ -144,7 +144,12 @@ const seed = (S, id, wos, f, lines) => X.F3.seedList(S, id, Object.assign({ wos,
         const grab = async pg => pg.evaluate(async () => { const out = {}; for (const k of ['b', 'd', 'l', 's']) { try { showTab(k); } catch (e) { out[k] = 'no tab'; continue; } await new Promise(r => setTimeout(r, 300)); out[k] = (document.getElementById('app') || document.body).innerText; } return out; });
         const a = await grab(old.page), b = await grab(nw.page);
         for (const k of Object.keys(a)) {
-          const x = norm(a[k]), y = norm(b[k] || '');
+          let x = norm(a[k]); const y = norm(b[k] || '');
+          // re-pointed (Tester, 7 Dec 2026 — named allowed difference NO_CLEARALL): the board's "Clear All Orders" button was removed on
+          // purpose (Garry: not needed going forward). Only when the branch has no such button: take that one button's text out of main's
+          // board text; everything else on the board must still read the same as origin/main.
+          if (k === 'b' && !/Clear All Orders/.test(y) && /📸 Offline Snapshot Clear All Orders/.test(x)) { x = x.replace('📸 Offline Snapshot Clear All Orders', '📸 Offline Snapshot');
+            rec('(NO_CLEARALL, allowed difference: Clear All Orders button removed) O: office tab "b" — main\'s button text taken out; branch still shows ＋ New Work Order and 📸 Offline Snapshot', /＋ New Work Order/.test(y) && /📸 Offline Snapshot/.test(y)); }
           let i = 0; while (i < x.length && x[i] === y[i]) i++;
           // re-pointed (Tester, G 3 Dec 2026 — named allowed difference G_DELIV): the 🚚 Deliveries page is one line per work order on purpose and
           // its intro sentence was reworded: main's words are put back, then the tab must read the same as main (or, if job rows differ, show the same jobs)
