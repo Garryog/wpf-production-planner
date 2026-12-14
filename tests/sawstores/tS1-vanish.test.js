@@ -42,6 +42,12 @@ const reload = p => p.evaluate(async () => { await loadDB(); render(); });
     const saw = await F.dev(browser, S, 'saw');
     await saw.page.evaluate(() => { window.confirm = () => true; });
     const clicked = await saw.page.evaluate(() => { const b = document.querySelector('[data-wldone="L1"]'); if (!b) return false; b.click(); return true; });
+    // Re-pointed (Garry 3 Dec, PR #26): Cut complete with NO lines ticked now asks "No lines are ticked. Is everything cut?".
+    // This test means "the saw signs the whole list off", so answer "Yes — everything is cut". Only tapped if the question
+    // appears — on a build without it the click above signs off directly, exactly as before.
+    await saw.page.evaluate(() => { const o = document.querySelector('.wd-ovl'), b = o && o.querySelector('#wd-ok');
+      if (b && /No lines are ticked\. Is everything cut\?/.test(o.innerText)) b.click(); });
+    await F.sleep(100);
     await F.send(saw.page);
     rec('2a saw signs L1 off (cut complete)', clicked && !!D.find(S.db, 'lists', 'L1').saw_done_at);
     await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-1'); o.delVeh = ''; o.delDay = ''; delete o.delWk; render(); });
