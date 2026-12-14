@@ -115,10 +115,19 @@ const SNAP = async (W) => {
      Every office Deliveries surface must still be identical. */
   const SB = await full.page.evaluate(w0 => DB.orders.filter(o => delShipBooked(o)).map(o => ({ wo: o.wo, k: 'drv:' + o.delVeh + ':' + o.delDay + ':' + slotWk(o), wk: slotWk(o) })), W0);
   const SBW = SB.filter(x => x.wk === W0);
-  const AL = await full.page.evaluate(w0 => shipWkJobs(w0).map(o => ({ wo: o.wo, due: DEL_DAYS.indexOf(o.delDay) < todayDayIx() })), W0);
-  const ALw = AL.map(x => x.wo), SBn = AL.filter(x => x.due).length;
-  info('shipWkJobs(W0) (allowed on the office "delivered this week" surfaces)', JSON.stringify(AL) + ' · on the driver phone (delShipBooked this week): ' + SBW.map(j => j.wo).join(','));
-  rec('shipWkJobs(W0) is the 7 shipped jobs booked on a van this week (ZX01 02 03 04 05 10 14) — not ZX09 (old unclosed week), not ZX07 / 08 / 13 (later weeks)', JSON.stringify(ALw.slice().sort()) === JSON.stringify(['ZX01', 'ZX02', 'ZX03', 'ZX04', 'ZX05', 'ZX10', 'ZX14']), JSON.stringify(ALw));
+  const AL = await full.page.evaluate(w0 => shipWkJobs(w0).map(o => ({ wo: o.wo, due: !!o.delDay && DEL_DAYS.indexOf(o.delDay) < todayDayIx() })), W0);
+  const ALall = AL.map(x => x.wo);
+  /* re-pointed (Tester round 3, 14 Dec — Coder 6bb60c4: shipWkJobs is the ONE list Close week files): it now also holds WO-V7, the
+     job the driver ticked delivered in the pool on 1 Dec (no van). WO-V7 is in BOTH pages (it is not a shipped job), so it is not a
+     FULL-vs-CONTROL difference: the allowed differences are the 7 shipped ZX rows. On-time only counts jobs booked on a day
+     (weekPerf: planned = has a day), so V7 adds nothing there — only the 4 ZX rows booked on a day already gone. */
+  const CL = await ctrl.page.evaluate(w0 => ({ sw: shipWkJobs(w0).map(o => o.wo), cw: closeWeekJobs(w0).map(o => o.wo) }), W0);
+  const CLF = await full.page.evaluate(w0 => closeWeekJobs(w0).map(o => o.wo), W0);
+  const ALw = ALall.filter(x => !CL.sw.includes(x)), SBn = AL.filter(x => x.due && ALw.includes(x.wo)).length;
+  info('shipWkJobs(W0) (allowed on the office "delivered this week" surfaces)', JSON.stringify(AL) + ' · control page shipWkJobs: ' + JSON.stringify(CL.sw) + ' · on the driver phone (delShipBooked this week): ' + SBW.map(j => j.wo).join(','));
+  rec('(re-pointed r3) shipWkJobs(W0) = the 7 shipped jobs booked on a van this week (ZX01 02 03 04 05 10 14) + WO-V7 (pool-delivered 1 Dec, no van) — not ZX09 (old unclosed week), not ZX07 / 08 / 13 (later weeks)', JSON.stringify(ALall.slice().sort()) === JSON.stringify(['WO-V7', 'ZX01', 'ZX02', 'ZX03', 'ZX04', 'ZX05', 'ZX10', 'ZX14']), JSON.stringify(ALall));
+  rec('(r3) the control page (no shipped jobs) has WO-V7 in shipWkJobs too, so the FULL-vs-CONTROL difference is exactly the 7 ZX rows', JSON.stringify(CL.sw) === JSON.stringify(['WO-V7']) && ALw.length === 7, JSON.stringify(CL.sw));
+  rec('(r3) live = what Close week would file: every shipWkJobs(W0) row is in closeWeekJobs(W0), each once (FULL and CONTROL)', ALall.every(x => CLF.filter(y => y === x).length === 1) && CL.sw.every(x => CL.cw.filter(y => y === x).length === 1) && new Set(CLF).size === CLF.length, JSON.stringify({ full: CLF, ctrl: CL.cw }));
   const sbRow = wo => new RegExp(wo + '(?:(?!ON VAN|ZX\\d\\d|WO-|JOB-)[\\s\\S])*?📦 SHIPPED(?:(?!ON VAN)[\\s\\S])*ON VAN', 'gu');
   const drvNorm = t => SBW.reduce((x, j) => x.replace(sbRow(j.wo), ''), t).replace(/· \d+ jobs?\s*\d+\/\d+ on van/g, '· N jobsN/N on van').replace(/\s+/g, ' ');
   const DSEC = /(✓ DELIVERED THIS WEEK)([\s\S]*?)(?=(?: |^)(?:🪚|📅|👤|Live —)|$)/g;
@@ -136,6 +145,7 @@ const SNAP = async (W) => {
   rec('dashboard DELIVERED tile = control + ' + ALw.length, dlv(A.dash) === dlv(B.dash) + ALw.length, dlv(A.dash) + ' vs ' + dlv(B.dash));
   const onT = t => (m => m ? [+m[1], +m[2]] : null)((t || '').match(/ON TIME THIS WEEK(\d+) of (\d+) due so far/));
   rec('F2: on-time this week = control + the ' + SBn + ' shipWkJobs(W0) job(s) already due (on time)', JSON.stringify(onT(A.dash)) === JSON.stringify((onT(B.dash) || [0, 0]).map(n => n + SBn)) && SBn === 4 && JSON.stringify(onT(A.prod)) === JSON.stringify(onT(A.dash)), JSON.stringify({ full: onT(A.dash), prod: onT(A.prod), ctrl: onT(B.dash), SBn }));
+  rec('(r3) WO-V7 (pool-delivered 1 Dec, no van) is in ✓ DELIVERED THIS WEEK on dashboard + PM customer view, on BOTH pages, once each', [A.dash, A.pm, B.dash, B.pm].every(t => secWos(t).includes('WO-V7')), JSON.stringify({ fd: secWos(A.dash), fp: secWos(A.pm), cd: secWos(B.dash) }));
   rec('ZX09 (shipped, booked in the old never-closed week of 16 Nov) on none of dashboard / Production Manager / PM customer view', !/ZX09/.test(A.dash + A.prod + A.pm), '');
   const leak = keys.filter(k => { const t = /^drv:/.test(k) ? drvNorm(A[k] || '') : /^(prod|dash|pm)$/.test(k) ? offNorm(A[k] || '') : A[k] || ''; return /ZX\d\d|Hidden ZX/.test(t); });
   rec('no shipped WO number (ZX..) anywhere in any surface text (apart from the F1 / F2 rows above)', !leak.length, leak.slice(0, 6).map(k => k + ': …' + A[k].slice(Math.max(0, A[k].search(/ZX\d\d/) - 120), A[k].search(/ZX\d\d/) + 120)).join(' ## '));
