@@ -95,7 +95,9 @@ const reload = p => p.evaluate(async () => { await loadDB(); render(); });
     // office view either ("they come back if the job is brought back"). What this check protects is kept: the row leaves the saw,
     // the line is NOT deleted or released (still 'waiting' in the database copy), and it comes back when the job is brought back.
     const w = await saw.page.evaluate(() => [allHolds(['saw'], 'hold', true).length, allHolds(['saw'], 'hold').length, Object.values(holdsOf('LW')).filter(v => v.st === 'hold').length]);
-    rec('4d …job ships: list and its WAITING row leave the saw (bench holds 0) and the office view (PR #28: 0); the waiting line itself is kept (1)', w[0] === 0 && w[1] === 0 && w[2] === 1, w.join());
+    // re-pointed (Tester round 1 on shipped follow-ups — F3, Garry 11 Dec): the WAITING row of a job that ships is an "item to follow"
+    // — it STAYS on the saw's WAITING (bench 1) and in the office view (1), and the line is kept (1), not deleted or released.
+    rec('4d …job ships: its WAITING row stays on the saw as an item to follow (bench 1) and in the office view (1); the line is kept (1) (F3)', w[0] === 1 && w[1] === 1 && w[2] === 1, w.join());
     const wb = await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-W'); o.step = '8. PALLETED'; render(); const r = [allHolds(['saw'], 'hold', true).length, allHolds(['saw'], 'hold').length]; o.step = '9. JOB SHIPPED'; render(); return r; });
     rec('4d …back to step 8 (still booked): the WAITING row is back on the saw and the office view (1,1)', wb[0] === 1 && wb[1] === 1, wb.join());
     info('4e loaded on the van then put on hold: LH on saw = ' + await on(saw.page, 'LH', 'saw') + ' (parked rule, as main)');

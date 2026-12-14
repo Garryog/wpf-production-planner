@@ -108,10 +108,12 @@ const lstate = (S, id) => JSON.stringify({ l: D.find(S.db, 'lists', id), ln: S.d
     const linesBefore = lstate(S, 'LE');
     await setO(p, WO(5), SH);
     const h1 = await scr(p, 'saw'), hf1 = await scr(p, 'fit');
-    rec('5 shipped list with waiting rows: saw WAITING count drops (not counted)', /WAITING — 0/.test(h1.tabs[1]) || +(h1.tabs[1].match(/\d+/) || [0])[0] < +(h0.tabs[1].match(/\d+/) || [0])[0], h0.tabs[1] + ' → ' + h1.tabs[1]);
-    rec('5 …stores WAITING drops; no Release button for List E rows', !/List E/.test(h1.holdTxt + hf1.holdTxt), hf0.tabs[1] + ' → ' + hf1.tabs[1]);
+    // re-pointed (Tester round 1 on shipped follow-ups — F3, Garry 11 Dec "yes"): a shipped list's waiting rows are "items to follow" —
+    // they STAY on the saw / stores WAITING (same count), with their Release button, and on the Cutting Lists "Waiting on material" panel.
+    rec('5 shipped list with waiting rows: saw WAITING count unchanged (items to follow, F3)', +(h1.tabs[1].match(/\d+/) || [0])[0] === +(h0.tabs[1].match(/\d+/) || [0])[0] && +(h1.tabs[1].match(/\d+/) || [0])[0] > 0, h0.tabs[1] + ' → ' + h1.tabs[1]);
+    rec('5 …stores WAITING unchanged; List E rows still listed to release (F3)', +(hf1.tabs[1].match(/\d+/) || [0])[0] === +(hf0.tabs[1].match(/\d+/) || [0])[0] && /List E/.test(h1.holdTxt + hf1.holdTxt), hf0.tabs[1] + ' → ' + hf1.tabs[1]);
     const cl = await p.evaluate(async () => { setRole('office'); showTab('l'); await new Promise(r => setTimeout(r, 150)); return document.getElementById('app').innerText; });
-    rec('5 Cutting Lists page "Waiting on material" panel does not list List E', !/Waiting on material[\s\S]{0,400}List E/.test(cl), (cl.match(/Waiting on material[^\n]*/) || ['(no panel)'])[0]);
+    rec('5 Cutting Lists page "Waiting on material" panel still lists List E (items to follow, F3)', /Waiting on material[\s\S]{0,400}List E/.test(cl), (cl.match(/Waiting on material[^\n]*/) || ['(no panel)'])[0]);
     // the Capacity Board: attnMap still counts held rows → a shipped job with held rows stays on the board?
     const bd = await p.evaluate(w => { const o = DB.orders.find(x => x.wo === w); return { board: boardOrders().includes(o), attn: needsAttention(o) }; }, WO(5));
     rec('5 the shipped job with parked rows: Capacity Board and Waiting tab agree (both hide or both show it)', bd.board === false || /List E/.test(h1.holdTxt), JSON.stringify(bd) + ' — board keeps it "needs attention" but no Waiting tab / Release button anywhere');

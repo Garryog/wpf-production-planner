@@ -90,7 +90,10 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   const allH = await saw.page.evaluate(async () => { await lsLines(['LI']); return [allHolds(['saw'], 'hold').length, allHolds(['saw'], 'hold', true).length]; }); // LI is finished: its lines load only when opened
   // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): PR #28 (now main) leaves a shipped job's waiting rows out of the office
   // view too, so the office sees LH only (1) — LI (shipped) is not deleted: its waiting line is still in the data (checked below).
-  rec('Lists page view of holds = PR #28 rule (LH only, shipped LI left out), bench view 1', allH[0] === 1 && allH[1] === 1, allH.join());
+  // re-pointed (Tester round 1 on shipped follow-ups — F3, Garry 11 Dec "yes"): a shipped job's waiting line is an "item to follow"
+  // again — once LI's lines are loaded, both the office view and the bench count LH + LI (2). (The saw WAITING check above still
+  // passes only because v2 never loads a finished list's lines on a fresh screen — Tester round 1 finding, tests/follow/f3v2-follow.)
+  rec('Lists page view of holds: LH + the shipped LI\'s item to follow (2), bench view 2 (F3)', allH[0] === 2 && allH[1] === 2, allH.join());
   const liKept = await saw.page.evaluate(() => Object.values(holdsOf('LI')).filter(v => v.st === 'hold').length);
   rec('…LI\'s waiting line is kept in the data (not deleted, not released)', liKept === 1, liKept);
   await saw.page.evaluate(() => { wlShowHold = false; render(); });
