@@ -9035,7 +9035,7 @@ function listBenchWhy(l,mode){
   const ws=listWoObjs(l),miss=l.sentAt&&ws.some(o=>!o); // a SENT list whose WO is not in the planner (hand job, typo): missing is not shipped
   if(listBookWos(l).length)return'booked';     // (a) a live job booked on a van + day
   if(ws.some(o=>o&&!woFinished(o)&&woRebook(o)))return'rebook'; // taken off the van by a date change, waiting to be rebooked
-  if(!miss&&listFinished(l)&&!(mode?[mode]:['saw','fit']).some(m=>listHoldRows(l,m,'hold').length))return'fin'; // no job (or none in the planner, unsent), both sides signed off — unless lines still sit on ⏸ WAITING (left unticked at Cut complete / Fittings picked, or Material not in): those keep it on the bench as started
+  if(!miss&&listFinished(l)&&!(mode?[mode]:['saw','fit']).some(m=>listHoldRows(l,m,'hold').length||relOpen(l,m)))return'fin'; // no job (or none in the planner, unsent), both sides signed off — unless lines still sit on ⏸ WAITING (left unticked at Cut complete / Fittings picked, or Material not in) or were released and are not cut / picked yet: those keep it on the bench as started
   if(l.sentAt)return'sent';                    // (b) sent directly from Cutting Lists ("➜ Send to saw & stores") — both sides
   if(mode?listStarted(l,mode):(listStarted(l,'saw')||listStarted(l,'fit')))return'started'; // (d) nothing started ever silently vanishes
   return'';
