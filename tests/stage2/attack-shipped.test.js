@@ -64,7 +64,9 @@ const NOW = '2026-10-19T10:00:00Z';
     const row = { id: 'main', nid: 3, orders: [H.order({ wo: 'WO-6-1', plannedWeek: '2026-10-19', hours: 12, shippedAt: '2026-10-18T10:00:00Z', completeAt: '2026-10-18T12:00:00Z' })], settings: { lists: [{ id: 'L1', wb: 'W1', sheet: 'H1', name: 'House 1', project: 'P', saw: 1, fit: 0, wos: ['WO-6-1'], up: NOW }], listWBs: { W1: { project: 'P', sheets: { H1: ROWS } } } } };
     t = await H.open({ browser, now: NOW, row });
     const w = await t.page.evaluate(() => { const l = lists()[0]; holdRows(l, [rowKey(listRows(l)[0])], 'saw', 'T'); showTab('b'); const onBoard = !!document.querySelector('tr[data-wo="WO-6-1"]'); showTab('h'); const onShipped = document.getElementById('app').innerText.includes('WO-6-1'); const badge = (document.getElementById('t-h').innerText.match(/\d+/) || [''])[0]; return { onBoard, onShipped, hrs: wkHrs('2026-10-19'), badge }; });
-    rec('waiting line on an installation-complete shipped job brings it back into view somewhere', w.onBoard || w.onShipped, JSON.stringify(w));
+    // RE-POINTED round 5 (Garry 10 Dec): never back on the Capacity Board for a waiting line; only the 📦 Shipped tab card / badge may show it
+    rec('(re-pointed 10 Dec) waiting line on an installation-complete shipped job: NOT back on the Capacity Board, not in the totals', !w.onBoard && w.hrs === 0, JSON.stringify(w));
+    rec('INFO waiting line on a completed shipped single-WO list: what the Shipped tab shows (completed cards hidden; badge counts only not-complete)', true, JSON.stringify(w));
     await t.close();
   }
 

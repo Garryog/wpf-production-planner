@@ -89,7 +89,9 @@ const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PAS
   rec('3: on hold → off Deliveries + badge, list off the saw queue / Print / sheets, hold card shows 1 line waiting and what it was taken off', !h.del && h.badge === 1 && !h.saw && h.wait && h.was && h.print === 0 && h.sheets === 0 && !h.delv && !h.veh, JSON.stringify(h));
   await imp([{ wo: 'WO-2', step: '5. WORK ORDER PROCESSED' }]);
   const back = await g('WO-2');
-  rec('3: back from hold → on the board, delivery tag not restored', !back.cienHold && !back.delv && !back.delVeh, JSON.stringify([back.cienHold, back.delv, back.delVeh]));
+  // round 4 (Garry 10 Dec "2. To plan"): it was on Deliveries (VOLVO Tue) when the hold took it off → back on Deliveries in To plan, no van/day, rebook hint
+  const bk = await ev(() => { const o = DB.orders.find(o => o.wo === 'WO-2'); return { inPool: delAll().includes(o), txt: dRebookTxt(o) }; });
+  rec('3: back from hold → on the board, back on Deliveries in To plan (old van/day NOT restored), rebook hint with the hold flag', !back.cienHold && back.delv === true && !back.delVeh && !back.delDay && bk.inPool && back.delRebook && back.delRebook.hold && /back from hold — was Volvo · Tue — rebook/i.test(bk.txt), JSON.stringify([back.cienHold, back.delv, back.delVeh, back.delDay, back.delRebook, bk]));
   // woFinished + dropdown
   const wf = await ev(() => ({ a: woFinished({ step: '9. JOB SHIPPED' }), b: woFinished({ step: '9. JOB SHIPPED', shipBack: { at: '2026-10-19T09:00:00Z' } }), c: woFinished({ step: 'Job shipped' }), d: getSteps().includes('Job shipped'), n: getSteps().length }));
   // (11 Nov 2026) Garry confirmed the S1 board steps: the dropdown now also has 9 JOB SHIPPED, 10 INSTALLED, 11 COMPLETED (1-11)

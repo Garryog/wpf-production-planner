@@ -50,26 +50,26 @@ const REF = process.env.MERGE_REF || ''; // '' = this working tree (the merge)
     for (const [a, b] of [['WO-4601-1', 'WO-4602-1'], ['WO-4603-1', 'WO-4604-1'], ['WO-4605-1', 'WO-4606-1'], ['WO-4607-1', 'WO-4608-1'], ['WO-4609-1', 'WO-4610-1']]) {
       const pickK = x => ({ sh: x.sh, onBoard: x.onBoard, inPlan: x.inPlan, onDel: x.onDel, veh: x.veh, day: x.day, wk: x.wk, slotWk: x.slotWk, missed: x.missed, inStore: x.inStore, delv: x.delv });
       rec(`${a} (hand) sits exactly like ${b} (Cienapps import): shipped, off the board / week totals, same van / day / week, same missed`, JSON.stringify(pickK(J[a])) === JSON.stringify(pickK(J[b])) && J[a].sh && !J[a].onBoard && !J[a].inPlan, JSON.stringify({ [a]: pickK(J[a]), [b]: pickK(J[b]) }));
-      // re-pointed (E): on a van this week / an unclosed past week → still on Deliveries once; a future week or the pool → hidden, booking kept
-      const stays = ['WO-4603-1', 'WO-4605-1', 'WO-4607-1'].includes(a);
+      // re-pointed (Coder, Garry 4 Dec — shipped jobs NEVER show on Deliveries): every shipped job is hidden, booking kept
+      const stays = false;
       rec(`${a}: kept its van booking (no ghost, no lost booking) — ${stays ? 'on Deliveries once' : 'hidden from Deliveries (display only)'}`, J[a].onDel === (stays ? 1 : 0) && J[a].delv && J[a].veh === (a === 'WO-4609-1' ? '' : J[a].veh) && (a === 'WO-4609-1' ? !J[a].day : !!J[a].day), JSON.stringify(J[a]));
     }
     const sw1 = await delSweep(p);
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) {
       const c0 = countIn(sw0, wo), c1 = countIn(sw1, wo);
-      const stays = ['WO-4603-1', 'WO-4605-1', 'WO-4607-1'].includes(wo); // re-pointed (E)
+      const stays = false; // re-pointed (Garry 4 Dec): shipped = gone from Deliveries
       rec(`${wo}: Deliveries DOM ${stays ? 'shows it exactly where it was before shipping, once' : 'no longer shows it (shipped, not on a van this week)'} (${c0.where.join(',')})`, stays ? JSON.stringify(c0) === JSON.stringify(c1) && c1.g + c1.pl === 1 : c1.g + c1.pl === 0 && c0.g + c0.pl === 1, JSON.stringify({ before: c0.where, after: c1.where }));
     }
     // re-pointed (E): this week / past tabs unchanged; Wk +1 loses the two pooled shipped jobs, Wk +2 the two booked there
-    const tabsExp = Object.assign({}, sw0.tabs, { 1: '(' + (+String(sw0.tabs['1']).replace(/\D/g, '') - 2) + ')', 2: '(' + (+String(sw0.tabs['2']).replace(/\D/g, '') - 2) + ')' });
-    rec('Deliveries tab counts after shipping: unchanged for this week / the past week (shipped jobs still on their vans count), −2 on Wk +1 and Wk +2 (hidden)', JSON.stringify(tabsExp) === JSON.stringify(sw1.tabs), JSON.stringify({ before: sw0.tabs, after: sw1.tabs }));
+    // re-pointed (Garry 4 Dec): every tab loses exactly the shipped jobs it showed (hand and import alike, this week and the past week too)
+    const tabsExp = Object.assign({}, sw0.tabs); ['WO-4601-1', 'WO-4602-1', 'WO-4603-1', 'WO-4604-1', 'WO-4605-1', 'WO-4606-1', 'WO-4607-1', 'WO-4608-1', 'WO-4609-1', 'WO-4610-1'].forEach(wo => countIn(sw0, wo).where.forEach(w => { const k = (w.match(/^(?:grid|pool)(-?\d+|later)/) || [])[1]; if (k != null && tabsExp[k] != null) tabsExp[k] = '(' + (+String(tabsExp[k]).replace(/\D/g, '') - 1) + ')'; }));
+    rec('Deliveries tab counts after shipping: each tab minus exactly the shipped jobs it showed (all hidden)', JSON.stringify(tabsExp) === JSON.stringify(sw1.tabs), JSON.stringify({ before: sw0.tabs, after: sw1.tabs, exp: tabsExp }));
     const day1 = await p.evaluate(({ W0, W1, W2, WP }) => ({ W2Tue: dayVal('Tue', W2), W0Fri: dayVal('Fri', W0), W0Mon: dayVal('Mon', W0), WPWed: dayVal('Wed', WP), W1Sat: dayVal('Sat', W1) }), { W0, W1, W2, WP });
-    rec('van/day loads (€) unchanged by shipping this week / past week; Wk +2 Tue empty (both shipped jobs hidden)', JSON.stringify(Object.assign({}, day0, { W2Tue: 0 })) === JSON.stringify(day1), JSON.stringify({ day0, day1 }));
+    rec('van/day loads (€): the days holding only shipped jobs are empty now; Wk +1 Sat (not shipped) unchanged (Garry 4 Dec)', JSON.stringify(Object.assign({}, day0, { W2Tue: 0, W0Fri: 0, W0Mon: 0, WPWed: 0 })) === JSON.stringify(day1), JSON.stringify({ day0, day1 }));
     const hrs1 = await p.evaluate(({ W0, W1, W2, WP }) => ({ W0: wkHrs(W0), W1: wkHrs(W1), W2: wkHrs(W2), WP: wkHrs(WP) }), { W0, W1, W2, WP });
     rec('board week hours: W0 −(3+3+2+2)=−10, W1 −(7+7+6+6)=−26, WP −8 (hand + import alike)', hrs0.W0 - hrs1.W0 === 10 && hrs0.W1 - hrs1.W1 === 26 && hrs0.WP - hrs1.WP === 8, JSON.stringify({ hrs0, hrs1 }));
     const miss1 = await p.evaluate(() => missedJobs().map(o => o.wo).sort());
-    rec('missed list unchanged by shipping (WO-4605-1/WO-4606-1/WO-4607-1/WO-4608-1 still "missed" — driver never confirmed; same for hand and import)', JSON.stringify(miss0) === JSON.stringify(miss1), JSON.stringify({ miss0, miss1 }));
-    rec('INFO: a shipped job (hand or import) still asks for a "missed delivery" reason', true, JSON.stringify(miss1));
+    rec('missed list: the shipped jobs (WO-4605-1/4606/4607/4608) leave it with everything else on Deliveries — hand and import alike (Garry 4 Dec)', !miss1.some(w => /^WO-46(0[5-8])-1$/.test(w)) && miss0.filter(w => !/^WO-46(0[5-8])-1$/.test(w)).join() === miss1.join(), JSON.stringify({ miss0, miss1 }));
 
     // ---------- 1b. bring back
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) rec('bring back ' + wo + ' clicked', (await bringBack(p, wo)) === 'ok');
@@ -82,7 +82,7 @@ const REF = process.env.MERGE_REF || ''; // '' = this working tree (the merge)
     for (const wo of ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1']) { const c0 = countIn(sw0, wo), c2 = countIn(sw2, wo); rec(`${wo}: after bring-back, Deliveries shows it once, same place`, JSON.stringify(c0) === JSON.stringify(c2), JSON.stringify(c2.where)); }
     const hrs2 = await p.evaluate(({ W0, W1, W2, WP }) => ({ W0: wkHrs(W0), W1: wkHrs(W1), W2: wkHrs(W2), WP: wkHrs(WP) }), { W0, W1, W2, WP });
     rec('board hours after bring-back = before minus only the import-shipped twins (no double count)', hrs0.W0 - hrs2.W0 === 5 && hrs0.W1 - hrs2.W1 === 13 && hrs0.WP - hrs2.WP === 4, JSON.stringify({ hrs0, hrs2 }));
-    rec('Deliveries badge after ship + bring back = before − the 2 import-shipped jobs now hidden (WO-4602-1 Wk +2, WO-4610-1 pool)', +sw0.badge - 2 === +sw2.badge, sw0.badge + ' → ' + sw2.badge);
+    rec('Deliveries badge after ship + bring back = before − the 5 import-shipped twins, all hidden now (Garry 4 Dec)', +sw0.badge - 5 === +sw2.badge, sw0.badge + ' → ' + sw2.badge);
     const boardRows = await p.evaluate(() => { showTab('b'); return [...document.querySelectorAll('[data-stepsel]')].map(s => s.dataset.stepsel); });
     rec('board lists each brought-back job once', ['WO-4601-1', 'WO-4603-1', 'WO-4605-1', 'WO-4607-1', 'WO-4609-1'].every(wo => boardRows.filter(x => x === wo).length === 1), JSON.stringify(boardRows));
 
