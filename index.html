@@ -11620,7 +11620,7 @@ function closeWeek(wk){
     if(js.length||Object.keys(notes).length||podKs.length){
       DB.delArchive=DB.delArchive||{};
       const key=new Date().toISOString().slice(0,10)+'.'+Date.now().toString(36);
-      DB.delArchive[key]={at,w:wk,by,notes,pod:Object.fromEntries(podKs.map(k=>[k,DB.pod[k]])),jobs:js.map(o=>Object.assign(delShipNT(o)?Object.assign(delArcRow(o),{sh:1},o.delShipD?{sb:o.delShipD.by||'—'}:{}):delArcRow(o),delIsShipped(o)&&o.shippedAt?{sAt:o.shippedAt}:{}))}; /*E: sh = shipped — not ticked; F2 (11 Dec): sAt = when it was shipped (scorecard on-time)*/
+      DB.delArchive[key]={at,w:wk,by,notes,pod:Object.fromEntries(podKs.map(k=>[k,DB.pod[k]])),jobs:js.map(o=>Object.assign(delShipNT(o)?Object.assign(delArcRow(o),{sh:1},o.delShipD?{sb:o.delShipD.by||'—'}:{}):delArcRow(o),delIsShipped(o)&&!delShipNT(o)?{shp:1}:{},delIsShipped(o)&&o.shippedAt?{sAt:o.shippedAt}:{}))}; /*E: sh = shipped — not ticked; F2 (11 Dec): sAt = when it was shipped (scorecard on-time). M4b (round 2): shp = shipped AND ticked by the driver — so perfOnTime judges it as a shipped job, the same answer as live (a step-9 job with no shipped date)*/
       const ks=Object.keys(DB.delArchive).filter(k=>!(DB.delArchive[k]||{}).off).sort(); /*d19-4: "taken off the board" entries don't count — only closed weeks*/
       while(ks.length>26)delete DB.delArchive[ks.shift()]; // keep half a year of history
     }
@@ -14690,9 +14690,9 @@ function liveWeekJobs(wk){ /*dates: one week's bookings (default this week)*/
    DELIVERED for the scorecard — never a miss, a partial run or "never left". On time, like every job, only if it was not moved; and
    then if the driver's tick OR the shipped date is on or before its booked day (whichever is earlier); no usable date (old Past
    weeks rows have no shipped date) → on time. Every other job: unchanged (delivered on the day it was planned, not moved). */
-function perfDv(j){return j.vAt||(j.sh?(j.sAt||'x'):'');}
+function perfDv(j){return j.vAt||(j.sh?(j.sAt||'x'):'');} // the ONE on-time rule (perfOnTime) for live rows (liveWeekJobs: sh on every shipped row) and closed rows (sh = not ticked, shp = ticked — M4b)
 function perfOnTime(j){const v=perfDv(j);if(!v||(j.mv||[]).length)return false;
-  if(j.sh||j.sAt){const b=j.dt||(j.w&&DEL_DAYS.includes(j.d)?addDayISO(j.w,DEL_DAYS.indexOf(j.d)):''),ds=[j.vAt,j.sAt].filter(t=>t&&t!=='x'&&!isNaN(Date.parse(t))).map(t=>isoOf(new Date(t)));
+  if(j.sh||j.shp||j.sAt){const b=j.dt||(j.w&&DEL_DAYS.includes(j.d)?addDayISO(j.w,DEL_DAYS.indexOf(j.d)):''),ds=[j.vAt,j.sAt].filter(t=>t&&t!=='x'&&!isNaN(Date.parse(t))).map(t=>isoOf(new Date(t)));
     return !b||!ds.length||ds.some(x=>x<=b);}
   return v==='x'||['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(v).getDay()]===j.d;}
 function weekPerf(jobs,pastIx){
