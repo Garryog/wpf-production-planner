@@ -12598,7 +12598,12 @@ function impOneStep(recs){const st=new Map(),inF=new Set();
   const n=DB.orders.filter(o=>o&&o.wo&&!o.manual&&!isSnagWo(o.wo)&&!/^P-\d+$/i.test(String(o.wo))&&!isShipped(o)&&!isOnHold(o)&&!inF.has(woKey(o.wo))&&(s=>!!s&&!st.has(impStepK(s)))(String(o.cienStep||o.step||'').trim())).length;
   return n>=ONESTEP_MIN?{steps:[...st.values()],n}:null;}
 function impOneStepTxt(x){return 'This file only contains jobs at step'+(x.steps.length>1?'s ':' ')+x.steps.join(' and ')+' — it looks like a filtered Cienapps export. Jobs at other steps ('+x.n+' on the board) will not be updated.';}
-function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&(isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step)))&&stepIsShipped(ex.cienStep)&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
+/* M2 (round 2): "Cienapps had it shipped" = the last Cienapps step seen was 9 / 10 / 11 — OR the job was shipped by an import (shipRevImp):
+   shipped, 9+ shipped step, and no sign of a planner ship (stepHand = set by hand, delShipD = from Deliveries; every planner ship path
+   leaves one of them, and they exist since hand shipping does, 12 Nov / 3 Dec), with the Cienapps step since then blank (old jobs from
+   before cienStep, WO-R9) or ON HOLD (9 → 12 → 7: the hold import overwrote cienStep with 12). A Cienapps step below 9 seen since wins. */
+function shipRevImp(ex){const c=String(ex.cienStep||'').trim();return isShipped(ex)&&stepIsShipped(ex.shippedStep)&&!ex.stepHand&&!ex.delShipD&&(!c||stepOnHold(c));}
+function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&(isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step)))&&(stepIsShipped(ex.cienStep)||shipRevImp(ex))&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
 // the planner's side of a reversed shipment (after the update has set the Cienapps step): off 📦 Shipped, back on the board;
 // on Deliveries (tagged) → To plan, old van / day / stamps cleared (kept in the job's history), marked "↩ shipment reversed — rebook".
 function shipRevApply(ex,rv,at){
@@ -12700,8 +12705,9 @@ function analyzeImport(input,source){
           newStep=cs;set.step=cs;what.push('step: '+sh(ps||'(none)')+' → '+sh(cs)+' (shipment reversed in Cienapps)');
           if(!ex.delv&&stepAutoDeliv(cs)&&!ovrHolds(ex.delvOverride,cs)){set.delv=true;autoTag.push(ex.wo);}
           if(ex.delv||set.delv)what.push('back on Deliveries — To plan (rebook)');
-          reversed.push({wo:ex.wo,key:r.key,title:ex.title||'',from:ps,to:cs,cienWas:ex.cienStep||'',van:ex.delv&&ex.delVeh&&ex.delDay?slotLblO(ex):''});
-          flags.push('shipment reversed in Cienapps ('+sh(ex.cienStep)+' → '+sh(cs)+') — the planner reverses it too: back on the board at '+sh(cs)+', off 📦 Shipped'+(ex.delv||set.delv?', back on 🚚 Deliveries in To plan — rebook':''));}
+          const cw=stepIsShipped(ex.cienStep)?ex.cienStep:(ex.shippedStep||ps); // M2: shipped by an import, the hold / a missing step since then is not what Cienapps had
+          reversed.push({wo:ex.wo,key:r.key,title:ex.title||'',from:ps,to:cs,cienWas:cw||'',van:ex.delv&&ex.delVeh&&ex.delDay?slotLblO(ex):''});
+          flags.push('shipment reversed in Cienapps ('+sh(cw)+' → '+sh(cs)+') — the planner reverses it too: back on the board at '+sh(cs)+', off 📦 Shipped'+(ex.delv||set.delv?', back on 🚚 Deliveries in To plan — rebook':''));}
         else if(c<0&&ex.shipBack&&!isShipped(ex)&&stepIsShipped(ps)&&!stepOnHold(cs)&&(stepRank(cs)??99)<9){newStep=cs;set.step=cs;what.push('step: '+sh(ps)+' → '+sh(cs)+' (brought back in the planner — Cienapps now below 9 too)');} /*F4: the planner's bring-back done in Cienapps — its leftover shipped step follows Cienapps*/
         else if(c<0){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'planner is ahead — nothing moves back; listed on Export Changes until Cienapps catches up'});} /*health 10 Dec: now true (aheadRows). F4: a job shipped in the planner while Cienapps never had 9 stays shipped (no flag — this line says it)*/
         else stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'same stage, different wording — nothing moved'});
