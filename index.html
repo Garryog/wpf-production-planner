@@ -12725,8 +12725,8 @@ function analyzeImport(input,source){
       if(!cs&&fileStep&&!r.synth){flags.push('no Cienapps step — check in Cienapps');if(!ex.cienNoStep)fill.cienNoStep=todayLocal();}
       else if(cs&&ex.cienNoStep)fill.cienNoStep=undefined;
       if(cs&&!isHoldC&&ex.delvOverride&&!ovrHolds(ex.delvOverride,cs))fill.delvOverride=undefined;     // Cienapps has moved beyond the planner's untag (12 ON HOLD is not progress: the untag waits for the release step)
-      if(cs&&ex.completeOverride&&!ovrHolds(ex.completeOverride,cs))fill.completeOverride=undefined;
-      if(cs&&ex.stepHand&&(stepCmp(cs,ex.stepHand.to)??-1)>=0)fill.stepHand=undefined; /*S1: Cienapps has caught up with a step set by hand — it is Cienapps' now*/
+      if(cs&&!isHoldC&&ex.completeOverride&&!ovrHolds(ex.completeOverride,cs))fill.completeOverride=undefined; // round 3: 12 ON HOLD is not "moved on" — an "Undo complete" waits for the release step
+      if(cs&&!isHoldC&&ex.stepHand&&(stepCmp(cs,ex.stepHand.to)??-1)>=0)fill.stepHand=undefined; /*S1: Cienapps has caught up with a step set by hand — it is Cienapps' now. Round 3: 12 ON HOLD never catches up (it ranks 12, but it is not progress) — the hand mark stays, so a later 7 / 8 does not read the job as shipped by an import, and ↩ Bring back to board can still put the old step back*/
       // hours: planner-set hours always win
       const src=hSrc(ex);
       if(src!=='hand'&&!(src==='cien'&&!r.has.hours&&!/assembly\s*complete|pallet/i.test(newStep))){
