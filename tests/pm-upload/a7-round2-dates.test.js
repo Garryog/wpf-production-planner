@@ -43,7 +43,7 @@ const WD = '⚠ 2 due dates · 1 delivery date will change — check this file i
       await btn(p, 'dk-take'); r = await radios(p);
       rec('B2 Take all → every due radio Take (803 too), warning 4 due dates · 1 booked', Object.values(r.dk).every(x => x === 'take') && r.warn === W(4, 1), JSON.stringify(r));
       await tick(p, 'WO-801', 'keep'); await tick(p, 'WO-807', 'keep'); await tick(p, 'WO-804', 'take', 'data-dlk'); r = await radios(p);
-      rec('B2 ticking single radios updates the warning (801 + 807 Keep → 2 due dates + 804's delivery date, no booked delivery)', r.warn === WD, r.warn);
+      rec('B2 ticking single radios updates the warning (801 + 807 Keep → 2 due dates + the WO-804 delivery date, no booked delivery)', r.warn === WD, r.warn);
       await pick(p, 'P1'); await sleep(400); r = await radios(p);
       const v = await view(p);
       rec('B3 ticks survive a customer re-pick (801 keep, 802 take, 803 take, 807 keep, 804 delivery Take); warning unchanged', r.dk['WO-801'] === 'keep' && r.dk['WO-802'] === 'take' && r.dk['WO-803'] === 'take' && r.dk['WO-807'] === 'keep' && r.dlk['WO-804'] === 'take' && r.warn === WD && /1 new/.test(v.head), JSON.stringify(r) + ' ' + v.head);
