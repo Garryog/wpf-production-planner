@@ -707,7 +707,7 @@ Display / logic only — no Supabase change, nothing deleted, role rules unchang
 Garry: "the shipped jobs need to fall off the cutting list window. this change is needed asap"; and, on draft lists with no work
 order showing as live lists: "how can these be in live lists there is no work order or locations" / "how can we stop this happening".
 Display only — no Supabase change, nothing archived or deleted by itself.
-- **Shipped lists fall off.** A list (not a template, not archived) whose work orders are ALL in the planner and shipped (the one
+- **Shipped lists fall off.** A list (not a template, not archived, not a snag list with a deliver-by date — that is live work after shipping) whose work orders are ALL in the planner and shipped (the one
   rule, listShipOff / woFinished — same as Saw / Stores / Deliveries; a job brought back from Shipped is live again) no longer shows
   on 📋 Cutting Lists: Lists home (every state filter), its counts, the Project picker counts, the "⏸ Waiting on material" panel on
   that page, the "n lists on WO" warning, the attach choosers ("More ways to attach a list") and "⧉ Copy into … as a template".

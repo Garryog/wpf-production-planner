@@ -9291,7 +9291,7 @@ function listShipOff(l){const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w))
    shipped (listShipOff — the same rule as Saw / Stores / Deliveries; a job brought back is live again) is left off the Cutting Lists
    page: its lists, counts, waiting panel and the "attach / copy" choosers. Display only — nothing archived or changed. It is still
    reachable with "📦 Shipped lists (n)" on Lists home (LH.shp). Saw / Stores are unchanged (F3 "items to follow" still shows there). */
-function lsShipHid(l){return !!l&&!l.tpl&&!l.archived&&listShipOff(l);}
+function lsShipHid(l){return !!l&&!l.tpl&&!l.archived&&!l.deliverBy&&listShipOff(l);} // a snag list with a deliver-by date is live work after shipping — stays (as on Saw / Stores)
 // (Garry 15 Dec: "how can these be in live lists there is no work order") a live list (not a template, not archived, not a snag list
 // with a deliver-by date) with no work order: red "NO WORK ORDER" chip and grouped last on Lists home. Display only — Saw / Stores unchanged.
 function lsNoWo(l){return !!l&&!l.tpl&&!l.archived&&!l.deliverBy&&!(l.wos||[]).some(w=>String(w==null?'':w).trim());}
