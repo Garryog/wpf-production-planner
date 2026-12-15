@@ -1,4 +1,4 @@
-// B10 step 3 (Job B part 6): "⬆ Cienapps file" on the sequence page → preview → Save. Hidden before the SQL / with the lists
+// B10 step 3 (Job B part 6): "⬆ Cienapps file" (renamed "⬆ Upload sheet (before WOs exist)" on 15 Dec — PM upload) on the sequence page → preview → Save. Hidden before the SQL / with the lists
 // switched off / for read-only screens. Preview names the project + file + line count, offers "Start the sequence from today's
 // jobs first (N)" ticked by default when there is no sequence, lists Will be added / Skipped / ❓ (Add anyway), warns Qty 2, puts
 // the rows at the bottom or under row #; nothing saved before Save; Save → seq_insert (src upload, upload_id, line_no, why);
@@ -15,22 +15,23 @@ const ups = (S, pid) => X.DS.liveOf(S.db, pid);
     // ---- before the SQL / switch off: no button anywhere, nothing sent
     const S0 = X.makeServer(null, { noSeq: true });
     const p0 = await X.dev(browser, S0, 'office');
-    rec('before the SQL: no sequence page, no ⬆ Cienapps file', await p0.page.evaluate(() => !/seq-up/.test(seqPageHTML('P1')) && !document.getElementById('seq-up')));
+    rec('before the SQL: no sequence page, no ⬆ Upload sheet (before WOs exist)', await p0.page.evaluate(() => !/seq-up/.test(seqPageHTML('P1')) && !document.getElementById('seq-up')));
     await p0.close();
     const S1 = X.makeServer(X.v1Row());
     const p1 = await X.dev(browser, S1, 'office');
-    rec('lists switched off: no ⬆ Cienapps file, no sequence traffic', await p1.page.evaluate(() => !/seq-up/.test(seqPageHTML('P1'))) && X.SS.seqCalls(S1).length === 0);
+    rec('lists switched off: no ⬆ Upload sheet (before WOs exist), no sequence traffic', await p1.page.evaluate(() => !/seq-up/.test(seqPageHTML('P1'))) && X.SS.seqCalls(S1).length === 0);
     await p1.close();
 
     // ---- with the SQL: PM John Burke's project P1, no sequence yet
     const S = X.makeServer();
     D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
     const st = await X.dev(browser, S, 'stores');
-    rec('stores (look only): the page has no ⬆ Cienapps file', await st.page.evaluate(() => { seqOpen('P1'); return !!document.getElementById('seq-pg') && !document.getElementById('seq-up'); }));
+    rec('stores (look only): the page has no ⬆ Upload sheet (before WOs exist)', await st.page.evaluate(() => { seqOpen('P1'); return !!document.getElementById('seq-pg') && !document.getElementById('seq-up'); }));
     await st.close();
     const pm = await X.dev(browser, S, 'pm', { me: { pm: 'John Burke' } }), p = pm.page;
     await p.evaluate(() => { pmTab = 'seq'; render(); }); await sleep(300);
-    rec('PM on his project: ⬆ Cienapps file in the top bar', await p.evaluate(() => !!document.querySelector('.seq-top #seq-up')));
+    // RE-POINTED (Tester, PM upload 15 Dec): the button text is now "⬆ Upload sheet (before WOs exist)"
+    rec('PM on his project: ⬆ Upload sheet (before WOs exist) in the top bar', await p.evaluate(() => (document.querySelector('.seq-top #seq-up') || {}).textContent === '⬆ Upload sheet (before WOs exist)'));
     // a refused file
     await B.upload(p, [['WO #', 'Title', 'Step'], ['WO-9', 'X', '4. READY']], 'wo-export.xlsx');
     let v = await B.preview(p);
