@@ -32,7 +32,8 @@ const { H, D, sleep, A, L, JOHN, MARY, HDR, S5, S6, S7, S8, S9, O, R, server, pm
       const J = await pm(browser, S, JOHN), M = await pm(browser, S, MARY);
       await upload(J.page, [HDR, R('WO-806', A, S6, '2026-11-27'), R('WO-910', A, S5, '2026-11-25')]);
       await upload(M.page, [HDR, R('WO-806', A, S8, '2026-11-20'), R('WO-911', A, S5, '2026-11-25')]);
-      await Promise.all([apply(J.page), apply(M.page)]);
+      // Mary presses Apply first, John a moment later: both read the database before either save lands; John's save lands last
+      await Promise.all([apply(M.page), sleep(250).then(() => apply(J.page))]);
       await sleep(1500); await settle(J.page); await settle(M.page);
       const o = dbo(S, 'WO-806'), mv = await view(M.page), jv = await view(J.page);
       rec('5b same project, both at once: both new jobs kept', !!dbo(S, 'WO-910') && !!dbo(S, 'WO-911'));

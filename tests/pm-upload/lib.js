@@ -78,6 +78,7 @@ async function oldScreen(browser, S, role, extra = {}) {
   await t.page.goto('https://wpf.test/?view=' + role); await t.page.waitForFunction(() => typeof analyzeImport === 'function');
   t.page.on('pageerror', e => (S.errors = S.errors || []).push('OLD: ' + String(e)));
   await t.page.evaluate(async r => { localStorage.setItem('wpfPin_' + r, '9000'); setRole(r); await loadDB(); localStorage.setItem('wpfOpName', 'Op'); sessionStorage.setItem('wpfWho', 'Op'); window.confirm = () => true; window.prompt = () => 'Op'; if (typeof lsReset === 'function') { lsReset(); await lsLoad(); } render(); }, role);
+  await t.page.evaluate(async () => { for (let i = 0; i < 25 && (!LST.loaded || LST.loading); i++) await new Promise(r => setTimeout(r, 200)); if (!LST.loaded) await lsLoad(); render(); }); // (harness) projects loaded for sure
   await sleep(400);
   return t;
 }
