@@ -80,7 +80,8 @@ async function setup(browser, S, id) {
     rec('C1 unsent, both signed off, 2 waiting on saw: stays on the Saw as started', st(S, ['LC:2', 'LC:3']) === 'waiting,waiting' && a.bench && a.why === 'started', st(S, ['LC:1', 'LC:2', 'LC:3', 'LC:4']) + ' ' + JSON.stringify(a));
     await saw.close();
   }
-  { // ---- D: shipped job's list never shows, even with lines on WAITING (booked AND sent)
+  { // ---- D: shipped job's list leaves TO DO; its WAITING lines stay on WAITING only (booked AND sent).
+    // Was "never shows" (shipped wins over WAITING); main's F3 (Garry 11 Dec, "items to follow") changed it — see ROADMAP F3.
     const row = F.v2Row(); Object.assign(row.orders[0], { delv: true, delVeh: 'VOLVO', delDay: 'Thu', delWk: '2026-10-19' });
     const S = F.makeServer(row);
     F.seedList(S, 'LD', { wos: ['WO-1'], list: SENT });
@@ -91,8 +92,8 @@ async function setup(browser, S, id) {
     a = await on(saw.page, 'LD', 'saw');
     const wt = await saw.page.evaluate(() => { wlShowHold = true; wlShowDone = false; render(); return document.querySelector('.wl') ? document.querySelector('.wl').innerText.replace(/\s+/g, ' ') : ''; });
     const td = await todo(saw.page);
-    rec('D2 shipped: listBenchWhy = fin (shipped wins over WAITING)', a.why === 'fin', JSON.stringify(a));
-    rec('D3 shipped: not on TO DO, not on WAITING', !/House LD/.test(td) && !/House LD/.test(wt), 'todo: ' + td.slice(0, 200) + ' | waiting: ' + wt.slice(0, 200));
+    rec('D2 shipped: listBenchWhy = follow (F3: shipped, but lines still on WAITING)', a.why === 'follow', JSON.stringify(a));
+    rec('D3 shipped: not on TO DO, still on WAITING (F3)', !/House LD/.test(td) && /House LD/.test(wt), 'todo: ' + td.slice(0, 200) + ' | waiting: ' + wt.slice(0, 200));
     const s2 = await on(sto.page, 'LD', 'fit');
     rec('D4 shipped: not on the Stores bench either', s2.why === 'fin', JSON.stringify(s2));
     await saw.close(); await sto.close();
