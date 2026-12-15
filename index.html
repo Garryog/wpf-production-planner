@@ -12705,7 +12705,7 @@ function analyzeImport(input,source){
         const c=!ps||stepOnHold(ps)?1:stepCmp(cs,ps);
         if(c===null){stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:"can't tell which is further on — nothing moved"});}
         else if(c>0){newStep=cs;set.step=cs;what.push('step: '+sh(ps||'(none)')+' → '+sh(cs));
-          if(stepAutoDeliv(cs)&&!ex.delv&&!ex.shippedAt){
+          if(stepAutoDeliv(cs)&&!ex.delv&&!ex.shippedAt&&!woFinished(ex)){ /*round 4: a job already delivered (filed by Close week) is never tagged again by an import — brought back on purpose (shipBack) still is*/
             if(ovrHolds(ex.delvOverride,cs))flags.push('untagged from delivery by hand at '+sh(ex.delvOverride)+' — not auto-tagged');
             else{set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery');}}} // never untags
         else if(c<0&&shipRevOk(ex,cs)){ /*F4 (Garry 11 Dec): Cienapps reversed its own shipment → the planner reverses too*/
@@ -12720,10 +12720,10 @@ function analyzeImport(input,source){
         else stepDiffs.push({wo:ex.wo,title:ex.title||'',planner:ps,cien:cs,why:'same stage, different wording — nothing moved'});
       }else if(cs&&cs===ps&&origStep[ex.wo]!==undefined&&origStep[ex.wo]!==cs)synced.push({wo:ex.wo,key:r.key,step:cs}); // Cienapps has caught up
       // s26: a job ALREADY at Job Cut / Assembly Complete / Palleted and never ticked is ticked at this import (same cut-off as the catch-up: due from 1 Nov 2026 — older ones are long delivered); a hand-untick is respected
-      if(!set.delv&&!ex.delv&&!ex.shippedAt&&!isHoldC&&!isOnHold(ex)&&stepAutoDeliv(set.step||ps)&&!ovrHolds(ex.delvOverride,set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM){set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery (already at '+sh(set.step||ps)+')');}
+      if(!set.delv&&!ex.delv&&!ex.shippedAt&&!woFinished(ex)&&!isHoldC&&!isOnHold(ex)&&stepAutoDeliv(set.step||ps)&&!ovrHolds(ex.delvOverride,set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM){set.delv=true;autoTag.push(ex.wo);what.push('auto-tagged for delivery (already at '+sh(set.step||ps)+')');}
       /*health 10 Dec (Garry: "To plan"): released from ON HOLD by THIS import — the job is judged as it is after the import (no longer held):
         back on 🚚 Deliveries in To plan when its step auto-ticks (6/7/8) or it was tagged when it went on hold. The old van / day is never restored.*/
-      else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!(isShipC&&!(ex.shipBack&&ex.shipBack.cs===cs))&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
+      else if(set.cienHold===false&&!set.delv&&!ex.delv&&!ex.shippedAt&&!woFinished(ex)&&!(isShipC&&!(ex.shipBack&&ex.shipBack.cs===cs))&&!ovrHolds(ex.delvOverride,set.step||ps)&&(holdWasTagged(ex)||stepAutoDeliv(set.step||ps)&&ex.dueDate&&String(set.dueDate||ex.dueDate)>=DELV_CATCHUP_FROM)){
         /*round 5: not when this same import ships it (9/10/11) — it goes to Shipped, no To plan tick and no rebook note*/
         set.delv=true;autoTag.push(ex.wo);what.push('back on Deliveries — To plan'+(holdWasBooked(ex)?' (was booked '+ex.holdDel+' — rebook)':''));}
       if(cs&&ex.cienStep!==cs)fill.cienStep=cs;
