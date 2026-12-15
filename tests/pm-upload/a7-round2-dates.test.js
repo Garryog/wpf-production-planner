@@ -23,6 +23,7 @@ const tick = (p, wo, v, attr) => p.evaluate(({ wo, v, attr }) => { const r = [..
 const btn = (p, id) => p.evaluate(id => { const b = document.getElementById(id); if (!b) return 'none'; b.click(); return 'ok'; }, id);
 const pick = (p, v) => p.evaluate(v => { const s = document.querySelector('[data-pmpick]'); s.value = v; s.dispatchEvent(new Event('change')); }, v);
 const W = (n, b) => '⚠ ' + n + ' due date' + (n !== 1 ? 's' : '') + ' will change' + (b ? ' · ' + b + ' booked deliver' + (b !== 1 ? 'ies' : 'y') + ' will come off the van to be rebooked' : '') + ' — check this file is your latest export';
+const WD = '⚠ 2 due dates · 1 delivery date will change — check this file is your latest export'; // round 3: a delivery date ticked Take is counted too
 (async () => {
   const browser = await H.chromium.launch();
   try {
@@ -42,10 +43,10 @@ const W = (n, b) => '⚠ ' + n + ' due date' + (n !== 1 ? 's' : '') + ' will cha
       await btn(p, 'dk-take'); r = await radios(p);
       rec('B2 Take all → every due radio Take (803 too), warning 4 due dates · 1 booked', Object.values(r.dk).every(x => x === 'take') && r.warn === W(4, 1), JSON.stringify(r));
       await tick(p, 'WO-801', 'keep'); await tick(p, 'WO-807', 'keep'); await tick(p, 'WO-804', 'take', 'data-dlk'); r = await radios(p);
-      rec('B2 ticking single radios updates the warning (801 + 807 Keep → 2 due dates, no booked delivery)', r.warn === W(2, 0), r.warn);
+      rec('B2 ticking single radios updates the warning (801 + 807 Keep → 2 due dates + 804's delivery date, no booked delivery)', r.warn === WD, r.warn);
       await pick(p, 'P1'); await sleep(400); r = await radios(p);
       const v = await view(p);
-      rec('B3 ticks survive a customer re-pick (801 keep, 802 take, 803 take, 807 keep, 804 delivery Take); warning unchanged', r.dk['WO-801'] === 'keep' && r.dk['WO-802'] === 'take' && r.dk['WO-803'] === 'take' && r.dk['WO-807'] === 'keep' && r.dlk['WO-804'] === 'take' && r.warn === W(2, 0) && /1 new/.test(v.head), JSON.stringify(r) + ' ' + v.head);
+      rec('B3 ticks survive a customer re-pick (801 keep, 802 take, 803 take, 807 keep, 804 delivery Take); warning unchanged', r.dk['WO-801'] === 'keep' && r.dk['WO-802'] === 'take' && r.dk['WO-803'] === 'take' && r.dk['WO-807'] === 'keep' && r.dlk['WO-804'] === 'take' && r.warn === WD && /1 new/.test(v.head), JSON.stringify(r) + ' ' + v.head);
       const skipLine = (v.skip.split('\n').find(l => /WO-806/.test(l)) || '');
       rec('B8 [MINOR] a skipped row whose job is ALREADY shipped here (same step 9, only the due date differs) is not labelled "would ship"', !/would ship/.test(skipLine) && !/would ship/.test(v.skip.split('\n')[0]), v.skip.split('\n')[0] + ' | ' + skipLine);
       await apply(p);
