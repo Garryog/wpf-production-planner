@@ -2667,7 +2667,7 @@ function stepShipApply(o,v,by,at){ /*G2: the apply part of stepShipHand, shared 
   if(!isShipped(o)){o.shippedAt=at;o.shippedStep=v;delete o.shipBack;logEdit(o,'Moved to Shipped — set by hand: '+v,by);}
   if(n>=10&&!o.installedAt){o.installedAt=at;h.inst=true;logEdit(o,'Installed — set by hand',by);}
   /*Garry 11 Nov: 11 by hand does NOT tick "Installation complete" — that stays its own button*/
-  o.stepHand=h;
+  o.stepHand=h;o.plShip={at,by}; /*round 4: the planner shipped it — old screens never delete this (they do delete stepHand at 12 ON HOLD), so the old-data guess shipRevImp never applies*/
 }
 let shSrch='',shDel='',shDone=false,shHoldQ='';
 /* S2 (Garry 10 Nov): Project and PM filters on the Shipped tab (both lists). The project is the job's own (P-number pid, else
@@ -2779,7 +2779,7 @@ function renderShipped(app){
 /* "↩ Bring back to board" from Shipped (and d19-5 ↩ Back to Deliveries for a shipped step-9 job): shipBack stops the next Cienapps
    import that still says the same step from shipping it again. */
 function shipBackApply(o,by){
-  o.shipBack={at:nowISO(),by,cs:o.cienStep||o.shippedStep||''};delete o.shippedAt;delete o.completeAt;delete o.completeBy;delete o.delShipD;
+  o.shipBack={at:nowISO(),by,cs:o.cienStep||o.shippedStep||''};delete o.shippedAt;delete o.completeAt;delete o.completeBy;delete o.delShipD;delete o.plShip;
   /*S1: a step set by hand to 9/10/11 goes back to the step it had before (only while it is still the hand-set one)*/
   const h=o.stepHand;if(h&&String(o.step||'').trim()===h.to){o.step=h.from||'';if(h.inst)delete o.installedAt;logEdit(o,'Step '+h.to+' → '+(h.from||'—')+' (the step set by hand undone)',by);}
   delete o.stepHand;
@@ -11092,7 +11092,7 @@ function delStatusMenu(o){
    Undo (10 s bar) puts back exactly what it had. Cienapps / P-number jobs only, not loaded / on the road / delivered; hand jobs never. */
 function delShipRole(){return ROLE==='office'||ROLE==='prod'||!ROLE;} // office and Production Manager only (Garry to confirm the Production Manager)
 function delShipCan(o){return delShipRole()&&!!o&&!o.manual&&DB.orders.includes(o)&&!isOnHold(o)&&!o.delShipD&&!o.delDelivAt&&!o.delDone;}
-const SHIP_UNDO_K=['step','shippedAt','shippedStep','stepHand','installedAt','shipBack','delShipD'];
+const SHIP_UNDO_K=['step','shippedAt','shippedStep','stepHand','installedAt','shipBack','delShipD','plShip'];
 function delShipDo(os){
   os=(os||[]).filter(o=>delShipCan(o)&&!dStage(o));if(!os.length){toast('Nothing to mark shipped (loaded / on the road / delivered jobs and jobs added by hand are left)',true);return;}
   const one=os.length===1,V='9. JOB SHIPPED',am=attnMap();
@@ -12606,8 +12606,10 @@ function impOneStepTxt(x){return 'This file only contains jobs at step'+(x.steps
    that brings 9 / 10 / 11 (or, for a job saved before this marker, by the first ON HOLD import while the last Cienapps step was 9+).
    Kept through ON HOLD, a blank step and a file the job is missing from. Cleared by the reversal (shipRevApply) or by an import below 9
    while the planner does not have it shipped. It does not count when the last Cienapps step seen is below 9 (an old screen's import
-   cannot clear it). shipRevImp (the old-data guess) is only for jobs with no marker — after this change every import ship sets it. */
-function shipRevImp(ex){const c=String(ex.cienStep||'').trim();return !ex.cienShipped&&isShipped(ex)&&stepIsShipped(ex.shippedStep)&&!ex.stepHand&&!ex.delShipD&&(!c||stepOnHold(c));}
+   cannot clear it). shipRevImp (the old-data guess) is only for jobs with no marker — after this change every import ship sets it.
+   Round 4 (the rule): reversed only if Cienapps itself has said shipped (marker, or last step 9+); the old-data guess never applies to a
+   job the planner shipped — plShip (every hand ship) / delShipD (Deliveries) mark it, and an old screen never deletes them. */
+function shipRevImp(ex){const c=String(ex.cienStep||'').trim();return !ex.cienShipped&&isShipped(ex)&&stepIsShipped(ex.shippedStep)&&!ex.stepHand&&!ex.delShipD&&!ex.plShip&&(!c||stepOnHold(c));}
 function cienSaidShip(ex){const r=stepRank(ex.cienStep);return !!ex.cienShipped&&!(r!==null&&r<9);}
 function plShipped(ex){return isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step));} // the planner has it shipped
 function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&plShipped(ex)&&(stepIsShipped(ex.cienStep)||cienSaidShip(ex)||shipRevImp(ex))&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
@@ -12616,7 +12618,7 @@ function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&plShipped(ex)&
 function shipRevApply(ex,rv,at){
   const was=ex.delVeh&&ex.delDay?slotLblO(ex):'',st=delStampTxt(ex);
   logEdit(ex,'Shipment reversed in Cienapps: '+(rv.cienWas||rv.from||'—')+' → '+rv.to+' — back on the board'+(st?' (was'+st+')':''),'(import)');
-  ['shippedAt','shippedStep','installedAt','completeAt','completeBy','completeOverride','stepHand','delShipD','shipBack','cienShipped'].forEach(k=>delete ex[k]);
+  ['shippedAt','shippedStep','installedAt','completeAt','completeBy','completeOverride','stepHand','delShipD','plShip','shipBack','cienShipped'].forEach(k=>delete ex[k]);
   if(ex.delv){['delLoadedAt','delDispAt','delDelivAt','ldBy','delivBy','delWk','missWhy','delPlacedBy','delPlacedAt'].forEach(k=>delete ex[k]);
     ex.delDone=false;ex.delVeh='';ex.delDay='';ex.delRebook={at,by:'(import)',why:'Shipment reversed in Cienapps — rebook',was,rev:1,back:1};}
 }
@@ -13104,7 +13106,7 @@ function applyImport(plan){
     (plan.reversed||[]).forEach(rv=>{const ex=get(rv);if(!ex||String(ex.step||'').trim()!==rv.to)return;shipRevApply(ex,rv,at);nRev++;});
     // shipped / invoiced → Shipped tab (first time seen)
     let nShip=0;
-    (plan.shipped||[]).forEach(s=>{const ex=get(s);if(!ex||ex.shippedAt)return;ex.shippedAt=at;ex.shippedStep=s.cs;delete ex.shipBack;nShip++;logEdit(ex,'Moved to Shipped — Cienapps: '+s.cs,'(import)');});
+    (plan.shipped||[]).forEach(s=>{const ex=get(s);if(!ex||ex.shippedAt)return;ex.shippedAt=at;ex.shippedStep=s.cs;delete ex.shipBack;delete ex.plShip;nShip++;logEdit(ex,'Moved to Shipped — Cienapps: '+s.cs,'(import)');});
     (plan.marks||[]).forEach(m=>{const ex=get(m);if(!ex||!ex.shippedAt)return;
       if(m.inst&&!ex.installedAt){ex.installedAt=at;logEdit(ex,'Installed — Cienapps: '+m.cs,'(import)');}
       if(m.done&&!ex.completeAt){ex.completeAt=at;ex.completeBy='Cienapps';logEdit(ex,'Installation complete — Cienapps: '+m.cs,'(import)');}});
