@@ -111,6 +111,20 @@ const pick = (p, k, v) => p.evaluate(({ k, v }) => { const s = [...document.quer
       rec('15 …the preview stays open with Apply enabled to try again', v && v.dis === false && /Apply upload/.test(v.ap), v && v.ap);
       await J.close();
     }
+    // ---- 15 two customers picked: the first link lands, the second fails → stopped; what is the PM told?
+    {
+      const S = server([]);
+      const J = await pm(browser, S, JOHN); const p = J.page;
+      await upload(p, [HDR, R('WO-961', 'Alpha Co', S5, '2026-11-25'), R('WO-962', 'Beta Co', S5, '2026-11-25')]);
+      const v = await view(p); for (const s of v.sel) { await pick(p, s.k, 'P1'); await sleep(300); }
+      await p.evaluate(() => { window.__t = []; const tw = window.toast; window.toast = (m, e) => { window.__t.push(String(m)); return tw && tw(m, e); };
+        const ol = window.ltiLink; window.ltiLink = async (o, pid, n) => { if (/Beta/.test(o.customer)) throw new Error('no answer'); return ol(o, pid, n); }; });
+      await apply(p, 8000);
+      const t = await p.evaluate(() => window.__t), p1 = proj(S, 'P1');
+      rec('15 second link fails: nothing applied (no jobs added)', !dbo(S, 'WO-961') && !dbo(S, 'WO-962'));
+      rec('15 [MINOR] …the message does not say "Nothing was changed" when the first customer WAS linked', !((p1.cien_names || []).includes('Alpha Co') && t.some(m => /Nothing was changed/.test(m))), JSON.stringify({ t, p1: p1.cien_names }));
+      await J.close();
+    }
     // ---- 15 link OK then the backup fails and the PM answers Cancel to "go ahead without a backup?"
     {
       const S = server([O('WO-970', { customer: 'Bakco' })]);
