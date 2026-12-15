@@ -2618,14 +2618,15 @@ function renderBoard(app){
   document.querySelectorAll('[data-hi]').forEach(inp=>inp.onchange=function(){const o=DB.orders.find(x=>x.wo===this.dataset.hi);const v=parseFloat(this.value)||0;if(o)officeWho(by=>{logEdit(o,'Hours '+o.hours+' → '+v,by);o.hours=v;o.hoursEstimated=false;o.hoursSrc='hand';sched();render();},()=>render());});
   document.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{
     if(!confirm('Delete '+btn.dataset.del+' from the planner?'))return;
-    officeWho(by=>{
+    lsLastWoAsk(btn.dataset.del,lists(),arc=>officeWho(by=>{ // (Garry 15 Dec) a list left with no work order: archive it or keep it — asked first
     if(!V2())(DB.holdLog=DB.holdLog||[]).push({at:nowISO(),act:'wo-deleted',list:btn.dataset.del,proj:'',n:0,m:'',by});
     DB.orders=DB.orders.filter(o=>o.wo!==btn.dataset.del);
     delete orig[btn.dataset.del];delete origStep[btn.dataset.del];
     lists().forEach(l=>{if((l.wos||[]).includes(btn.dataset.del))listTag(l,btn.dataset.del,false,by);}); // release cutting-list tags
+    arc.forEach(l=>listArchive(l,by));
     cleanGroups();
-    sched();render();toast('Order removed');
-    });
+    sched();lsSched();render();toast('Order removed'+(arc.length?' — '+arc.length+' list'+(arc.length!==1?'s':'')+' with no work order archived':''));
+    }));
   });
   // Drag & drop to swap weeks
   const tbody=document.getElementById('tbody');
@@ -3487,6 +3488,28 @@ function listSetDone(l,mode,on,by,why){ // sign-off; off = "Undo" on the bench, 
 function listSetFlag(l,f,on,by){ // f: 'noCut' | 'noFit'
   if(V2()){lqList({t:'done',list:l.id,mode:f==='noCut'?'no_cut':'no_fit',on:!!on,by});return;}
   l[f]=on;(l.log=l.log||[]).push({at:nowISO(),by,what:(f==='noCut'?'No cutting':'No fittings')+(on?' ticked':' unticked')});
+}
+/* (Garry 15 Dec: "how can we stop this happening") taking the LAST work order off a list asks first:
+   "This list will have no work order. Archive it?" — [Archive the list] [Keep it as a list with no work order] [Cancel].
+   go(arc): arc = the lists to archive (after the work order is taken off; [] = keep). Cancel: nothing happens.
+   A list already sent, started or signed off on the saw / stores is never archived from here (as today: the tag only comes off). */
+function lsLastWoAsk(wo,ls,go){
+  if(!V2()){go([]);return;} // old list store: "archive" there is a delete — never offered (nothing is ever deleted)
+  const last=(ls||[]).filter(l=>l&&!l.tpl&&!l.archived&&(l.wos||[]).includes(wo)&&!(l.wos||[]).some(w=>w!==wo&&String(w==null?'':w).trim()));
+  const kept=last.filter(l=>!!l.sentAt||listStarted(l,'saw')||listStarted(l,'fit')),can=last.filter(l=>!kept.includes(l));
+  if(!can.length){go([]);return;}
+  const one=can.length===1,nm=l=>'"'+escA(l.name)+'"'+(l.project?' ('+escA(l.project)+')':'');
+  const ov=document.createElement('div');ov.className='pod-ovl';ov.id='lw-last';
+  ov.innerHTML=`<div class="pod-in" style="min-width:min(440px,92vw);max-width:540px">
+    <div style="font-weight:800;color:#14335c;font-size:17px;margin-bottom:6px">${escA(wo)} comes off ${one?nm(can[0]):can.length+' lists: '+can.map(nm).join(', ')}</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:12px">${one?'This list will have no work order. Archive it?':'These lists will have no work order. Archive them?'}</div>
+    ${kept.length?`<div style="font-size:12px;color:var(--t3);margin-bottom:10px">${kept.map(nm).join(', ')} — already sent, started or signed off on the saw / stores: kept as ${kept.length===1?'it is':'they are'} (not archived from here).</div>`:''}
+    <button class="rbtn" data-lwlast="arc" style="display:block;width:100%;text-align:left;font-size:15px;margin-bottom:8px"><b>${one?'Archive the list':'Archive the lists'}</b><br><span style="font-size:12px;color:var(--t3)">Off the saw and stores. Nothing is deleted.</span></button>
+    <button class="rbtn" data-lwlast="keep" style="display:block;width:100%;text-align:left;font-size:15px;margin-bottom:8px"><b>${one?'Keep it as a list with no work order':'Keep them as lists with no work order'}</b><br><span style="font-size:12px;color:var(--t3)">Shown on Cutting Lists under "Lists with no work order".</span></button>
+    <div style="text-align:right;margin-top:6px"><button class="btn btn-s" id="pod-x">Cancel</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
+  ov.querySelectorAll('[data-lwlast]').forEach(b=>b.onclick=()=>{ov.remove();go(b.dataset.lwlast==='arc'?can:[]);});
 }
 function listArchive(l,by){ // V2: Delete becomes Archive — nothing is ever deleted (decision 5)
   if(V2()){lqList({t:'archive',list:l.id,by});return;}
@@ -9768,7 +9791,7 @@ function renderLists(app){
   });
   document.querySelectorAll('[data-untag]').forEach(b=>b.onclick=()=>{
     const[id,wo]=b.dataset.untag.split('|');const l=lists().find(x=>x.id===id);if(!l)return;
-    listTag(l,wo,false);lsSched();render();
+    lsLastWoAsk(wo,[l],arc=>{listTag(l,wo,false);arc.forEach(x=>listArchive(x,whoNow()));lsSched();render();if(arc.length)toast(V2()?'List archived':'List deleted');}); // (Garry 15 Dec) the last work order: archive or keep, asked first
   });
   // Done is done: finished work only goes back to a bench through this deliberate, reasoned action
   document.querySelectorAll('[data-lreset]').forEach(b=>b.onclick=()=>{
