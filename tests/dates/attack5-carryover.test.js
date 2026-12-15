@@ -265,7 +265,11 @@ const LIT = () => ({ prev: document.getElementById('wkb-prev').className, next: 
       const lpf = listsOn && /function lpfSec\(/.test(require('fs').readFileSync(path.join(ROOT, 'index.html'), 'utf8'));
       const diff = roles.filter(r => r !== 'prod' && !(lpf && r === 'design') && now_[r] !== old[r]);
       rec('B8' + tag + ' PM / management / drawing office / saw / stores / driver / floor screens identical to before the carry-over', !diff.length, diff.map(r => r + ': OLD "' + old[r].slice(0, 120) + '" NEW "' + now_[r].slice(0, 120) + '"').join(' || '));
-      const pOld = old.prod, pNew = now_.prod, pre = listsOn ? '' : '🧭 Today 🚚 Deliveries ';
+      // re-pointed (Tester round 1 on shipped follow-ups, 14 Dec — F2, Garry 11 Dec): the scorecard footnote on the Production Manager
+      // screen gains ONE sentence ("A job shipped (📦) counts as delivered …") — checked present, then taken out before comparing.
+      const F2N = ' A job shipped (📦) counts as delivered — on time if not moved and the driver\'s tick or the shipped date is on or before its day.';
+      if (!listsOn) rec('B9' + tag + ' allowed wording (F2): the scorecard footnote has the "shipped counts as delivered" sentence', now_.prod.includes(F2N) && !old.prod.includes(F2N), '');
+      const pOld = old.prod, pNew = now_.prod.split(F2N).join(''), pre = listsOn ? '' : '🧭 Today 🚚 Deliveries ';
       const strip = listsOn ? pNew.replace('🧭 Today 🚚 Deliveries 📋 Lists', '🧭 Today 📋 Lists') : pNew;
       rec('B9' + tag + ' Production Manager Today screen = the old one + only the "🧭 Today 🚚 Deliveries" buttons', listsOn ? strip === pOld : pNew === pre + pOld, 'OLD "' + pOld.slice(0, 160) + '" NEW "' + pNew.slice(0, 160) + '"');
     }

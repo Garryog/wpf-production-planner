@@ -58,10 +58,12 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   const saw = await F.dev(browser, S, 'saw'), st = await F.dev(browser, S, 'stores');
   // ---- the rule, side by side
   const ws = await bench(saw.page, 'saw'), wf = await bench(st.page, 'fit');
-  rec('saw bench = booked (LA, LM), sent (LS, LN1), snag (LG), started on the saw (LT cut, LH waiting, LD signed off)', ws === 'LA,LD,LG,LH,LM,LN1,LS,LT', ws);
+  // re-pointed (Tester round 2 on shipped follow-ups — F3 v2, Coder H1 26223b1): the all-shipped LI has a saw line waiting = an
+  // "item to follow" (Garry 11 Dec "yes") — v2 now loads it at start-up, so it IS on the saw (items to follow), not on the stores.
+  rec('saw bench = booked (LA, LM), sent (LS, LN1), snag (LG), started on the saw (LT cut, LH waiting, LD signed off) + LI (shipped, saw item to follow — F3)', ws === 'LA,LD,LG,LH,LI,LM,LN1,LS,LT', ws);
   rec('stores bench = booked (LA, LM), sent (LS, LN1), snag (LG) — the saw-side work does not bring LT / LH / LD', wf === 'LA,LG,LM,LN1,LS', wf);
   rec('(a) booked on a van + day shows; ticked 🚚 but still in To plan (LB) does not', /LA/.test(ws) && !/LB/.test(ws) && !/LB/.test(wf));
-  rec('all jobs shipped never shows — even a sent list (LC) and a list with a waiting line (LI)', !/LC|LI/.test(ws + '|' + wf));
+  rec('all jobs shipped never shows — even a sent list (LC); the shipped LI shows on the saw only for its item to follow (not on the stores)', !/LC/.test(ws + '|' + wf) && /LI/.test(ws) && !/LI/.test(wf), ws + ' | ' + wf);
   rec('(b) sent with no work order shows until both sides are signed off (LN1 yes, LN2 no)', /LN1/.test(ws) && /LN1/.test(wf) && !/LN2/.test(ws + wf));
   rec('parked unchanged: a booked job on hold in Cienapps is still left out (LP)', !/LP/.test(ws + wf));
   rec('brought back from Shipped, not booked: not on the bench (LR)', !/LR/.test(ws + wf));
@@ -86,11 +88,14 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   rec('saw DONE: LD (signed off, job live) stays; LN2 (finished) does not', /House LD/.test(done) && !/House LN2/.test(done), done.slice(0, 300));
   await saw.page.evaluate(() => { wlShowDone = false; wlShowHold = true; render(); });
   const hold = await saw.page.evaluate(() => ({ t: document.getElementById('app').innerText, tab: document.getElementById('wl-tab-hold').innerText }));
-  rec('saw WAITING: LH\'s waiting line, not the shipped job\'s (LI, MFC Walnut)', /House LH/.test(hold.t) && !/House LI|MFC Walnut/.test(hold.t) && /WAITING — 1\b/.test(hold.tab), hold.tab);
+  rec('saw WAITING: LH\'s waiting line AND the shipped job\'s item to follow (LI, MFC Walnut) — WAITING 2 (F3)', /House LH/.test(hold.t) && /House LI/.test(hold.t) && /MFC Walnut/.test(hold.t) && /WAITING — 2\b/.test(hold.tab), hold.tab);
+  rec('LI (only a waiting row) has no tickable TO DO card on the saw', !v.todo.includes('LI'), v.todo.join());
   const allH = await saw.page.evaluate(async () => { await lsLines(['LI']); return [allHolds(['saw'], 'hold').length, allHolds(['saw'], 'hold', true).length]; }); // LI is finished: its lines load only when opened
   // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): PR #28 (now main) leaves a shipped job's waiting rows out of the office
   // view too, so the office sees LH only (1) — LI (shipped) is not deleted: its waiting line is still in the data (checked below).
-  rec('Lists page view of holds = PR #28 rule (LH only, shipped LI left out), bench view 1', allH[0] === 1 && allH[1] === 1, allH.join());
+  // re-pointed (Tester round 1 on shipped follow-ups — F3, Garry 11 Dec "yes"): a shipped job's waiting line is an "item to follow"
+  // again — the office view and the bench count LH + LI (2).
+  rec('Lists page view of holds: LH + the shipped LI\'s item to follow (2), bench view 2 (F3)', allH[0] === 2 && allH[1] === 2, allH.join());
   const liKept = await saw.page.evaluate(() => Object.values(holdsOf('LI')).filter(v => v.st === 'hold').length);
   rec('…LI\'s waiting line is kept in the data (not deleted, not released)', liKept === 1, liKept);
   await saw.page.evaluate(() => { wlShowHold = false; render(); });
@@ -129,8 +134,10 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   // ---- Management tiles
   const dash = await F.dev(browser, S, 'dash');
   const tl = await dash.page.evaluate(() => [...document.querySelectorAll('.dsh-tile')].map(t => t.innerText.replace(/\s+/g, ' ')).join(' | '));
-  const exp = await dash.page.evaluate(() => [workLists('saw').filter(l => l.saw > 0 && !listDone(l.id).saw).length, workLists('fit').filter(l => l.fit > 0 && !listDone(l.id).fit).length]);
-  rec('Management tiles count bench lists only (cutting open / fittings to pick / waiting on material 1)', new RegExp('\\b' + exp[0] + ' CUTTING LISTS OPEN').test(tl) && new RegExp('\\b' + exp[1] + ' FITTINGS TO PICK').test(tl) && /\b1 WAITING ON MATERIAL/.test(tl) && exp[0] < 12, exp.join() + ' :: ' + tl.slice(0, 400));
+  // round 2 (F3 v2): the shipped LI is on the saw bench only for its item to follow — not "open" work until the row is released
+  const exp = await dash.page.evaluate(() => [workLists('saw').filter(l => l.saw > 0 && !listDone(l.id).saw && l.id !== 'LI').length, workLists('fit').filter(l => l.fit > 0 && !listDone(l.id).fit).length]);
+  // re-pointed round 2 (F3 v2): waiting on material = LH + the shipped LI's item to follow = 2
+  rec('Management tiles count bench lists only (cutting open / fittings to pick / waiting on material 2 — LH + LI item to follow)', new RegExp('\\b' + exp[0] + ' CUTTING LISTS OPEN').test(tl) && new RegExp('\\b' + exp[1] + ' FITTINGS TO PICK').test(tl) && /\b2 WAITING ON MATERIAL/.test(tl) && exp[0] < 12, exp.join() + ' :: ' + tl.slice(0, 400) + ' … ' + (tl.match(/\d+ CUTTING LISTS OPEN|\d+ FITTINGS TO PICK/g) || []).join(' / '));
   // ---- booking taken off the van (last: these changes are saved and the other screens would see them)
   await saw.page.evaluate(() => { const o = DB.orders.find(x => x.wo === 'WO-A'); o.delVeh = ''; o.delDay = ''; delete o.delWk; render(); });
   rec('booking removed, nothing started: LA leaves the saw', !(await bench(saw.page, 'saw')).includes('LA'));

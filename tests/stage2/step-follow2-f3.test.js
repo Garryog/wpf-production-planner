@@ -45,7 +45,9 @@ const ORDERS = () => [
     info('start panels', JSON.stringify(pn));
     if (hasAhead) {
       rec('excluded: P-number, hand job, on hold, no Cienapps step', ![W.P, W.man, W.hold, W.noc].some(w => pn.ahead.includes(w)), JSON.stringify(pn.ahead));
-      rec('excluded: a job on the Delivered panel (step 9 vs Cienapps 7) is not also on Ahead', pn.dlv.includes(W.dlv) && !pn.ahead.includes(W.dlv), JSON.stringify(pn));
+      // re-pointed (Tester round 1 on shipped follow-ups — F1, Garry 11 Dec): W.dlv is SHIPPED in the planner (step 9, shippedAt) and
+      // the driver ticked it delivered — never on "✓ Delivered" (it IS shipped); it is on Ahead (set 9 in Cienapps) — on ONE panel only.
+      rec('excluded: a shipped job the driver ticked delivered (step 9 vs Cienapps 7) is on Ahead only, never also on Delivered (F1)', !pn.dlv.includes(W.dlv) && pn.ahead.includes(W.dlv), JSON.stringify(pn));
       rec('included at load: a job at 8 with Cienapps 6 (set earlier, applied) is on Ahead', pn.ahead.includes(W.gone) && pn.ahead.includes(W.xss), JSON.stringify(pn.ahead));
       const pr = await ev(wo => { const real = preCienRows; preCienRows = () => [{ o: DB.orders.find(o => o.wo === wo), p: {} }]; const a = aheadRows().map(o => o.wo); preCienRows = real; return a; }, W.proc);
       rec('excluded: a job on the Processed list (preCienRows stubbed to list it) is not on Ahead', !pr.includes(W.proc), JSON.stringify(pr));
@@ -104,7 +106,10 @@ const ORDERS = () => [
     if (hasAhead) {
       rec('import still behind: hand job stays on Ahead', pn.ahead.includes(W.hand));
       rec('backwards 8→6: on Ahead right after Apply, planner keeps 8', pn.ahead.includes(W.back) && (await ev(w => DB.orders.find(o => o.wo === w).step, W.back)) === S[8]);
-      rec('reversed shipment 9→7: on Ahead right after Apply, still shipped in the planner', pn.ahead.includes(W.rev) && (await ev(w => !!DB.orders.find(o => o.wo === w).shippedAt, W.rev)));
+      // re-pointed (Tester round 1 — F4, Garry 11 Dec "if reversed on one needs to reverse on the other"; replaces the 10 Dec rule):
+      // Cienapps had it at 9 (cienStep 9) and now says 7 → the planner reverses too: not shipped, step 7, not on Ahead.
+      const rv = await ev(w => { const o = DB.orders.find(o => o.wo === w); return { sh: !!o.shippedAt, step: o.step }; }, W.rev);
+      rec('reversed shipment 9→7 (Cienapps had 9): reversed in the planner right after Apply — step 7, off Shipped, not on Ahead (F4)', !pn.ahead.includes(W.rev) && !rv.sh && rv.step === S[7], JSON.stringify({ rv, ahead: pn.ahead }));
       rec('reversed shipment: preview flags "shipment reversed in Cienapps"', r1.fl.some(x => x.startsWith(W.rev) && /shipment reversed/.test(x)), r1.fl.join(' | '));
       rec('never on two panels at once (Changes / Delivered / Ahead / Processed) after import', !both(pn).filter(x => !x.startsWith(W.wk)).length, both(pn).join(' '));
       rec('job missing from the Cienapps file (old cienStep 6) stays on Ahead', pn.ahead.includes(W.gone));
@@ -114,7 +119,8 @@ const ORDERS = () => [
     if (hasAhead) {
       const t2 = await H.open({ browser, now: NOW, server: t.server });
       const pn2 = await t2.page.evaluate(() => ({ ahead: aheadRows().map(o => o.wo), chg: changes().map(o => o.wo) }));
-      rec('second PC (fresh load): backwards + reversed jobs on Ahead, not on Changes', pn2.ahead.includes(W.back) && pn2.ahead.includes(W.rev) && !pn2.chg.includes(W.back) && !pn2.chg.includes(W.rev), JSON.stringify(pn2));
+      // re-pointed (F4): the reversed shipment is reversed, so it is on neither panel on the second PC; 8→6 still on Ahead
+      rec('second PC (fresh load): backwards job on Ahead, reversed shipment on neither Ahead nor Changes (F4), not on Changes', pn2.ahead.includes(W.back) && !pn2.ahead.includes(W.rev) && !pn2.chg.includes(W.back) && !pn2.chg.includes(W.rev), JSON.stringify(pn2));
       await t2.close();
     }
     // import catches up
@@ -143,7 +149,8 @@ const ORDERS = () => [
     const rb = await H.importAoa(t3.page, [HDR, ['WO-7300-1', 'Blank', 'NewCo', '2026-12-18', '', 500], [W.plain, 'T', 'Cust', '2026-12-11', '', 1000], ['WO-7301-1', 'Ok', 'NewCo', '2026-12-18', S[5], 500]]);
     const fl = (rb.plan && rb.plan.flagged || []).map(f => f.wo + ': ' + f.why);
     info('F4 blank-step file flags', fl.join(' | '));
-    rec('F4: NEW job with a blank step is flagged; existing job with blank step and a normal new job are not', fl.some(x => x.startsWith('WO-7300-1') && /no Cienapps step/.test(x)) && !fl.some(x => (x.startsWith(W.plain) || x.startsWith('WO-7301-1')) && /no Cienapps step/.test(x)), fl.join(' | '));
+    // re-pointed (Tester round 1 — F6, Garry 11 Dec "flag"): an EXISTING job with a blank step is flagged too now; a normal new job is not
+    rec('F4/F6: NEW job and EXISTING job with a blank step are flagged; a normal new job is not', fl.some(x => x.startsWith('WO-7300-1') && /no Cienapps step/.test(x)) && fl.some(x => x.startsWith(W.plain) && /no Cienapps step/.test(x)) && !fl.some(x => x.startsWith('WO-7301-1') && /no Cienapps step/.test(x)), fl.join(' | '));
     await t3.close();
 
     // ---- speed: 1,500 jobs, 300 ahead

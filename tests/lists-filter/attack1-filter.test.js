@@ -367,8 +367,16 @@ const appHtmlLW = p => p.evaluate(() => { const app = document.getElementById('a
           }
           if (t) await t.page.context().close(); out._err = (S.errors || []).length; return out; };
         const RULE = { n: 0 }; // (2 Dec) see grab
-        const a = await grab(HEADHTML, LW && on), b = await grab(MAIN);
-        rec('11 lists switch ' + (on ? 'ON' : 'OFF') + ': the Saw / Stores scheduled-only rule (2 Dec, deliberate) was set aside on the saw, stores and Management screens before the comparison', RULE.n === 3, j(RULE));
+        const a = await grab(HEADHTML, LW && on); const nHead = RULE.n; const b = await grab(MAIN);
+        // re-pointed (Tester round 1 on shipped follow-ups, 14 Dec): origin/main now has the rule too (#29 merged, e43bd38), so it is set
+        // aside on BOTH sides — 3 screens each (was: 3 in total, only HEAD had it).
+        rec('11 lists switch ' + (on ? 'ON' : 'OFF') + ': the Saw / Stores scheduled-only rule (2 Dec, deliberate) was set aside on the saw, stores and Management screens before the comparison (3 on HEAD, 3 on main)', nHead === 3 && RULE.n === 6, j({ head: nHead, all: RULE.n }));
+        // re-pointed (Tester round 1 on shipped follow-ups — named allowed wording, Garry 11 Dec): F1 Shipped note, F2 scorecard footnote —
+        // each checked present on HEAD, then put back to main's words before the character-for-character comparison below.
+        { const F1N = [' (a booked one stays on the driver\'s phone for its van and day, so he can tick it delivered, and is filed in 📚 Past weeks when its week is closed)', ' (a booked one is filed in 📚 Past weeks when its week is closed)'];
+          const F2N = ' A job shipped (📦) counts as delivered — on time if not moved and the driver\'s tick or the shipped date is on or before its day.';
+          rec('11 lists switch ' + (on ? 'ON' : 'OFF') + ' (F1 / F2 wording, allowed): HEAD office:h has the driver\'s-phone note, dash / prod:today the shipped footnote', String(a['office:h'] || '').includes(F1N[0]) && String(a.dash || '').includes(F2N) && String(a['prod:today'] || '').includes(F2N));
+          Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split(F1N[0]).join(F1N[1]).split(F2N).join(''); }); }
         // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
         // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): main (PR #28) now has the same Shipped note — only put the old words back when main still has them
         if (Object.values(b).some(v => typeof v === 'string' && /except a job loaded \/ on the road/.test(v))) Object.keys(a).forEach(k => { if (typeof a[k] === 'string') a[k] = a[k].split('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).').join('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.'); });

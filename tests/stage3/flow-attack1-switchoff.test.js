@@ -73,6 +73,13 @@ const normDates = s => norm(s).replace(/^🧭 Today 🚚 Deliveries /, '').repla
   const bars = b.out.__bars; delete a.out.__bars; delete b.out.__bars;
   rec('switch off — the only extra: one docket button row, on the Stores screen only, reading exactly "' + DK_BAR + '"',
     Object.entries(bars).every(([k, v]) => k === 'stores/-' ? v.n === 1 && (norm(v.bar) === DK_BAR || norm(v.bar) === '') : v.n === 0), JSON.stringify(bars));
+  /* Named allowed differences (Tester round 1 on shipped follow-ups, Garry 11 Dec) — each checked present on this branch, then taken
+     out before comparing; nothing else loosened: prod / dash — the scorecard footnote's one new sentence (F2); the import preview —
+     the red "This file only contains jobs at step 5 …" warning (F5: this two-row file has one step while the board has others). */
+  const F2N = ' A job shipped (📦) counts as delivered — on time if not moved and the driver\'s tick or the shipped date is on or before its day.';
+  const F5R = /⚠ This file only contains jobs at step [\s\S]*?you'll be asked to confirm\.\s*/;
+  for (const k of ['prod/-', 'dash/-']) if (b.out[k] !== undefined) { rec('allowed difference (F2) ' + k + ': scorecard footnote sentence present', b.out[k].includes(F2N) && !a.out[k].includes(F2N)); b.out[k] = b.out[k].split(F2N).join(''); }
+  if (b.out['import preview + apply'] !== undefined) { rec('allowed difference (F5) import preview: the one-step file warning is shown', F5R.test(b.out['import preview + apply'])); b.out['import preview + apply'] = b.out['import preview + apply'].replace(F5R, ''); }
   for (const k of Object.keys(a.out)) {
     const x = normDates(a.out[k]), y = normDates(b.out[k]);
     let i = 0; while (i < x.length && x[i] === y[i]) i++;

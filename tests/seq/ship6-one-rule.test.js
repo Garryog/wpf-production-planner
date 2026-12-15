@@ -73,7 +73,10 @@ const until = async (f, ms) => { for (let i = 0; i < (ms || 6000) / 100; i++) { 
     await pm.page.evaluate(() => { render(); document.getElementById('seq-hist') && document.getElementById('seq-hist').click(); }); await sleep(300); await L.closeDlg(pm.page);
     await pm.page.evaluate(() => { pmTab = ''; render(); pmTab = 'seq'; render(); }); await sleep(200);
     const shown = await L.seqShown(pm.page);
-    rec('Q2 WO-1 shipped with a held list line: still on the board (' + JSON.stringify(brd) + ') but OFF the sequence', !shown.some(r => r.wo === 'WO-1') && (brd.board || !brd.attn), JSON.stringify(brd) + ' ' + shown.map(r => r.wo || '⏳').join());
+    // re-pointed (Tester round 1 on shipped follow-ups — F3, Garry 11 Dec): a shipped job with a held list line is NEVER back on the
+    // Capacity Board; "needs attention" stays TRUE for it — decided: it feeds only the 📦 Shipped badge / "⚠ n waiting" (items to
+    // follow), nothing on the board; and it is OFF the sequence.
+    rec('Q2 WO-1 shipped with a held list line: OFF the board, "needs attention" (Shipped badge only), OFF the sequence (F3)', !shown.some(r => r.wo === 'WO-1') && !brd.board && brd.attn, JSON.stringify(brd) + ' ' + shown.map(r => r.wo || '⏳').join());
     const w = S.log.slice(mark).filter(x => /^(POST|PATCH|DELETE) \/(project_seq|seq_requests|seq_pre|rpc\/seq_)/.test(x));
     rec('13 no write to project_seq / seq_requests / seq_pre / seq_* functions while shipping, polling, redrawing, History', !w.length, w.join(' | '));
     rec('13 no page errors', !(S.errors || []).length, JSON.stringify(S.errors));

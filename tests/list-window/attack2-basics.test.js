@@ -139,6 +139,14 @@ function row() {
     };
     for (const [role, tabs] of [['office', ['b', 'l', 'd', 'h', 'i', 'x', 's']], ['pm', ['']], ['prod', ['']], ['saw', ['']], ['stores', ['']], ['design', ['']], ['dash', ['']], ['floor', ['']], ['driver', ['']]]) {
       const a = await shot(mainHtml, role, tabs), b = await shot(brHtml, role, tabs);
+      // re-pointed (Tester round 1 on shipped follow-ups, 14 Dec — named allowed wording, Garry 11 Dec): the Shipped tab note says a
+      // booked shipped job stays on the driver's phone (F1); the scorecard footnote (Production Manager / Management) has one more
+      // sentence (F2). Each is checked present on the branch, then put back to main's words; everything else still compared.
+      { const F1N = [' (a booked one stays on the driver\'s phone for its van and day, so he can tick it delivered, and is filed in 📚 Past weeks when its week is closed)', ' (a booked one is filed in 📚 Past weeks when its week is closed)'];
+        const F2N = ' A job shipped (📦) counts as delivered — on time if not moved and the driver\'s tick or the shipped date is on or before its day.';
+        Object.keys(b).forEach(k => { if (typeof b[k] !== 'string') return;
+          if (b[k].includes(F1N[0])) { rec('(F1 wording, allowed) ' + role + ' / ' + k + ': Shipped note names the driver\'s phone', typeof a[k] === 'string' && a[k].includes(F1N[1])); b[k] = b[k].split(F1N[0]).join(F1N[1]); }
+          if (b[k].includes(F2N)) { rec('(F2 wording, allowed) ' + role + ' / ' + k + ': scorecard footnote has the shipped sentence', typeof a[k] === 'string' && !a[k].includes(F2N)); b[k] = b[k].split(F2N).join(''); } }); }
       // re-pointed (E, 1 Dec 2026): the 📦 Shipped tab note was reworded on purpose — put the old words back before comparing
       // RE-POINTED saw-stores-van-or-sent round 1 (10 Dec): main (PR #28) now has the same Shipped note — only put the old words back when main still has them
       if (Object.values(a).some(v => typeof v === 'string' && /except a job loaded \/ on the road/.test(v))) Object.keys(b).forEach(k => { if (typeof b[k] === 'string') b[k] = b[k].split('and out of the week totals, and off 🚚 Deliveries — always (a booked one is filed in 📚 Past weeks when its week is closed).').join('and out of the week totals, and off 🚚 Deliveries — except a job loaded / on the road, or on a van this week, which stays there until the driver confirms or the week is closed.'); });

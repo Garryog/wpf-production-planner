@@ -50,7 +50,9 @@ function data(r) {
       await t.close();
     }
     const m = out.main, b = out.branch;
-    rec('(re-point) the branch board really had pills to take out (sequence on), main none', b.pills > 0 && !m.pills, b.pills + ' / ' + m.pills);
+    // re-pointed (Tester round 1 on shipped follow-ups, 14 Dec): origin/main now HAS the sequence number everywhere (PR #30, e43bd38),
+    // so main's board has the same pills — "main none" is stale. Both boards must carry the SAME number of pills (taken out of both).
+    rec('(re-point) both boards really had pills to take out (sequence on) — the same number on main (#30 merged) and the branch', b.pills > 0 && m.pills === b.pills, b.pills + ' / ' + m.pills);
     const wos = [...new Set(Object.keys(m.rows).concat(Object.keys(b.rows)))].sort();
     rec('board shows the same jobs (' + wos.length + ')', JSON.stringify(Object.keys(m.rows).sort()) === JSON.stringify(Object.keys(b.rows).sort()), Object.keys(m.rows).join() + ' / ' + Object.keys(b.rows).join());
     const chipDiff = wos.filter(w => (m.rows[w] || {}).chips !== (b.rows[w] || {}).chips);
