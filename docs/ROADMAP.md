@@ -772,3 +772,24 @@ work order only. i think this is the best and simplest way".
   WOs exist)"; a wrong file is offered the right way in, both ways; history "Cienapps import (uploaded by NAME, PM)"; safety backup
   before every PM upload; office Import tab shows "NAME uploaded N work orders for PROJECT at HH:MM" (last 7 days, read from job
   history). No Supabase change; nothing new in settings. Residual risk: all PMs share one PIN and pick their name on the phone.
+- **Garry 15 Dec (after the Tester's round 1):**
+  - "PMs can change dates and steps" → default (2) above is replaced: the PM preview now has the office's own per-row due-date
+    and delivery-date **Keep / Take** choice (Take all / Keep all too; no week-move), and a warning at the top when his file
+    changes dates: "⚠ N due dates will change · N booked deliveries will come off the van to be rebooked — check this file is
+    your latest export". Ship / hold / release / reversal stay office-only, as he chose earlier.
+  - "if PM imports work orders they need to go on to capacity board" → confirmed, no change needed: a PM upload adds new jobs
+    through the same import code as the office (same fields, auto-scheduled to their due-date week by the same rule, on hold /
+    unreadable date left unscheduled the same way). Nothing extra for the office to do.
+  - PM shared PIN: "ok for now".
+  - "JOHN add to PM page when he creates work order not before. this is less margin for error this way with merging locatiopns
+    with work orders" → his preference: projects / work orders come into the PM page from REAL work orders (this upload), not
+    before. Recorded only — no code change for it now.
+- **Round 2 fixes (Coder, 15 Dec):** a customer that already fits any project is never offered in the "not linked" picker and
+  never linked (a customer fitting two or more projects equally is offered only when one of them is his, and only those of his);
+  every picked customer is re-checked against the projects read fresh at Apply (linked elsewhere meanwhile → nothing linked or
+  applied, preview shown again); his projects re-read at Apply (a project taken off him → its rows "another PM's project", shown
+  again); a job at 12 ON HOLD in the planner with no on-hold marker counts as on hold (release stays office-only); a row the office
+  import would do nothing to is counted unchanged, not "office import needed"; no false "deleted on another PC"; a due-date-only
+  upload gets its history line (the Import-tab note counts it); a second failed customer link says which customer was linked.
+  Accepted-risk candidate for Garry: two PMs on the SAME project applying within about a second — the last save wins the step
+  (see the plan doc).
