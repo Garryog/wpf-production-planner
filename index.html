@@ -9483,7 +9483,7 @@ function phBindWork(mode){
     logEdit(o,'Photo list: '+(saw?'cut complete':'fittings picked')+' undone',ls.get('wpfOpName')||'');sched();render();});
 }
 document.addEventListener('click',e=>{const b=e.target&&e.target.closest&&e.target.closest('[data-phwo]');if(!b)return;e.preventDefault();e.stopPropagation();phDlg(b.dataset.phwo);},true);
-function lsStampProc(){const td=todayLocal();DB.orders.forEach(o=>{if(!o.procAt&&stepNo(o.step)>=5)o.procAt=td;});}
+function lsStampProc(only){const td=todayLocal();DB.orders.forEach(o=>{if(only&&!only.has(woKey(o.wo)))return;if(!o.procAt&&stepNo(o.step)>=5)o.procAt=td;});} // only (PM upload): a Set of the woKeys it may stamp
 function lsProcessed(o){const n=stepNo(o&&o.step);return n!==null&&n>=5&&n<=8;}
 // A job with no list: when its list is due and whether that has passed. Due = N working days after the WO was processed
 // (Settings, default 2) or the working day before the saw cuts it, whichever comes first.
@@ -12613,6 +12613,33 @@ function shipRevImp(ex){const c=String(ex.cienStep||'').trim();return !ex.cienSh
 function cienSaidShip(ex){const r=stepRank(ex.cienStep);return !!ex.cienShipped&&!(r!==null&&r<9);}
 function plShipped(ex){return isShipped(ex)||(!ex.shipBack&&stepIsShipped(ex.step));} // the planner has it shipped
 function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&plShipped(ex)&&(stepIsShipped(ex.cienStep)||cienSaidShip(ex)||shipRevImp(ex))&&!stepIsShipped(cs)&&!stepOnHold(cs)&&r!==null&&r<9;}
+/* PM upload (Garry 15 Dec: "i want an option the PM page that they can upload work orders for their own projects" · "Add and update"
+   · "Office only" for ship / hold / release / reversal · unlinked customer: "Let him pick"). The SAME import engine with
+   opts.pm = {name, pids:Set of his project ids, pick:{customer key: pid}}. pmScope decides, BEFORE anything else looks at the row,
+   whether a row may touch the planner at all: '' = his row, go on as the office import would; else the reason it is left for the
+   office import (the job is left exactly as it is — not even the Cienapps step marker moves, so the next office import still sees
+   the change and ships / holds / releases / reverses it). */
+const PM_SKIP_K=['ship','hold','release','reversal','draw','shippedHere','other','unlinked'];
+function pmCK(c){return sgPh(sgNorm(c));} // the customer key the picker uses (same tidy-up as projForCust)
+function pmRowCust(r,ex){return r.has&&r.has.customer?String(r.customer||''):String((ex&&ex.customer)||r.customer||'');}
+function pmOwnLink(r,ex){if(ex)return keyProj(ex);const p=lsProjForCust(pmRowCust(r,ex));return p&&p.id?String(p.id):'';} // the project by today's links only
+function pmScope(r,ex,pm){
+  const cs=r.has&&r.has.step?r.step:'',n=stepNo(cs);
+  let pid=pmOwnLink(r,ex);
+  if(!pid){const k=pmCK(pmRowCust(r,ex)),pk=k&&pm.pick?pm.pick[k]:'';if(!pk)return 'unlinked';pid=String(pk);}
+  if(!pm.pids||!pm.pids.has(pid))return 'other';
+  if(!ex){
+    if(stepIsShipped(cs))return ''; // a new job Cienapps already has shipped is never added by any import (counted "not added", as the office import does)
+    if(stepOnHold(cs))return 'hold';
+    if(r.key.indexOf('WO-D')>-1||/drawing/i.test(cs)||n===1)return 'draw';
+    return '';}
+  if(stepIsShipped(cs))return 'ship';
+  if(stepOnHold(cs))return 'hold';
+  if(ex.cienHold&&cs)return 'release';
+  if(shipRevOk(ex,cs))return 'reversal';
+  if(isShipped(ex)||isOnHold(ex)||plShipped(ex)||stepIsShipped(ex.step)||ex.installedAt||ex.completeAt||ex.completeOverride)return 'shippedHere';
+  return '';
+}
 // the planner's side of a reversed shipment (after the update has set the Cienapps step): off 📦 Shipped, back on the board;
 // on Deliveries (tagged) → To plan, old van / day / stamps cleared (kept in the job's history), marked "↩ shipment reversed — rebook".
 function shipRevApply(ex,rv,at){
@@ -12625,8 +12652,9 @@ function shipRevApply(ex,rv,at){
 /* analyzeImport: builds the plan WITHOUT touching the board. `input` is prepImport's output (or raw rows).
    Ownership: Cienapps sets value, customer, title, floor/unit and sheet count; the planner keeps planned week,
    ticks, holds and hand-set hours. Steps only ever move forward. No import removes a job. */
-function analyzeImport(input,source){
+function analyzeImport(input,source,opts){
     if(Array.isArray(input))input=prepImport(input);
+    const pm=opts&&opts.pm||null,pmSkip=[],pmCounts={},pmUnl=new Map(); /*PM upload: his projects only (pmScope)*/
     const board=boardMap(),recs=input.recs||[],skip=input.skip||{};
     const drawQ=[],dups=[],newOrders=[],updates=[],fills=[],povs=[],synced=[],autoTag=[],shipped=[],inTransit=[],dispGaps=[],flagged=[],stepDiffs=[],exCounts={},marks=[],unsched=[],pre={},oldDates=[],delivQ=[],reversed=[];
     const impJobs=[]; /*L4b: the Cienapps jobs in this file (new and existing) — a P-number for the same house is offered for merging*/
@@ -12635,6 +12663,9 @@ function analyzeImport(input,source){
     const fileStep=recs.some(r=>r.has&&r.has.step); // F6: the file has Cienapps steps at all (a file with no Step column flags nothing)
     recs.forEach(r=>{
       const ex=board.get(r.key);
+      if(pm){ // PM upload: a row outside his scope changes NOTHING (checked before pre[], flags, fills, the step marker…)
+        if(!pmOwnLink(r,ex)){const c=pmRowCust(r,ex).trim(),k=pmCK(c);if(k){const u=pmUnl.get(k)||{k,c,n:0};u.n++;pmUnl.set(k,u);}}
+        const why=pmScope(r,ex,pm);if(why){pmSkip.push({wo:r.wo||r.key,key:r.key,why,title:(ex&&ex.title)||r.title||'',customer:pmRowCust(r,ex),step:r.has.step?r.step:''});pmCounts[why]=(pmCounts[why]||0)+1;return;}}
       const cs=r.has.step?r.step:'';
       const isShipC=stepIsShipped(cs),isHoldC=stepOnHold(cs),isDrawC=/drawing/i.test(cs),isWOD=r.key.indexOf('WO-D')>-1;
       const flags=r.flags.slice();
@@ -12798,16 +12829,17 @@ function analyzeImport(input,source){
       }else unchanged++;
     });
     const added=newOrders.length,updated=updates.length;
-    if(added+updated+unchanged+excluded+shipped.length===0&&!fills.length){
+    if(added+updated+unchanged+excluded+shipped.length===0&&!fills.length&&!pmSkip.length){
       importError('None of the '+(input.rows||recs.length)+' rows had a usable WO number, so nothing was imported.','Check that the WO number column is mapped to the column holding values like WO-2604-7.');
       return null;
     }
-    const pMerge=V2()?pMergePlan(impJobs):[]; /*L4b*/
-    const oneStep=impOneStep(recs);
+    const pMerge=V2()&&!pm?pMergePlan(impJobs):[]; /*L4b (PM upload: office only)*/
+    const oneStep=pm?null:impOneStep(recs); /*F5: a PM's file is always filtered — jobs not in it are never touched*/
     drawQ.sort((a,b)=>(!!a.seen-!!b.seen)||String(a.o.dueDate||'9').localeCompare(String(b.o.dueDate||'9'))||String(a.o.wo).localeCompare(String(b.o.wo))); // new ones first, then earliest due
     return{source:source||'file',input,pre,oldDates,delivQ,drawQ,pMerge,dups,skipped:input.skipped||[],marks,unsched,autoTag,newOrders,updates,fills,povs,synced,shipped,reversed,oneStep,inTransit,dispGaps,flagged,folds:input.folds||[],stepDiffs,exCounts,
       removals:[],backfills:[],
-      counts:{added,updated,skipped:unchanged,noWo:skip.noWo||0,totals:skip.totals||0,snag:skip.snag||0,excluded,shipped:shipped.length,folded:(input.folds||[]).filter(f=>!f.code).length,coded:(input.folds||[]).filter(f=>f.code).length,rows:input.rows||recs.length}};
+      counts:{added,updated,skipped:unchanged,noWo:skip.noWo||0,totals:skip.totals||0,snag:skip.snag||0,excluded,shipped:shipped.length,folded:(input.folds||[]).filter(f=>!f.code).length,coded:(input.folds||[]).filter(f=>f.code).length,rows:input.rows||recs.length},
+      ...(pm?{opts,pmSkip,pmCounts,pmUnl:[...pmUnl.values()].sort((a,b)=>a.c.localeCompare(b.c))}:{})};
 }
 /* (Garry 17 Nov: "review every work order at drawing stage to decide whether or not to bring into planner") NEW work orders at
    drawing stage (or WO-D) are listed in the import preview, each with a "bring in" tick (unticked = left out, as before).
@@ -12985,7 +13017,7 @@ async function freshForImport(){
 }
 function reanalyzeImport(p){
   const inp=p.input;if(!inp)return p; // a plan built without its input can't be re-run; applyImport still looks every job up again
-  const f=analyzeImport(inp.raw?prepImport(inp.raw):inp,p.source);
+  const f=analyzeImport(inp.raw?prepImport(inp.raw):inp,p.source,p.opts); /*PM upload: the same scope at Apply (never the whole file)*/
   if(!f)return f;
   // A job that was on the planner when the preview was built but has been deleted on another PC since: skipped, never re-added
   const pp=p.pre||{},fp=f.pre||{},gone=Object.keys(pp).filter(k=>!(k in fp));
@@ -13064,6 +13096,9 @@ function applyImport(plan){
     // No import ever removes a job (an old-style plan.removals list is ignored).
     const board=boardMap(),get=x=>board.get(x.key||woKey(x.wo));
     const dec=plan.dueDec||{},at=nowISO();
+    /*PM upload: who uploaded it goes into every history line (the line's "by" stays '(import)' — aheadRows reads it); one time for the whole upload*/
+    const pmN=plan.opts&&plan.opts.pm?String(plan.opts.pm.name||'PM'):'',impW=pmN?'Cienapps import (uploaded by '+pmN+', PM)':'Cienapps import';
+    const pmLog=(o,t)=>{logEdit(o,t,'(import)');if(pmN&&o.log&&o.log.length)o.log[o.log.length-1].at=at;};
     (plan.updates||[]).forEach(u=>{
       const ex=get(u);if(!ex)return; // deleted on another screen meanwhile — nothing to update
       const s={...(u.set||{})},oldDeliv=ex.delivDate||'',kept=[];
@@ -13075,7 +13110,7 @@ function applyImport(plan){
         ex[k]=s[k];});
       if('delivDate' in s&&ex.delDay&&dStage(ex)!=='deliv'&&slotDate(ex)!==s.delivDate)ex.delivMv={at,was:slotDate(ex),to:s.delivDate}; /*dates round 2: booked, and Cienapps moved the delivery*/
       if('delivDate' in s){if(!ex.origDelivDate&&oldDeliv)ex.origDelivDate=oldDeliv;delete ex.delivKeep; /*dates phase 2: counts as a move, history kept*/
-        if(oldDeliv)ex.dueHist=(ex.dueHist||[]).concat({at,by:'(import)',f:'deliv',from:oldDeliv,to:s.delivDate,why:'Cienapps import',note:'',src:'cienapps'}).slice(-DUE_HIST_MAX);}
+        if(oldDeliv)ex.dueHist=(ex.dueHist||[]).concat({at,by:'(import)',f:'deliv',from:oldDeliv,to:s.delivDate,why:impW,note:'',src:'cienapps'}).slice(-DUE_HIST_MAX);}
       if('step' in s)storeStamp(ex,at); /*dates: first reached 7/8*/
       if('cienHold' in s){if(s.cienHold){ex.holdAt=at;holdUntag(ex);}else{
         if(s.delv&&holdWasBooked(ex)&&!ex.delDay&&!ex.delRebook)ex.delRebook={at,by:'(import)',why:'Back from on hold — was booked '+ex.holdDel,was:ex.holdDel,hold:1}; // health 10 Dec: To plan, the old booking shown, never restored
@@ -13083,18 +13118,18 @@ function applyImport(plan){
       if('dueDate' in s){
         if(dec[u.wo]==='keep')ex.dueKeep=s.dueDate; // planner date kept; this Cienapps date won't be asked about again
         else{ /*dates: Take goes through the date engine — history, off the van, saw/stores banner. The build week is left to the "Move to" choice above (an import never moves the week by itself).*/
-          const mr=moveDates([ex],{due:s.dueDate},{why:'Cienapps import'},'(import)',{src:'cienapps',keepWeek:true,shipped:(plan.shipped||[]).some(x=>x.key===u.key)}).apply();
+          const mr=moveDates([ex],{due:s.dueDate},{why:impW},'(import)',{src:'cienapps',keepWeek:true,shipped:(plan.shipped||[]).some(x=>x.key===u.key)}).apply();
           if(!mr.moved){if(!ex.origDueDate)ex.origDueDate=ex.dueDate||'';ex.dueDate=s.dueDate;delete ex.dueKeep;}
         }
       }
       if('step' in s)origStep[ex.wo]=s.step; // the step came FROM Cienapps — nothing to send back
       afterDelivSync(ex,at,'(import)'); /*dates round 2*/
       if(kept.length)u={...u,what:String(u.what||'').split(' · ').filter(w=>!kept.some(k=>w.startsWith(k+':'))).concat(kept.map(k=>k+': planner value kept (Cienapps: '+s[k]+')')).join(' · ')};
-      if(u.what)logEdit(ex,'Cienapps import: '+u.what+('dueDate' in s?(u.what?' · ':'')+'due '+(dec[u.wo]==='keep'?'kept '+(ex.dueDate||'—'):'→ '+s.dueDate):''),'(import)');
+      if(u.what)pmLog(ex,impW+': '+u.what+('dueDate' in s?(u.what?' · ':'')+'due '+(dec[u.wo]==='keep'?'kept '+(ex.dueDate||'—'):'→ '+s.dueDate):''));
     });
     (plan.povs||[]).forEach(p=>{const ex=get(p);if(!ex)return;
       if(!ex.pov||!ex.pov[p.k]||typeof ex.pov[p.k]!=='object'){ // the override was undone after the preview: Cienapps' newer value lands
-        if(!p.clear&&p.cien!=null&&povVal(ex,p.k)!==p.cien){const was=povVal(ex,p.k);ex[p.k]=p.cien;if(p.k==='floor'&&ex.f!=null)ex.f=p.cien;if(p.k==='unit'&&ex.u!=null)ex.u=p.cien;logEdit(ex,'Cienapps import: '+POV_F[p.k].toLowerCase()+': '+(was||'(none)')+' → '+p.cien,'(import)');}return;}
+        if(!p.clear&&p.cien!=null&&povVal(ex,p.k)!==p.cien){const was=povVal(ex,p.k);ex[p.k]=p.cien;if(p.k==='floor'&&ex.f!=null)ex.f=p.cien;if(p.k==='unit'&&ex.u!=null)ex.u=p.cien;pmLog(ex,impW+': '+POV_F[p.k].toLowerCase()+': '+(was||'(none)')+' → '+p.cien);}return;}
       if(p.clear){if(povVal(ex,p.k)===p.v)povClear(ex,p.k);} // only if the planner value is still the one Cienapps now has
       else ex.pov[p.k]={...ex.pov[p.k],cien:p.cien};});
     (plan.fills||[]).forEach(f=>{const ex=get(f);if(!ex)return;Object.keys(f.set).forEach(k=>{if(f.set[k]===undefined)delete ex[k];else ex[k]=f.set[k];});});
@@ -13118,13 +13153,14 @@ function applyImport(plan){
       if(o.cienHold)o.holdAt=at;
       storeStamp(o,at); /*dates: arrives at 7/8*/
       afterDelivSync(o,at,'(import)');
+      if(pmN)pmLog(o,'Added by '+impW);
       DB.orders.push(o);board.set(woKey(o.wo),o);
       orig[o.wo]=o.plannedWeek||'';origStep[o.wo]=o.step||''; // baseline AFTER auto-schedule so auto-assignments don't show as changes
     });
     // o.procAt: the day the planner first saw the job at 5. WORK ORDER PROCESSED or later — its cutting list is due a set
     // number of working days after it. Jobs already past step 5 the first time this runs get today's date.
     // Lists switch OFF: never stamped (the saved jobs stay exactly as the go-live version writes them).
-    if(V2())lsStampProc();
+    if(V2())lsStampProc(pmN?new Set(fresh.map(o=>woKey(o.wo)).concat((plan.updates||[]).map(u=>u.key||woKey(u.wo)))):undefined); /*PM upload: only the jobs it added / updated — a job outside his upload is left exactly as it is*/
     cleanGroups();
     sched();
     const c=plan.counts||{},el=document.getElementById('iprev');
@@ -13133,14 +13169,15 @@ function applyImport(plan){
       ${plan.applied&&plan.applied.length?`<div style="font-size:12px;color:var(--t2);margin-bottom:10px">${plan.applied.length} change${plan.applied.length!==1?'s':''} already applied by another PC: ${escA(plan.applied.slice(0,10).join(' · '))}${plan.applied.length>10?' …':''}</div>`:''}
       ${plan.dropped&&plan.dropped.length?`<div style="font-size:12px;color:#8a6d00;margin-bottom:10px">${plan.dropped.length} change${plan.dropped.length!==1?'s':''} from the preview not made — edited on another PC meanwhile (the planner's edit wins): ${escA(plan.dropped.slice(0,10).join(' · '))}${plan.dropped.length>10?' …':''}</div>`:''}
       ${plan.gone&&plan.gone.length?`<div style="font-size:12px;color:#8a6d00;margin-bottom:10px">Skipped — deleted on another PC while the preview was open (not re-added): ${escA(plan.gone.slice(0,20).join(', '))}${plan.gone.length>20?' …':''}</div>`:''}
-      <button class="btn btn-g" onclick="showTab('b')">Go to Capacity Board →</button>
+      ${pmN?'<button class="btn btn-g" id="pmimp-done">Close</button>':`<button class="btn btn-g" onclick="showTab('b')">Go to Capacity Board →</button>
       ${nShip?`<button class="btn btn-s" style="margin-left:8px" onclick="showTab('h')">Open Shipped →</button>`:''}
-      ${V2()?'<div style="margin-top:14px">'+listsToIssueHTML()+'</div>':''}
+      ${V2()?'<div style="margin-top:14px">'+listsToIssueHTML()+'</div>':''}`}
     </div>`;
-    if(el&&V2()){LTI.afterImp=true;ltiBind();}
-    if(V2()&&plan.pmDec&&Object.keys(plan.pmDec).length)PMERGE_RUN=pMergeAll(plan.pmDec,(plan.newOrders||[]).map(o=>woKey(o.wo))); /*L4b*/
-    if(V2())CODEFOLD_RUN=Promise.resolve(plan.pmDec&&Object.keys(plan.pmDec).length?PMERGE_RUN:null).catch(()=>{}).then(()=>codeFoldAll()).catch(e=>{console.warn('Coded work orders: '+(e&&e.message));return[];}); /*cf26: after the P-number merges*/
-    if(V2()&&seqVis()){const pmr=CODEFOLD_RUN; /*B10 (cf26: after the coded jobs are folded too): after the P-number merge, the WOs take over their waiting rows*/
+    if(el&&V2()&&!pmN){LTI.afterImp=true;ltiBind();}
+    if(pmN){const b=document.getElementById('pmimp-done');if(b)b.onclick=()=>{const ov=b.closest('.pod-ovl');if(ov)ov.remove();render();};}
+    if(V2()&&!pmN&&plan.pmDec&&Object.keys(plan.pmDec).length)PMERGE_RUN=pMergeAll(plan.pmDec,(plan.newOrders||[]).map(o=>woKey(o.wo))); /*L4b*/
+    if(V2()&&!pmN)CODEFOLD_RUN=Promise.resolve(plan.pmDec&&Object.keys(plan.pmDec).length?PMERGE_RUN:null).catch(()=>{}).then(()=>codeFoldAll()).catch(e=>{console.warn('Coded work orders: '+(e&&e.message));return[];}); /*cf26: after the P-number merges*/
+    if(V2()&&seqVis()){const pmr=pmN?null:CODEFOLD_RUN; /*PM upload: no P-number merge / coded-WO fold (office only)*/ /*B10 (cf26: after the coded jobs are folded too): after the P-number merge, the WOs take over their waiting rows*/
       SEQ_REC_RUN=Promise.resolve(pmr).catch(()=>{}).then(()=>seqReconcile(seqProjsWithRows(),new Set(fresh.map(o=>woKey(o.wo))))).then(r=>{seqRecShow(r);pMergeWaitRecheck();return r;}).catch(e=>{console.warn('Sequence matching: '+(e&&e.message));try{pMergeWaitRecheck();}catch(x){}return null;});}
     toast(`Import applied — ${fresh.length} added, ${(plan.updates||[]).length} updated${nShip?', '+nShip+' to Shipped':''}${nRev?', '+nRev+' shipment'+(nRev!==1?'s':'')+' reversed':''}`);
 }
