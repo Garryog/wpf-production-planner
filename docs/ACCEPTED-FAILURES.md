@@ -313,3 +313,8 @@ All of these need the connection to drop, or another PC to edit the same row, in
 | seq3 r6-a "Johnny's later UN-tick is not undone…" (Low) | An old retired "double" row can bring back a Pre-production tick that was removed later, if the job is unmatched and auto-matched again | Coder: only carry when the swap never completed |
 | seq3 r6-a import ⚠ after a failed put-back quotes the waiting row's old number (Low) | The number is worked out before the swap | Coder: wording |
 | seq3 r6-c-custkey "& Sons" (Low) | A customer called "& Sons" is keyed as "and sons". Cosmetic | Coder, when convenient |
+
+## 15 Dec 2026 — shipped follow-ups round 4 (branch feature/shipped-follow-ups) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| follow r3-oldscreen O3 (Low, the check itself passes and prints what happened) | A screen still on the old version that applies the import reversing a shipment (Cienapps 9 → 7) cannot reverse it: the job stays shipped, listed on Export Changes "Ahead". **Reload every device on go-live day** | go-live day |

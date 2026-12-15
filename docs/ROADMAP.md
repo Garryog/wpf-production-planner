@@ -676,6 +676,13 @@ Display / logic only — no Supabase change, nothing deleted, role rules unchang
   confirmed at 9+ is reversed when Cienapps goes below 9 (also across a hold), the same way; a job Cienapps never had at 9+ never is.
   No Supabase change (a new field inside a job). "DELIVERED this week" now also counts a shipped job the driver ticked delivered
   with no van booking (same list Close week files); "📦 shipped … — not ticked" shows the date when it shipped outside the week.
+- **Round 4 fixes (Coder, 15 Dec, after the Tester's round 3):** a job already delivered and filed by Close week (Cienapps still
+  6 / 7 / 8) is never tagged for Deliveries again by an import (it was filed again every week); a job brought back on purpose still
+  is. The rule for reversals: **reversed only if Cienapps itself has said shipped (marker or last step 9+); the old-data guess never
+  applies to a job the planner shipped** (every hand ship now leaves a mark old screens never delete). A hand ship made while
+  Cienapps is not at 9 / 10 / 11 drops an old "Cienapps said shipped" mark (it was for an earlier shipment).
+  **Known old-screen limit (go-live: reload every device):** a screen still on the old version that applies the import reversing a
+  shipment cannot reverse it — the job stays shipped (listed on Export Changes "Ahead") until reversed by hand.
 - **Open questions for Garry (shipped follow-ups, round 2 — not blockers):**
   1. **(M1) Reversal after the driver ticked DELIVERED.** When Cienapps reverses a shipment (9 → below 9) for a job the driver had
      already ticked DELIVERED, the planner currently clears his tick, puts the job back on Deliveries in "To plan — rebook" and
