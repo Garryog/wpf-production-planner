@@ -12642,11 +12642,22 @@ function shipRevOk(ex,cs){const r=stepRank(cs);return !!ex&&!!cs&&plShipped(ex)&
 const PM_SKIP_K=['ship','hold','release','reversal','draw','shippedHere','other','unlinked'];
 function pmCK(c){return sgPh(sgNorm(c));} // the customer key the picker uses (same tidy-up as projForCust)
 function pmRowCust(r,ex){return r.has&&r.has.customer?String(r.customer||''):String((ex&&ex.customer)||r.customer||'');}
-function pmOwnLink(r,ex){if(ex)return keyProj(ex);const p=lsProjForCust(pmRowCust(r,ex));return p&&p.id?String(p.id):'';} // the project by today's links only
-function pmScope(r,ex,pm){
+function pmFit(c){const many=[],p=projForCust(c,lsProjects(),many);return{id:p&&p.id?String(p.id):'',many:many.map(x=>String(x.id))};} // the project(s) a customer heading fits today
+/* Who owns a row (Tester round 1, CRITICAL): an existing job → its project today (keyProj); otherwise (a new job, or a job whose stored
+   customer fits no project) → the project the FILE's customer fits. Only a customer that fits NO project — or fits two or more
+   equally, one of them his — goes to the picker (allow = the projects it fits). A customer that fits anyone's project is never
+   offered and never linked: the row is his only if that project is his, else "another PM's project". */
+function pmOwn(r,ex){const kp=ex?keyProj(ex):'';if(kp)return{own:kp};
+  const c=pmRowCust(r,ex),f=pmFit(c);if(f.id)return{own:f.id};
+  return{own:'',k:pmCK(c),c:c.trim(),allow:f.many.length>1?f.many:null};}
+function pmScope(r,ex,pm,w){
   const cs=r.has&&r.has.step?r.step:'',n=stepNo(cs);
-  let pid=pmOwnLink(r,ex);
-  if(!pid){const k=pmCK(pmRowCust(r,ex)),pk=k&&pm.pick?pm.pick[k]:'';if(!pk)return 'unlinked';pid=String(pk);}
+  w=w||pmOwn(r,ex);let pid=w.own;
+  if(!pid){
+    if(w.allow&&!w.allow.some(id=>pm.pids&&pm.pids.has(id)))return 'other'; // fits two or more projects, none of them his
+    const pk=w.k&&pm.pick?String(pm.pick[w.k]||''):'';
+    if(!pk||(w.allow&&!w.allow.includes(pk)))return 'unlinked';
+    pid=pk;}
   if(!pm.pids||!pm.pids.has(pid))return 'other';
   if(!ex){
     if(stepIsShipped(cs))return ''; // a new job Cienapps already has shipped is never added by any import (counted "not added", as the office import does)
@@ -12655,11 +12666,18 @@ function pmScope(r,ex,pm){
     return '';}
   if(stepIsShipped(cs))return 'ship';
   if(stepOnHold(cs))return 'hold';
-  if(ex.cienHold&&cs)return 'release';
+  const held=isOnHold(ex)||stepOnHold(ex.step); // (Tester round 1) old data: step 12 set with no on-hold marker is on hold too
+  if(held&&cs)return 'release';
   if(shipRevOk(ex,cs))return 'reversal';
-  if(isShipped(ex)||isOnHold(ex)||plShipped(ex)||stepIsShipped(ex.step)||ex.installedAt||ex.completeAt||ex.completeOverride)return 'shippedHere';
+  if(held||isShipped(ex)||plShipped(ex)||stepIsShipped(ex.step)||ex.installedAt||ex.completeAt||ex.completeOverride)return 'shippedHere';
   return '';
 }
+/* (Tester round 1) an office-only row the office import would do NOTHING to (already shipped here at the same step, brought back
+   while Cienapps still says 9, already on hold …) is not "office import needed" — it is counted unchanged. Asked of the import
+   engine itself: the row run alone, as the office would, and nothing comes out. */
+const PM_OFF=new Set(['ship','hold','release','reversal','shippedHere']);
+function pmNoop(r,board){const f=analyzeImport({recs:[r],skip:{},rows:1},'probe',{probe:true,board});
+  return !!f&&![f.newOrders,f.updates,f.fills,f.povs,f.shipped,f.marks,f.reversed].some(a=>(a||[]).length);}
 // the planner's side of a reversed shipment (after the update has set the Cienapps step): off 📦 Shipped, back on the board;
 // on Deliveries (tagged) → To plan, old van / day / stamps cleared (kept in the job's history), marked "↩ shipment reversed — rebook".
 function shipRevApply(ex,rv,at){
@@ -12675,7 +12693,8 @@ function shipRevApply(ex,rv,at){
 function analyzeImport(input,source,opts){
     if(Array.isArray(input))input=prepImport(input);
     const pm=opts&&opts.pm||null,pmSkip=[],pmCounts={},pmUnl=new Map(); /*PM upload: his projects only (pmScope)*/
-    const board=boardMap(),recs=input.recs||[],skip=input.skip||{};
+    const probe=!!(opts&&opts.probe); /*PM upload: one row run alone to see if the office import would change anything (pmNoop)*/
+    const board=opts&&opts.board||boardMap(),recs=input.recs||[],skip=input.skip||{};
     const drawQ=[],dups=[],newOrders=[],updates=[],fills=[],povs=[],synced=[],autoTag=[],shipped=[],inTransit=[],dispGaps=[],flagged=[],stepDiffs=[],exCounts={},marks=[],unsched=[],pre={},oldDates=[],delivQ=[],reversed=[];
     const impJobs=[]; /*L4b: the Cienapps jobs in this file (new and existing) — a P-number for the same house is offered for merging*/
     let unchanged=0,excluded=0;
@@ -12684,8 +12703,11 @@ function analyzeImport(input,source,opts){
     recs.forEach(r=>{
       const ex=board.get(r.key);
       if(pm){ // PM upload: a row outside his scope changes NOTHING (checked before pre[], flags, fills, the step marker…)
-        if(!pmOwnLink(r,ex)){const c=pmRowCust(r,ex).trim(),k=pmCK(c);if(k){const u=pmUnl.get(k)||{k,c,n:0};u.n++;pmUnl.set(k,u);}}
-        const why=pmScope(r,ex,pm);if(why){pmSkip.push({wo:r.wo||r.key,key:r.key,why,title:(ex&&ex.title)||r.title||'',customer:pmRowCust(r,ex),step:r.has.step?r.step:''});pmCounts[why]=(pmCounts[why]||0)+1;return;}}
+        const w=pmOwn(r,ex);
+        if(!w.own&&w.k&&!(w.allow&&!w.allow.some(id=>pm.pids&&pm.pids.has(id)))){const u=pmUnl.get(w.k)||{k:w.k,c:w.c,n:0,allow:w.allow};u.n++;pmUnl.set(w.k,u);}
+        const why=pmScope(r,ex,pm,w);
+        if(why&&ex&&PM_OFF.has(why)&&pmNoop(r,board)){unchanged++;return;}
+        if(why){pmSkip.push({wo:r.wo||r.key,key:r.key,why,title:(ex&&ex.title)||r.title||'',customer:pmRowCust(r,ex),step:r.has.step?r.step:''});pmCounts[why]=(pmCounts[why]||0)+1;return;}}
       const cs=r.has.step?r.step:'';
       const isShipC=stepIsShipped(cs),isHoldC=stepOnHold(cs),isDrawC=/drawing/i.test(cs),isWOD=r.key.indexOf('WO-D')>-1;
       const flags=r.flags.slice();
@@ -12850,11 +12872,12 @@ function analyzeImport(input,source,opts){
     });
     const added=newOrders.length,updated=updates.length;
     if(added+updated+unchanged+excluded+shipped.length===0&&!fills.length&&!pmSkip.length){
+      if(probe)return null;
       importError('None of the '+(input.rows||recs.length)+' rows had a usable WO number, so nothing was imported.','Check that the WO number column is mapped to the column holding values like WO-2604-7.');
       return null;
     }
-    const pMerge=V2()&&!pm?pMergePlan(impJobs):[]; /*L4b (PM upload: office only)*/
-    const oneStep=pm?null:impOneStep(recs); /*F5: a PM's file is always filtered — jobs not in it are never touched*/
+    const pMerge=V2()&&!pm&&!probe?pMergePlan(impJobs):[]; /*L4b (PM upload: office only)*/
+    const oneStep=pm||probe?null:impOneStep(recs); /*F5: a PM's file is always filtered — jobs not in it are never touched*/
     drawQ.sort((a,b)=>(!!a.seen-!!b.seen)||String(a.o.dueDate||'9').localeCompare(String(b.o.dueDate||'9'))||String(a.o.wo).localeCompare(String(b.o.wo))); // new ones first, then earliest due
     return{source:source||'file',input,pre,oldDates,delivQ,drawQ,pMerge,dups,skipped:input.skipped||[],marks,unsched,autoTag,newOrders,updates,fills,povs,synced,shipped,reversed,oneStep,inTransit,dispGaps,flagged,folds:input.folds||[],stepDiffs,exCounts,
       removals:[],backfills:[],
@@ -12922,7 +12945,7 @@ function renderImportPreview(plan){
     ${pmP?pmImpBoxes(plan):''}${drawHTML(plan.drawQ||[])}
     ${plan.changedNote?`<div id="imp-changed" style="background:#fdecea;border:2px solid #e57368;border-radius:8px;padding:12px 15px;margin-bottom:12px">
       <div style="font-size:13px;font-weight:800;color:#8a1c10;margin-bottom:4px">⚠ The plan changed while you were reviewing — ${plan.changedNote.added.length} difference${plan.changedNote.added.length!==1?'s':''}. Nothing was applied.</div>
-      <div style="font-size:12px;color:#8a1c10;margin-bottom:4px">Another PC changed the planner since this preview was built. This is the import worked out again on the latest data — check it, then Apply.</div>
+      <div style="font-size:12px;color:#8a1c10;margin-bottom:4px">${plan.changedNote.why?escA(plan.changedNote.why):'Another PC changed the planner since this preview was built. This is the import worked out again on the latest data — check it, then Apply.'}</div>
       ${plan.changedNote.added.slice(0,20).map(l=>`<div style="font-size:12px;color:#8a1c10;padding:1px 0">• ${escA(l)}</div>`).join('')}
       ${plan.changedNote.added.length>20?`<div style="font-size:11px;color:#8a1c10">…and ${plan.changedNote.added.length-20} more</div>`:''}
     </div>`:''}
@@ -12933,21 +12956,21 @@ function renderImportPreview(plan){
     </div>`:''}
     ${dq.length?`<div id="imp-dlv" style="background:#fffbeb;border:2px solid #e8b931;border-radius:8px;padding:12px 15px;margin-bottom:10px">
       <div style="font-size:13px;font-weight:800;color:#8a6d00;margin-bottom:3px">⇄ Delivery dates — the planner moved these, and Cienapps now sends a different date again</div>
-      <div style="font-size:11px;color:#8a6d00;margin-bottom:8px">${pmP?'The planner\'s delivery date is kept (the office import can change this).':`<b>Keep</b> (ticked): the planner's delivery date is kept, and the "Dates to change in Cienapps" list shows the date Cienapps now has. <b>Take</b>: use the Cienapps date.`}</div>
+      <div style="font-size:11px;color:#8a6d00;margin-bottom:8px"><b>Keep</b> (ticked): the planner's delivery date is kept, and the "Dates to change in Cienapps" list shows the date Cienapps now has. <b>Take</b>: use the Cienapps date.</div>
       ${dq.map((q,i)=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #f1e3b8;font-size:12px;flex-wrap:wrap"><span style="font-family:monospace;font-weight:700;width:140px">${escA(q.wo)}</span><span style="flex:1;min-width:120px">${escA(q.title)}</span><span>planner ${q.from?escA(fmt(q.from)):'—'} · Cienapps <b>${escA(fmt(q.to))}</b></span>
-        ${pmP?'<span style="white-space:nowrap;font-weight:700">planner\'s date kept</span>':`<span style="white-space:nowrap"><label><input type="radio" name="dlk${i}" data-dlk="${escA(q.wo)}" value="keep" checked> Keep (planner's kept)</label> <label style="margin-left:6px"><input type="radio" name="dlk${i}" data-dlk="${escA(q.wo)}" value="take"> Take</label></span>`}</div>`).join('')}
+        <span style="white-space:nowrap"><label><input type="radio" name="dlk${i}" data-dlk="${escA(q.wo)}" value="keep" checked> Keep (planner's kept)</label> <label style="margin-left:6px"><input type="radio" name="dlk${i}" data-dlk="${escA(q.wo)}" value="take"> Take</label></span></div>`).join('')}
     </div>`:''}
     ${dc.length||sd.length?`<div id="imp-differs" style="background:#fffbeb;border:2px solid #e8b931;border-radius:8px;padding:12px 15px;margin-bottom:10px">
       <div style="font-size:13px;font-weight:800;color:#8a6d00;margin-bottom:3px">⇄ Differs — Cienapps and the planner disagree</div>
-      ${dc.length?`<div style="font-size:11px;color:#8a6d00;margin-bottom:8px">${pmP?'Due dates: the Cienapps date is taken, except where the planner had moved the date (kept). The planned week does not move — the office re-plans it.':`Due dates: <b>Take</b> uses the Cienapps date (the customer date); <b>Keep</b> keeps the planner's date and won't ask again about the same Cienapps date. The planned week never moves by itself — pick "Move to" to re-plan. <b style="color:#c0392b">LATE</b> = the planned week ends after the new due date. Jobs whose date was moved in the planner start on <b>Keep</b>. Take uses the planner's date rules: a booked delivery comes off the van to be rebooked.`}</div>
-      ${pmP?'':`<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"><button class="btn btn-s" id="dk-take" style="padding:4px 10px;font-size:12px">Take all</button><button class="btn btn-s" id="dk-keep" style="padding:4px 10px;font-size:12px">Keep all</button></div>`}
+      ${dc.length?`<div style="font-size:11px;color:#8a6d00;margin-bottom:8px">${pmP?'Due dates: <b>Take</b> uses the Cienapps date (the customer date); <b>Keep</b> keeps the planner\'s date and won\'t ask again about the same Cienapps date. The planned week does not move — the office re-plans it. Jobs whose date was moved in the planner start on <b>Keep</b>. Take: a booked delivery comes off the van to be rebooked.':`Due dates: <b>Take</b> uses the Cienapps date (the customer date); <b>Keep</b> keeps the planner's date and won't ask again about the same Cienapps date. The planned week never moves by itself — pick "Move to" to re-plan. <b style="color:#c0392b">LATE</b> = the planned week ends after the new due date. Jobs whose date was moved in the planner start on <b>Keep</b>. Take uses the planner's date rules: a booked delivery comes off the van to be rebooked.`}</div>
+      <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"><button class="btn btn-s" id="dk-take" style="padding:4px 10px;font-size:12px">Take all</button><button class="btn btn-s" id="dk-keep" style="padding:4px 10px;font-size:12px">Keep all</button></div>
       <div style="max-height:420px;overflow:auto">
       ${dc.map((u,i)=>`<div style="display:flex;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid #f1e3b8;font-size:12px;flex-wrap:wrap">
         <span style="font-family:monospace;font-weight:700;width:140px;flex-shrink:0">${escA(u.wo)}</span>
         <span style="flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escA(u.exTitle||'')}</span>
         <span style="white-space:nowrap">${u.oldDue?fmt(u.oldDue):'—'} → <b>${fmt(u.dueDate)}</b></span>
         <span style="white-space:nowrap">planned ${u.pw?wkLbl(u.pw):'—'}${u.lateNow?' <b style="color:#c0392b;background:#fdecea;border-radius:4px;padding:0 5px">LATE</b>':u.pw?' <span style="color:#0d6e46">✓ still fits</span>':''}</span>
-        ${pmP?`<span style="white-space:nowrap;font-weight:700">${u.plannerMoved?'planner\'s date kept (planner moved it)':'Cienapps date taken'}</span>`:`<span style="white-space:nowrap"><label><input type="radio" name="dk${i}" data-dk="${escA(u.wo)}" value="take"${u.plannerMoved?'':' checked'}> Take</label> <label style="margin-left:6px"><input type="radio" name="dk${i}" data-dk="${escA(u.wo)}" value="keep"${u.plannerMoved?' checked':''}> Keep</label>${u.plannerMoved?' <span style="font-size:11px;color:#7a4a00" title="The due date was changed in the planner, and Cienapps now has a different date again">planner moved it</span>':''}</span>`}
+        <span style="white-space:nowrap"><label><input type="radio" name="dk${i}" data-dk="${escA(u.wo)}" value="take"${u.plannerMoved?'':' checked'}> Take</label> <label style="margin-left:6px"><input type="radio" name="dk${i}" data-dk="${escA(u.wo)}" value="keep"${u.plannerMoved?' checked':''}> Keep</label>${u.plannerMoved?' <span style="font-size:11px;color:#7a4a00" title="The due date was changed in the planner, and Cienapps now has a different date again">planner moved it</span>':''}</span>
         ${u.sugWk&&u.sugWk!==u.pw&&!pmP?`<select data-rmv="${escA(u.wo)}" style="padding:3px 6px;border:1px solid ${u.lateNow?'#e57368':'var(--b2)'};border-radius:5px;font-size:11px;background:#fff">
           <option value="">Keep ${u.pw?wkLbl(u.pw):'unscheduled'}</option>
           <option value="${escA(u.sugWk)}">Move to ${wkLbl(u.sugWk)} (due week)</option>
@@ -13046,11 +13069,12 @@ function pmImpOpts(pick){const ps=pmImpMine(),pids=new Set(ps.map(p=>String(p.id
 function pmImpNeed(plan){return(plan.pmSkip||[]).length;}
 function pmImpHead(plan){const c=plan.counts;
   return `<div id="pmimp-head" style="font-size:14px;color:#14335c;font-weight:700">Your projects only: ${c.added} new · ${c.updated} updated · ${c.skipped} unchanged · ${pmImpNeed(plan)} need the office import</div>`
+    +`<div id="pmimp-warn" style="font-size:13px;color:#8a1c10;font-weight:700;margin-top:4px">${escA(pmImpWarnTxt(plan,null))}</div>`
     +((plan.autoTag||[]).length||plan.flagged.length?`<div style="font-size:12px;color:#14335c;margin-top:2px">${(plan.autoTag||[]).length?plan.autoTag.length+' auto-tagged for delivery':''}${(plan.autoTag||[]).length&&plan.flagged.length?' · ':''}${plan.flagged.length?plan.flagged.length+' flagged':''} · nothing is removed</div>`:'');}
 function pmImpBoxes(plan){
   const pm=plan.opts.pm,mine=pmImpMine(),unl=plan.pmUnl||[],sk=plan.pmSkip||[],cn=plan.pmCounts||{};
   const pick=unl.length?`<div id="pmimp-pick" style="background:#fff8e6;border:2px solid #e0a43a;border-radius:8px;padding:10px 13px;margin-bottom:12px">
-    ${unl.map(u=>`<div class="pmimp-pr" style="padding:4px 0;font-size:13px;color:#7a4a00;overflow-wrap:anywhere">Customer not linked to a project: <b>'${escA(u.c)}'</b> (${u.n} row${u.n!==1?'s':''}) → <select data-pmpick="${escA(u.k)}" style="${LS_INP};max-width:100%;min-height:36px"><option value="">Leave out</option><optgroup label="Your projects">${mine.map(p=>`<option value="${escA(p.id)}"${(pm.pick||{})[u.k]===String(p.id)?' selected':''}>${escA(p.name)}</option>`).join('')}</optgroup></select></div>`).join('')}
+    ${unl.map(u=>`<div class="pmimp-pr" style="padding:4px 0;font-size:13px;color:#7a4a00;overflow-wrap:anywhere">Customer not linked to a project: <b>'${escA(u.c)}'</b> (${u.n} row${u.n!==1?'s':''}) → <select data-pmpick="${escA(u.k)}" style="${LS_INP};max-width:100%;min-height:36px"><option value="">Leave out</option><optgroup label="Your projects">${mine.filter(p=>!u.allow||u.allow.includes(String(p.id))).map(p=>`<option value="${escA(p.id)}"${(pm.pick||{})[u.k]===String(p.id)?' selected':''}>${escA(p.name)}</option>`).join('')}</optgroup></select></div>`).join('')}
     <div style="font-size:11px;color:#7a4a00;margin-top:4px">Picking a project links that customer to it for everyone (done when you press Apply).</div></div>`:'';
   const parts=PM_SKIP_K.filter(k=>cn[k]).map(k=>PM_SKIP_L[k]+' '+cn[k]);
   const skip=sk.length?`<div id="pmimp-skip" style="background:#f3f4f6;border:1px solid #9ca3af;border-radius:8px;padding:10px 13px;margin-bottom:12px">
@@ -13061,13 +13085,38 @@ function pmImpBoxes(plan){
   return pick+skip;}
 function pmImpBind(el){
   const ap=document.getElementById('imp-apply');if(ap&&!ap.disabled)ap.onclick=()=>pmImpApply();
-  el.querySelectorAll('[data-pmpick]').forEach(s=>s.onchange=()=>pmImpRepick(el));}
+  el.querySelectorAll('[data-pmpick]').forEach(s=>s.onchange=()=>pmImpRepick(el));
+  const upd=()=>pmImpWarnUpd(el); // the warning follows his Keep / Take choices
+  el.querySelectorAll('[data-dk],[data-dlk]').forEach(r=>r.addEventListener('change',upd));
+  ['dk-take','dk-keep'].forEach(id=>{const b=el.querySelector('#'+id);if(b){const o=b.onclick;b.onclick=()=>{if(o)o();upd();};}});}
+/* (Tester round 1, MAJOR — Garry 15 Dec: "PMs can change dates and steps") the due-date and delivery-date Keep / Take choice is the
+   office's own control; the PM is told plainly at the top how many due dates his file changes and how many booked deliveries come
+   off the van, so an older export putting back older dates is his choice, never a side effect. */
+// his Keep / Take choices as ticked on screen (nothing for a row not on screen)
+function pmImpDom(root){const dueDec={},delivDec={};if(root){root.querySelectorAll('[data-dk]').forEach(r=>{if(r.checked)dueDec[r.dataset.dk]=r.value;});root.querySelectorAll('[data-dlk]').forEach(r=>{if(r.checked)delivDec[r.dataset.dlk]=r.value;});}return{dueDec,delivDec};}
+// his Keep / Take choices: from the radios on screen; a row not on screen gets the preview's default (Take; Keep where the planner moved it / a delivery date)
+function pmImpDec(plan,root){const{dueDec,delivDec}=pmImpDom(root);
+  (plan.updates||[]).forEach(u=>{if(u.dateChanged&&!dueDec[u.wo])dueDec[u.wo]=u.plannerMoved?'keep':'take';});
+  (plan.delivQ||[]).forEach(q=>{if(!delivDec[q.wo])delivDec[q.wo]='keep';});
+  return{dueDec,delivDec};}
+function pmImpWarnTxt(plan,root){
+  const d=pmImpDec(plan,root).dueDec,bm=boardMap();let n=0,b=0;
+  (plan.updates||[]).forEach(u=>{if(!u.dateChanged||d[u.wo]!=='take')return;n++;
+    const ex=bm.get(u.key);if(ex){try{if(dmRow(ex,{due:u.dueDate},{src:'cienapps',keepWeek:true}).vanPulled)b++;}catch(e){}}});
+  if(!n)return'';
+  return '⚠ '+n+' due date'+(n!==1?'s':'')+' will change'+(b?' · '+b+' booked deliver'+(b!==1?'ies':'y')+' will come off the van to be rebooked':'')+' — check this file is your latest export';}
+function pmImpWarnUpd(el){const w=el.querySelector('#pmimp-warn');if(w&&IMPPLAN)w.textContent=pmImpWarnTxt(IMPPLAN,el);}
+// (re)draw the PM preview keeping his Keep / Take choices — a row another PC just changed starts on Keep (as in the office import)
+function pmImpShow(plan,dom,chg){IMPPLAN=plan;renderImportPreview(plan);const el=document.getElementById('iprev');if(!el||!dom)return;chg=chg||new Set();
+  el.querySelectorAll('[data-dk]').forEach(r=>{const w=r.dataset.dk;if(chg.has(woKey(w)))r.checked=r.value==='keep';else if(dom.dueDec[w])r.checked=dom.dueDec[w]===r.value;});
+  el.querySelectorAll('[data-dlk]').forEach(r=>{const w=r.dataset.dlk;if(dom.delivDec[w])r.checked=dom.delivDec[w]===r.value;});
+  pmImpWarnUpd(el);}
 // a customer picked / left out: the plan is worked out again with the picks (nothing saved)
 function pmImpRepick(el){
   if(!IMPPLAN||PMIMP_BUSY||!IMPPLAN.input)return;
   const pick={};el.querySelectorAll('[data-pmpick]').forEach(s=>{if(s.value)pick[s.dataset.pmpick]=s.value;});
-  const inp=IMPPLAN.input,np=analyzeImport(inp.raw?prepImport(inp.raw):inp,IMPPLAN.source,pmImpOpts(pick));
-  if(!np)return;IMPPLAN=np;renderImportPreview(np);}
+  const dom=pmImpDom(el),inp=IMPPLAN.input,np=analyzeImport(inp.raw?prepImport(inp.raw):inp,IMPPLAN.source,pmImpOpts(pick));
+  if(!np)return;pmImpShow(np,dom);}
 function pmImpPick(){
   if(!pmImpOk())return toast('Only a Project Manager with projects assigned can upload work orders here');
   if(IMPPLAN||PEND)return toast('An upload preview is already open on this screen — Apply or Cancel it first');
@@ -13098,40 +13147,69 @@ function pmImpSheetDlg(f,res){
   ov.querySelector('#pmimp-so').onclick=()=>{const pid=ov.querySelector('#pmimp-sp').value;if(!pid||!seqCanEdit(pid))return toast('Read-only — that is not one of your projects');
     ov.remove();SEQV.pid=pid;seqUpPreview(pid,f.name,res,()=>render());};
 }
-/* Apply: (1) link the customers he picked (ltiLink — stop on any failure, nothing applied), (2) safety backup, (3) the database
-   copy now, (4) the same scope worked out again on it, (5) shown again if it would now do something new, (6) applied.
-   Dates: no Keep / Move choices — the usual defaults (Take; Keep where the planner had moved the date). */
+// the projects as the database has them now (another PC may have linked a customer or changed a project's PMs meanwhile)
+async function pmImpProjs(){lsPut('projects',await lsGet('projects?select=*'));}
+/* Apply: (1) the projects read fresh; every customer he picked must still fit no project (or, fitting two or more equally, still
+   fit the one he picked) — else nothing is linked or applied and the preview is shown again (Tester round 1, MAJOR); (2) the
+   customers linked (ltiLink — a failure stops everything, and he is told which were already linked); (3) safety backup; (4) the
+   database copy now and the projects again (a project no longer his → its rows become "another PM's project", shown again);
+   (5) the same scope worked out again; (6) shown again if it would now do something new, another PC changed a job it writes, or a
+   row it was going to change is now left for the office import; (7) applied with his Keep / Take choices. */
 async function pmImpApply(){
   if(!IMPPLAN||PMIMP_BUSY)return;
   if(!pmImpOk()){toast('Only a Project Manager with projects assigned can upload work orders — nothing applied',true);return;}
   const prev=IMPPLAN,pm=(prev.opts||{}).pm;if(!pm)return;
+  const el=document.getElementById('iprev'),dom=pmImpDom(el);
   const btn=document.getElementById('imp-apply'),btxt=btn?btn.textContent:'',say=t=>{if(btn)btn.textContent=t;};
   const stop=(t)=>{PMIMP_BUSY=false;if(btn){btn.disabled=false;btn.textContent=btxt;}if(t)toast(t,true);};
+  const gone=()=>{if(IMPPLAN!==prev){PMIMP_BUSY=false;return true;}return false;}; // closed / cancelled meanwhile
+  const reshow=(plan,lines,why,chg)=>{PMIMP_BUSY=false;plan.changedNote={added:lines,why};pmImpShow(plan,dom,chg);toast(why.split(' — ')[0]+' — check the preview again',true);};
   PMIMP_BUSY=true;if(btn)btn.disabled=true;
-  const pick=pm.pick||{},unl=prev.pmUnl||[];
-  for(const k of Object.keys(pick)){const u=unl.find(x=>x.k===k),pid=pick[k];if(!u||!pid)continue;
-    if(!pmMine(pid))return stop('Not applied — "'+lsProjName(pid)+'" is not one of your projects any more. Nothing was changed.');
-    say('Linking '+u.c+'…');
-    try{await ltiLink({customer:u.c},pid);}catch(e){return stop('Not applied — could not link "'+u.c+'" to '+lsProjName(pid)+': '+(e&&e.message||'no answer')+'. Nothing was changed — try again.');}
-    if(IMPPLAN!==prev){PMIMP_BUSY=false;return;}}
+  const pick=pm.pick||{},unl=prev.pmUnl||[],linked=[];
+  const picks=Object.keys(pick).map(k=>({k,pid:String(pick[k]||''),u:unl.find(x=>x.k===k)})).filter(x=>x.u&&x.pid);
+  const sofar=()=>linked.length?' Already linked: '+linked.join(', ')+' (that stays). Nothing else was changed':' Nothing was changed';
+  for(const x of picks)if(!pmMine(x.pid))return stop('Not applied — "'+lsProjName(x.pid)+'" is not one of your projects any more. Nothing was changed.');
+  if(picks.length){
+    say('Checking the projects…');
+    try{await pmImpProjs();}catch(e){return stop('Not applied — could not link "'+picks[0].u.c+'" to '+lsProjName(picks[0].pid)+': the projects could not be read (no answer from the database). Nothing was changed — try again.');}
+    if(gone())return;
+    const bad=[];
+    picks.forEach(x=>{const f=pmFit(x.u.c);
+      if(!pmMine(x.pid))bad.push('"'+lsProjName(x.pid)+'" is not one of your projects any more — "'+x.u.c+'" not linked');
+      else if(f.id&&f.id!==x.pid)bad.push('"'+x.u.c+'" was linked to '+lsProjName(f.id)+' on another screen while your preview was open — not linked to '+lsProjName(x.pid));
+      else if(!f.id&&f.many.length>1&&!f.many.includes(x.pid))bad.push('"'+x.u.c+'" now fits other projects ('+f.many.map(lsProjName).join(', ')+') — not linked to '+lsProjName(x.pid));});
+    if(bad.length){const np=analyzeImport(prev.input.raw?prepImport(prev.input.raw):prev.input,prev.source,pmImpOpts(pick));
+      if(!np){stop('');return;}if(btn)btn.disabled=false;
+      return reshow(np,bad,'A customer you picked has changed on another screen — nothing was linked and nothing was applied. This is your upload worked out again on the latest projects — check it, then Apply.');}
+    for(const x of picks){
+      if(pmFit(x.u.c).id===x.pid)continue; // already linked to the project he picked (e.g. on an earlier try)
+      say('Linking '+x.u.c+'…');
+      try{await ltiLink({customer:x.u.c},x.pid);}catch(e){return stop('Not applied — could not link "'+x.u.c+'" to '+lsProjName(x.pid)+': '+(e&&e.message||'no answer')+'.'+sofar()+' — try again.');}
+      linked.push('"'+x.u.c+'" → '+lsProjName(x.pid));
+      if(gone())return;}
+  }
   say('Safety backup…');
-  if(!await backupFirst('PM upload by '+pm.name))return stop('');
-  if(IMPPLAN!==prev){PMIMP_BUSY=false;return;}
+  if(!await backupFirst('PM upload by '+pm.name))return stop(linked.length?'Upload not applied.'+sofar()+'.':'');
+  if(gone())return;
   say('Checking for changes made on other PCs…');
   const ok=await freshForImport();
-  if(IMPPLAN!==prev){PMIMP_BUSY=false;return;}
-  if(!ok)return stop('Could not check the database for changes made on other PCs — upload NOT applied. Check the connection and try again.');
-  if(!pmImpOk())return stop('Only a Project Manager with projects assigned can upload work orders — nothing applied');
-  const fresh=reanalyzeImport({...prev,opts:pmImpOpts(pick)});
+  if(gone())return;
+  if(!ok)return stop('Could not check the database for changes made on other PCs — upload NOT applied. Check the connection and try again.'+(linked.length?sofar()+'.':''));
+  try{await pmImpProjs();}catch(e){return stop('Could not read the projects — upload NOT applied. Check the connection and try again.'+(linked.length?sofar()+'.':''));}
+  if(gone())return;
+  const opts=pmImpOpts(pick),lost=[...(pm.pids||[])].filter(id=>!opts.pm.pids.has(id));
+  const fresh=reanalyzeImport({...prev,opts});
   PMIMP_BUSY=false;
   if(!fresh){IMPPLAN=null;return;}
   const d=planDiff(prev,fresh,{});
   fresh.dropped=(prev.dropped||[]).concat(d.dropped);fresh.applied=(prev.applied||[]).concat(d.applied);
-  if(d.added.length||d.changed.length){fresh.changedNote={added:d.changed.map(x=>x.l).concat(d.added)};IMPPLAN=fresh;renderImportPreview(fresh);toast('The plan changed while you were reviewing — check the preview again');return;}
-  const dueDec={},delivDec={};
-  (fresh.updates||[]).forEach(u=>{if(u.dateChanged)dueDec[u.wo]=u.plannerMoved?'keep':'take';});
-  (fresh.delivQ||[]).forEach(q=>{delivDec[q.wo]='keep';});
-  fresh.moves={};fresh.dueDec=dueDec;fresh.delivDec=delivDec;
+  const was=new Set((prev.newOrders||[]).map(o=>woKey(o.wo)).concat((prev.updates||[]).map(u=>u.key)));
+  const nowOut=(fresh.pmSkip||[]).filter(x=>was.has(x.key)).map(x=>x.wo+': now "'+(PM_SKIP_L[x.why]||x.why)+'" — left for the office import');
+  const lines=lost.map(id=>'"'+lsProjName(id)+'" is no longer one of your projects — its rows are now "another PM\'s project"').concat(d.changed.map(x=>x.l),d.added,nowOut);
+  if(lines.length){if(btn)btn.disabled=false;
+    return reshow(fresh,lines,(lost.length?'Your projects changed':'The plan changed')+' while you were reviewing — nothing was applied. This is your upload worked out again on the latest data — check it, then Apply.',new Set(d.changed.map(x=>x.key)));}
+  const dec=pmImpDec(fresh,el);
+  fresh.moves={};fresh.dueDec=dec.dueDec;fresh.delivDec=dec.delivDec;
   applyImport(fresh);IMPPLAN=null;
 }
 // Apply's fresh load: wait for a save in flight, then reload. False = the database copy could not be fetched.
@@ -13146,7 +13224,8 @@ function reanalyzeImport(p){
   const f=analyzeImport(inp.raw?prepImport(inp.raw):inp,p.source,p.opts); /*PM upload: the same scope at Apply (never the whole file)*/
   if(!f)return f;
   // A job that was on the planner when the preview was built but has been deleted on another PC since: skipped, never re-added
-  const pp=p.pre||{},fp=f.pre||{},gone=Object.keys(pp).filter(k=>!(k in fp));
+  const bm=p.opts&&p.opts.pm?boardMap():null; /*PM upload: a row now left for the office import has no pre — it is not "deleted" while the job is still here*/
+  const pp=p.pre||{},fp=f.pre||{},gone=Object.keys(pp).filter(k=>!(k in fp)&&!(bm&&bm.has(k)));
   if(gone.length){const g=new Set(gone);f.newOrders=f.newOrders.filter(o=>!g.has(woKey(o.wo)));f.counts.added=f.newOrders.length;}
   f.gone=[...new Set((p.gone||[]).concat(gone))];
   return f;
@@ -13251,8 +13330,8 @@ function applyImport(plan){
       if('step' in s)origStep[ex.wo]=s.step; // the step came FROM Cienapps — nothing to send back
       afterDelivSync(ex,at,'(import)'); /*dates round 2*/
       if(kept.length)u={...u,what:String(u.what||'').split(' · ').filter(w=>!kept.some(k=>w.startsWith(k+':'))).concat(kept.map(k=>k+': planner value kept (Cienapps: '+s[k]+')')).join(' · ')};
-      if(u.what)pmLog(ex,impW+': '+u.what+('dueDate' in s?(u.what?' · ':'')+'due '+(dec[u.wo]==='keep'?'kept '+(ex.dueDate||'—'):'→ '+s.dueDate):''));
-    });
+      if(u.what||(pmN&&'dueDate' in s))pmLog(ex,impW+': '+u.what+('dueDate' in s?(u.what?' · ':'')+'due '+(dec[u.wo]==='keep'?'kept '+(ex.dueDate||'—'):'→ '+s.dueDate):''));
+    }); // (PM upload: a due-date-only change gets its history line too — the office Import-tab note counts it)
     (plan.povs||[]).forEach(p=>{const ex=get(p);if(!ex)return;
       if(!ex.pov||!ex.pov[p.k]||typeof ex.pov[p.k]!=='object'){ // the override was undone after the preview: Cienapps' newer value lands
         if(!p.clear&&p.cien!=null&&povVal(ex,p.k)!==p.cien){const was=povVal(ex,p.k);ex[p.k]=p.cien;if(p.k==='floor'&&ex.f!=null)ex.f=p.cien;if(p.k==='unit'&&ex.u!=null)ex.u=p.cien;pmLog(ex,impW+': '+POV_F[p.k].toLowerCase()+': '+(was||'(none)')+' → '+p.cien);}return;}
