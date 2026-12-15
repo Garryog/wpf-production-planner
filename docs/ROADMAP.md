@@ -703,6 +703,28 @@ Display / logic only — no Supabase change, nothing deleted, role rules unchang
      on the driver's phone. As built now it counts as delivered ON TIME in that week's numbers — live and after Close week (Close
      week files it "shipped — not ticked"). The other choice is to count it in neither. Which do you want?
 
+### Cutting Lists: shipped lists off, lists with no work order (Garry 15 Dec 2026) — hotfix branch hotfix/lists-shipped-off
+Garry: "the shipped jobs need to fall off the cutting list window. this change is needed asap"; and, on draft lists with no work
+order showing as live lists: "how can these be in live lists there is no work order or locations" / "how can we stop this happening".
+Display only — no Supabase change, nothing archived or deleted by itself.
+- **Shipped lists fall off.** A list (not a template, not archived) whose work orders are ALL in the planner and shipped (the one
+  rule, listShipOff / woFinished — same as Saw / Stores / Deliveries; a job brought back from Shipped is live again) no longer shows
+  on 📋 Cutting Lists: Lists home (every state filter), its counts, the Project picker counts, the "⏸ Waiting on material" panel on
+  that page, the "n lists on WO" warning, the attach choosers ("More ways to attach a list") and "⧉ Copy into … as a template".
+  A mixed list (one job shipped, one live) stays. Still reachable: **"📦 Shipped lists (n)"** at the end of the Lists home filter
+  row (off by default, not remembered) shows only those lists — View, ⧉ Copy, 📐 Save as template, Edit as before. 🔍 Find old list
+  still finds them (it searches done and archived lists too). Saw / Stores unchanged: F3 "items to follow" still shows a shipped
+  list's ⏸ WAITING lines there, and the 📦 Shipped tab still says "⚠ n waiting".
+  (Before: on main such a list stayed on Lists home as "Done" under the default "Not archived" filter.)
+- **Stop orphans.** Taking the LAST work order off a list asks first: "This list will have no work order. Archive it?" —
+  [Archive the list] [Keep it as a list with no work order] [Cancel]. With the lists switch on the only place this happens is the
+  Capacity Board's 🗑 Delete order (the job's lists lose their tag); Cancel leaves the job too. Archive = the normal archive (nothing
+  deleted). A list already sent, started or signed off on the saw / stores is never archived from here (its tag comes off, as today).
+- **Mark orphans.** A live list with no work order (not a template, not archived, not a snag list with a deliver-by date) shows a red
+  "NO WORK ORDER" chip in the Work orders column, and these lists sit together at the bottom of Lists home under "Lists with no work
+  order (n) — archive or add a work order". Hand lists sent to the saw with no work order still work on Saw / Stores exactly as
+  before. Lists imported from Excel and not yet attached to a job also land in this group.
+
 ### Project sequence number on every page (Garry 7 Dec 2026) — plan docs/PLAN-seq-number-everywhere.md, branch feature/seq-number-everywhere
 Garry (7 Dec): "i need the project sequence number prominent on all pages - capacity, deliveries and cutting list". His answers:
 - All screens including driver and floor: **"yes"**.
