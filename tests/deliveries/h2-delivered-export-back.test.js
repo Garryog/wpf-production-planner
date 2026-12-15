@@ -103,7 +103,11 @@ const errs = S => (S.errors || []).filter(e => !/^OLD: /.test(e));
       await p.evaluate(() => { const b = document.getElementById('btn-mark'); b && b.click(); }); await w(150);
       const e2 = await exp(p);
       const a10 = await st(p, 'WO-A10');
-      rec('A (round 3): after "Mark as applied" the hand-set-9 job (Cienapps still 8) IS on the Delivered list', e2.wos.includes('WO-A10') && e2.rows.includes('WO-A10') && /^8/.test(a10.cienStep), JSON.stringify({ wos: e2.wos, cs: a10.cienStep, step: a10.step }));
+      // re-pointed (Tester round 1, 14 Dec — F1, Garry 11 Dec): a job the planner has SHIPPED (here set to 9 by hand) that the driver
+      // ticked delivered is never on "✓ Delivered in the planner" — it IS shipped; once applied it is on "⬆ Planner is ahead of
+      // Cienapps" (set 9. JOB SHIPPED) — Cienapps is still told, exactly once.
+      const ah2 = await p.evaluate(() => aheadRows().map(o => o.wo));
+      rec('A (round 3): after "Mark as applied" the hand-set-9 job (Cienapps still 8) is on "Ahead of Cienapps" (set 9), not on Delivered (F1)', !e2.wos.includes('WO-A10') && !e2.rows.includes('WO-A10') && ah2.includes('WO-A10') && /^8/.test(a10.cienStep), JSON.stringify({ wos: e2.wos, ahead: ah2, cs: a10.cienStep, step: a10.step }));
       const others = e2.wos.filter(x => x !== 'WO-A10');
       rec('A (round 3): every other Delivered line is identical before / after "Mark as applied" (same jobs, same text)', others.join() === e1.wos.join() && others.every(x => e2.lines[x] === e1.lines[x]), JSON.stringify({ before: e1.wos, after: e2.wos, diff: others.filter(x => e2.lines[x] !== e1.lines[x]) }));
       // Close week this week → still listed (stamps partly cleared by close)

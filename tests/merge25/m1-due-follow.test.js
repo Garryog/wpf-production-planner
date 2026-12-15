@@ -17,6 +17,7 @@ const seqCell = (p, id, root) => p.evaluate(({ id, root }) => { const tr = docum
     row.orders.push(H.order({ wo: 'WO-7', customer: 'Aderrig Homes', floor: 'T09', unit: '16', title: 'HOUSE TYPE F', dueDate: '2026-11-12', origDueDate: '2026-11-12', plannedWeek: '2026-11-09', delv: true }),
       H.order({ wo: 'WO-8', customer: 'Aderrig Homes', floor: 'T09', unit: '17', title: 'HOUSE TYPE G', dueDate: '2026-11-19', origDueDate: '2026-11-19', delivDate: '2026-11-24', plannedWeek: '2026-11-16', delv: true }),
       H.order({ wo: 'WO-9', customer: 'Aderrig Homes', floor: 'T09', unit: '18', title: 'HOUSE TYPE H', dueDate: '2026-11-26', origDueDate: '2026-11-26', plannedWeek: '2026-11-23', delv: true }));
+    row.settings.seqAsk = true; // (30 Nov) part F is the PM's change request (Settings tick, default OFF)
     const S = X.makeServer(row);
     X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
     X.F3.seedList(S, 'L3', { wos: ['WO-3'], name: 'House 13' });

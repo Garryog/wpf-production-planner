@@ -13,6 +13,9 @@ const ROOT = path.join(__dirname, '..', '..');
 const res = []; const rec = (n, ok, d) => { res.push(ok); console.log((ok ? 'PASS ' : 'FAIL ') + n + (d ? '  -> ' + String(d).replace(/\s+/g, ' ').slice(0, 500) : '')); };
 const HEAD = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 let MAIN = null; try { MAIN = cp.execSync('git -C ' + ROOT + ' show origin/main:index.html', { maxBuffer: 1 << 27 }).toString(); } catch (e) {}
+// re-pointed (Tester round 1 on shipped follow-ups, 14 Dec): origin/main now HAS PR #31 (Clear All removed, 2db2b14), so the two
+// "static" checks that needed main WITH the button compare against PR #31's own parent / result instead (fixed commits).
+let PRE31 = null, PR31 = null; try { PRE31 = cp.execSync('git -C ' + ROOT + ' show 2db2b14^1:index.html', { maxBuffer: 1 << 27 }).toString(); PR31 = cp.execSync('git -C ' + ROOT + ' show 2db2b14:index.html', { maxBuffer: 1 << 27 }).toString(); } catch (e) {}
 const NOW = '2026-12-14T09:00:00Z';
 const row = () => ({ id: 'main', version: 1, nid: 3, settings: {}, orders: [
   H.order({ wo: 'WO-1-1', title: "O'Grady <script>x</script> kitchen 🍀", customer: 'Cust "A"', plannedWeek: '2026-12-14', dueDate: '2026-12-18', origDueDate: '2026-12-18', delv: true }),
@@ -55,11 +58,13 @@ const grab = (p, role) => p.evaluate(async role => {
 (async () => {
   rec('origin/main readable with git show', !!MAIN); if (!MAIN) process.exit(1);
   // static
-  rec('static: HEAD has no btn-clearall / "Clear All Orders" anywhere; main did', !/btn-clearall|Clear All Orders/.test(HEAD) && /btn-clearall/.test(MAIN));
+  rec('static: HEAD (and origin/main) have no btn-clearall / "Clear All Orders" anywhere; main before PR #31 (2db2b14^1) did', !!PRE31 && !/btn-clearall|Clear All Orders/.test(HEAD) && !/btn-clearall|Clear All Orders/.test(MAIN) && /btn-clearall/.test(PRE31));
   const wipes = s => (s.match(/DB\.orders\s*=\s*\[\]/g) || []).length;
   rec('static: no code path left that sets DB.orders = [] (main had ' + wipes(MAIN) + ')', wipes(HEAD) === 0, 'HEAD ' + wipes(HEAD));
   rec('static: backupFirst still defined and still used by Close week', /async function backupFirst\(/.test(HEAD) && /backupFirst\('Close week Wk '/.test(HEAD));
-  rec('static: HEAD = main with exactly the clear-all lines removed (nothing added)', (() => { const h = HEAD.split('\n'), m = MAIN.split('\n'); const extra = h.filter(x => !m.includes(x)); return extra.length === 0 && m.length - h.length === 11; })());
+  // was "HEAD = main minus exactly the 11 clear-all lines" — true only while HEAD was PR #31 itself. Now: PR #31 removed exactly 11
+  // lines (nothing added), and not one of those removed lines is back in HEAD.
+  rec('static: PR #31 = its parent minus exactly the 11 clear-all lines, and none of those lines is back in HEAD', !!PRE31 && !!PR31 && (() => { const h = new Set(HEAD.split('\n')), m = PRE31.split('\n'), q = PR31.split('\n'), qs = new Set(q); const extra = q.filter(x => !m.includes(x)), gone = m.filter(x => !qs.has(x)); return extra.length === 0 && m.length - q.length === 11 && gone.length && !gone.some(x => x.trim() && h.has(x)); })());
 
   const browser = await H.chromium.launch();
   const roles = ['office', 'admin', 'prod', 'floor', 'dash', 'pm', 'saw', 'stores', 'driver'];

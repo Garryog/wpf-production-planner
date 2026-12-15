@@ -58,12 +58,15 @@ const drvTxt = (p, veh, day, wk, name) => p.evaluate(([veh, day, wk, name]) => {
       const btn = await p.evaluate(async t => { delTab = t; render(); await new Promise(r => setTimeout(r, 60)); const b = !!document.getElementById('btn-delreset'); const tx = document.getElementById('app').innerText; delTab = '0'; render(); return { b, empty: !/WO-/.test(tx.replace(/WO-LIVE/g, '')) }; }, pastTab || '-1');
       rec('A2 …and the 🔒 Close week button is on that tab', btn.b, JSON.stringify(btn));
       // driver for every slot, floor
-      const drvLeak = [];
-      for (const [k, wk, d] of slots) { const tx = await drvTxt(p, 'VOLVO', d, wk); M.filter(m => m.wk === wk).forEach(m => { if (tx.includes(m.wo)) drvLeak.push(m.wo); }); if (/^ERR/.test(tx)) drvLeak.push(tx); }
-      const ivT = await drvTxt(p, 'IVECO', 'Wed', W0); if (ivT.includes('WO-HAND')) drvLeak.push('WO-HAND');
-      rec('A3 driver phone (each van/day) never lists a shipped job', !drvLeak.length, JSON.stringify(drvLeak));
+      // re-pointed (Tester round 1, 14 Dec — F1, Garry 11 Dec "stay on drivers phone"): this week's shipped bookings (shipped this
+      // week, any stage) + the hand-shipped one now STAY on the driver's run, each marked 📦 SHIPPED; next week's booking (made
+      // after it shipped) is a leftover and never shows; last week's day cannot be picked on the phone (falls back to today).
+      const drvLeak = [], drvMiss = [];
+      for (const [k, wk, d] of slots) { const tx = await drvTxt(p, 'VOLVO', d, wk); M.filter(m => m.wk === wk).forEach(m => { const on = tx.includes(m.wo); if (k === 'T' && !new RegExp(m.wo + '[\\s\\S]{0,40}📦 SHIPPED').test(tx)) drvMiss.push(m.wo); if (k !== 'T' && on) drvLeak.push(m.wo); }); if (/^ERR/.test(tx)) drvLeak.push(tx); }
+      const ivT = await drvTxt(p, 'IVECO', 'Wed', W0); if (!/WO-HAND[\s\S]{0,40}📦 SHIPPED/.test(ivT)) drvMiss.push('WO-HAND');
+      rec('A3 driver phone: this week\'s shipped bookings (none / loaded / on the road / delivered, + by hand) on the run marked 📦 SHIPPED (F1); last / next week\'s never', !drvLeak.length && !drvMiss.length, JSON.stringify({ leak: drvLeak, missing: drvMiss }));
       const vw = await drvTxt(p, 'VOLVO', 'Wed', W0);
-      rec('A3 driver Volvo Wed this week: only the live job, "1 job"', vw.includes('WO-LIVE') && /· 1 job(?!s)/.test(vw), vw.replace(/^[\s\S]*?\(next week\)\s*(?=[^(]*$)/, '').slice(0, 400));
+      rec('A3 driver Volvo Wed this week: the live job + the 4 shipped ones, "5 jobs" (F1)', vw.includes('WO-LIVE') && /· 5 jobs/.test(vw), vw.replace(/^[\s\S]*?\(next week\)\s*(?=[^(]*$)/, '').slice(0, 400));
       const flo = await p.evaluate(() => { const d = document.createElement('div'); renderFloor(d); return d.innerText; });
       rec('A4 floor screen lists no shipped job', !ids.some(x => flo.includes(x)), ids.filter(x => flo.includes(x)).join(','));
       const xl = await p.evaluate(wks => { const out = []; const wf = XLSX.writeFile; XLSX.writeFile = wb => out.push(wb.SheetNames.map(s => XLSX.utils.sheet_to_csv(wb.Sheets[s])).join('\n')); wks.forEach(k => { try { exportDeliveries(k); } catch (e) { out.push('ERR ' + e); } }); XLSX.writeFile = wf; return out.join('\n'); }, [WP, W0, W1]);
@@ -122,7 +125,8 @@ const drvTxt = (p, veh, day, wk, name) => p.evaluate(([veh, day, wk, name]) => {
       // the 2-minute poll
       await drv.page.evaluate(async () => { await refreshDB(); render(); });
       const d1 = await drv.page.evaluate(() => document.getElementById('app').innerText);
-      rec('B1 FACT: after the poll the loaded job WO-D1 has VANISHED from the driver\'s run (no message on the phone)', !d1.includes('WO-D1') && d1.includes('WO-D2'), d1.slice(0, 400));
+      // re-pointed (Tester round 1, F1 — Garry 11 Dec): this was the FACT that made Garry decide; now the job must STAY, marked 📦
+      rec('B1 after the poll the loaded job WO-D1 (set to 9 by the office) is STILL on the driver\'s run, marked 📦 SHIPPED (F1)', /WO-D1[\s\S]{0,40}📦 SHIPPED/.test(d1) && d1.includes('WO-D2'), d1.slice(0, 400));
       info('B1 driver page text after poll', d1.slice(0, 500));
       // driver presses Run complete
       await drv.page.evaluate(() => { window.confirm = () => true; const b = document.getElementById('drv-alldeliv'); if (b) b.click(); });
@@ -130,7 +134,7 @@ const drvTxt = (p, veh, day, wk, name) => p.evaluate(([veh, day, wk, name]) => {
       await w(300);
       const sv = S.row.orders.filter(o => /WO-D/.test(o.wo)).map(o => ({ wo: o.wo, sh: !!o.shippedAt, deliv: o.delDelivAt || '', by: o.delivBy || '' }));
       rec('B2 Run complete still works for the rest of the run (WO-D2 delivered by Dan)', sv.find(x => x.wo === 'WO-D2').deliv && sv.find(x => x.wo === 'WO-D2').by === 'Dan', JSON.stringify(sv));
-      rec('B2 FACT: the vanished shipped job gets NO delivered stamp from Run complete (no who/when proof of delivery for WO-D1)', !sv.find(x => x.wo === 'WO-D1').deliv, JSON.stringify(sv));
+      rec('B2 Run complete gives the shipped WO-D1 its delivered stamp too (who / when kept, still shipped) (F1)', !!sv.find(x => x.wo === 'WO-D1').deliv && sv.find(x => x.wo === 'WO-D1').by === 'Dan' && sv.find(x => x.wo === 'WO-D1').sh, JSON.stringify(sv));
       await off.close(); await drv.close();
       // B3: driver ticks DELIVERED on a stale phone (before the poll) while the office had set 9 and saved
       S = mk();
@@ -156,7 +160,7 @@ const drvTxt = (p, veh, day, wk, name) => p.evaluate(([veh, day, wk, name]) => {
       const ir = await H.importAoa(off4.page, [HDR, ['WO-D9', 'Kitchen WO-D9', 'ASPECT', XD('2026-12-09'), S9, 1000]]);
       await off4.page.evaluate(async () => { applyImport(IMPPLAN); await new Promise(r => setTimeout(r, 200)); document.querySelectorAll('.pod-ovl').forEach(x => x.remove()); clearTimeout(saveT); await saveDB(); });
       const d4 = await drv4.page.evaluate(async () => { await refreshDB(); render(); return document.getElementById('app').innerText; });
-      rec('B4 FACT: on-the-road job shipped by import → driver phone shows "No jobs planned" for his van (job gone mid-run)', !d4.includes('WO-D9') && /No jobs planned/.test(d4), d4.slice(0, 300));
+      rec('B4 on-the-road job shipped by import → still on the driver\'s run, marked 📦 SHIPPED, not "No jobs planned" (F1)', /WO-D9[\s\S]{0,40}📦 SHIPPED/.test(d4) && !/No jobs planned/.test(d4), d4.slice(0, 300));
       info('B4 import preview line', String(ir.iprev || '').slice(0, 300));
       await off4.close(); await drv4.close();
     }
@@ -176,7 +180,9 @@ const drvTxt = (p, veh, day, wk, name) => p.evaluate(([veh, day, wk, name]) => {
       rec('C1 shipped WO-W1 (single list) and WO-W2 (shared with live W3), each with a waiting line: neither on the Capacity Board', !c.board.includes('WO-W1') && !c.board.includes('WO-W2') && !c.onBoardTxt.W1 && !c.onBoardTxt.W2, JSON.stringify(c));
       rec('C1 live WO-W3 on the shared list is on the board', c.board.includes('WO-W3'), JSON.stringify(c.board));
       rec('C2 shared list: Shipped tab card of WO-W2 shows "⚠ 1 waiting"', c.cardW2 === '⚠ 1 waiting', JSON.stringify(c));
-      rec('C2 Shipped tab badge counts the shipped job(s) with a waiting line (expected 1: only the shared-list one counts)', c.badge === '1', JSON.stringify({ badge: c.badge, attn: c.attn }));
+      // re-pointed (Tester round 1, F3 — Garry 11 Dec: a shipped job's waiting rows are "items to follow" and count again): both
+      // shipped jobs with a waiting line count — WO-W1 (single list) and WO-W2 (shared list) — still never back on the board (C1).
+      rec('C2 Shipped tab badge counts the shipped jobs with a waiting line (2: single-list WO-W1 is items to follow again, F3)', c.badge === '2', JSON.stringify({ badge: c.badge, attn: c.attn }));
       info('C3 single-WO shipped list with a waiting line: Shipped card / badge / saw queue', JSON.stringify({ cardW1: c.cardW1, sawHasSingle: c.sawHasSingle, sawHasShared: c.sawHasShared, waitingHdr: c.sawWaitingHdr }));
       // where can the single list's hold be released? Cutting Lists tab → list window
       const rel = await p.evaluate(async () => { showTab('l'); render(); await new Promise(r => setTimeout(r, 150)); const t = document.getElementById('app').innerText;

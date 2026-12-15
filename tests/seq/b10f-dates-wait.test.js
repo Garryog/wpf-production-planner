@@ -11,6 +11,7 @@ const tap = async (p, sel) => { const ok = await p.evaluate(s => { const b = doc
 const toastTxt = p => p.evaluate(() => (document.getElementById('toast') || {}).textContent || '');
 function server() {
   const S = X.makeServer();
+  S.row.settings.seqAsk = true; // (30 Nov) the fixed-window check below is the PM's change request (Settings tick, default OFF)
   D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
   X.seqRow(S, 'A1', 'P1', { wo: 'WO-3', floor: 'T09', unit: '13', descr: 'HOUSE TYPE C', req_date: '2026-12-11', src: 'upload' });
   X.seqRow(S, 'A2', 'P1', { wo: 'WO-4', floor: 'T09', unit: '13', descr: 'HOUSE TYPE C UTILITY', kind: 'utility', req_date: '2026-11-27', src: 'upload' });

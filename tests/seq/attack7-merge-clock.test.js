@@ -261,6 +261,7 @@ const prodDev = async (browser, S, who, extra) => { const p = await X.dev(browse
     const mk = () => {
       const S = X.makeServer(baseRow(r => {
         const add = (wo, unit, due, deliv) => r.orders.push(H.order({ wo, customer: 'Aderrig Homes', floor: 'T30', unit, title: 'HOUSE ' + unit, dueDate: due, origDueDate: due, plannedWeek: '', delivDate: deliv }));
+        r.settings.seqAsk = true; // (30 Nov) part 3 reads the fixed window through the PM's change request (Settings tick, default OFF)
         add('WO-A', '1', '2026-12-28', '2026-12-31'); // build on day 14 (bank holiday) → fixed
         add('WO-B', '2', '2026-12-29', '2027-01-04'); // build day 15 → free
         add('WO-C', '3', '2027-01-05', '2027-01-08');

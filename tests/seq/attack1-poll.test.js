@@ -20,10 +20,12 @@ const toastOf = p => p.evaluate(() => (document.getElementById('toast') || {}).t
     X.seqRow(S, 'P1B', 'P1', { floor: 'T09', unit: '30', product: 'K1', name: 'NEW FROM ANOTHER PC' });
     S.errLog = [];
     await pm.page.evaluate(async () => { for (let i = 0; i < 3; i++) await lsPoll(); }); await sleep(300);
-    const r = await pm.page.evaluate(() => ({ n: document.querySelectorAll('tr.seq-r').length, prog: (document.querySelector('tr[data-seqr="P1A"] .seq-prog') || {}).innerText || '' }));
+    const r = await pm.page.evaluate(() => ({ n: document.querySelectorAll('tr.seq-r').length, prog: (document.querySelector('tr[data-seqr="P1A"] .seq-prog') || {}).innerText || '', badge: ((document.querySelector('tr[data-seqr="P1A"] .seq-prog') || {}).innerHTML || '').includes(stepBadge(DB.orders.find(o => o.wo === 'WO-3'))), pool: LST.sp.has('P1A') && !!LST.sp.get('P1A').processed }));
     const bad = S.log.filter(x => /GET \/seq_pre\?select=\*&order=id\.asc/.test(x));
     rec('A1 after the first seq_pre row exists, the poll still brings new sequence rows (2 rows shown)', r.n === 2, JSON.stringify(r) + ' | seq_pre polls ordered by a column it does not have: ' + bad.length);
-    rec('A2 … and WO-3 shows "processed ✓" from Johnny\'s tick', /processed ✓/.test(r.prog), r.prog);
+    // (Tester 30 Nov, plan seq-steps-shipped Q3) the pre-production "processed" tick is no longer on the sequence Progress — it stays in
+    // Johnny's pool; Progress = the step badge. The poll must still have brought Johnny's seq_pre row in.
+    rec('A2 … Johnny\'s seq_pre tick arrived on the poll; WO-3 Progress shows its step badge and no old "processed" word (Q3)', r.pool && r.badge && !/processed/.test(r.prog), JSON.stringify(r));
     rec('A3 the poll never asks seq_pre to sort by "id" (it has no id column — the real database refuses with 42703)', !bad.length, bad.slice(0, 2).join(' | '));
     rec('A no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
     await pm.close();

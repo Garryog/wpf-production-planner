@@ -10,6 +10,7 @@ const req = (S, id) => X.D.find(S.db, 'project_seq', id).req_date;
 (async () => {
   const browser = await H.chromium.launch();
   const S = X.makeServer();
+  S.row.settings.seqAsk = true; // (30 Nov) "spread inside the window → needs the Production Manager" is the request flow (Settings tick, default OFF)
   X.D.update(S.db, 'projects', X.D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
   [['H1a', '1', 'K8', 'HOUSE'], ['H1b', '1', 'W2', 'BED 2'], ['H2', '2', 'K8', 'HOUSE'], ['H3', '3', 'K8', 'HOUSE'], ['H4', '4', 'K8', 'HOUSE']]
     .forEach(([id, u, p, n]) => X.seqRow(S, id, 'P1', { floor: 'T20', unit: u, product: p, name: n }));

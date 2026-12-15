@@ -42,7 +42,7 @@ const { rec, done } = recorder('merge-d-roles');
         localStorage.setItem('wpfDrvName', 'Dan'); localStorage.setItem('wpfDrvVeh', 'IVECO'); localStorage.setItem('wpfDrvDay', 'Thu|' + thisWk());
         for (const r of ['prod', 'pm', 'driver', 'floor', 'dash', 'saw', 'stores', 'design']) {
           try { localStorage.setItem('wpfPin_' + r, '9000'); setRole(r); await new Promise(z => setTimeout(z, 200));
-            const T = txt(); out[r] = { n: T.length, wos: R.filter(wo => T.includes(wo)), esc: /<b>x<\/b>/.test(document.getElementById('app').innerHTML.replace(/&lt;b&gt;x&lt;\/b&gt;/g, '')) , ...sws() };
+            const T = txt(); out[r] = { n: T.length, wos: R.filter(wo => T.includes(wo)), shp: R.filter(wo => new RegExp(wo + '[\\s\\S]{0,40}📦 SHIPPED').test(T)), esc: /<b>x<\/b>/.test(document.getElementById('app').innerHTML.replace(/&lt;b&gt;x&lt;\/b&gt;/g, '')) , ...sws() };
             if (r === 'prod') { for (const pt of ['deliv']) { prodTab = pt; render(); await new Promise(z => setTimeout(z, 200)); const T2 = txt(); out['prod-' + pt] = { n: T2.length, wos: R.filter(wo => T2.includes(wo)), dw: R.filter(wo => document.querySelector('.dchip[data-dw="' + wo + '"]')), ...sws() }; } prodTab = 'today'; }
           } catch (e) { out[r] = 'ERR ' + e.message; }
         }
@@ -51,7 +51,9 @@ const { rec, done } = recorder('merge-d-roles');
       }, R);
       for (const [r, v] of Object.entries(roles.out)) rec(`${tag}: ${r} screen renders (no error), no raw HTML from the title`, typeof v === 'object' && v.n > 0 && !v.esc, JSON.stringify(v));
       // re-pointed (Coder, Garry 4 Dec — shipped jobs never show on Deliveries, the driver's run follows)
-      rec(`${tag}: driver's run does not show today's hand-shipped job (${R[0]}) — shipped = gone`, roles.out.driver && !roles.out.driver.wos.includes(R[0]), JSON.stringify(roles.out.driver));
+      // re-pointed again (Tester round 1, 14 Dec — F1, Garry 11 Dec "stay on drivers phone"): today's hand-shipped job stays on HIS
+      // run (Iveco Thu this week), marked 📦 SHIPPED, so he can still tick it; it is the only job on that run marked so.
+      rec(`${tag}: driver's run still shows today's hand-shipped job (${R[0]}) marked 📦 SHIPPED (F1)`, roles.out.driver && roles.out.driver.wos.includes(R[0]) && JSON.stringify(roles.out.driver.shp) === JSON.stringify([R[0]]), JSON.stringify(roles.out.driver));
       // re-pointed (F, 1 Dec): a van card is one line without the WO number (it is in the card's hover text / ⋯ window) — look for the card itself
       rec(`${tag}: Production Manager's 🚚 Deliveries does not show the hand-shipped van jobs (this week: ${R[0]}, ${R[1]}) — shipped = gone`, roles.out['prod-deliv'] && !roles.out['prod-deliv'].dw.includes(R[0]) && !roles.out['prod-deliv'].dw.includes(R[1]), JSON.stringify(roles.out['prod-deliv']));
       // floor (TV screen) and the Production Manager's Deliveries "Give reason" row are wider than 360 px on the Deliveries branch
