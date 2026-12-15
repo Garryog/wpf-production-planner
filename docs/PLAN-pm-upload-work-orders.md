@@ -41,7 +41,8 @@ Architect defaults (Garry to be told, not changed by him):
     customer fits no project) → the project the FILE's customer fits. Only a customer that fits NO project goes to the picker —
     or one that fits two or more projects equally where one of them is his (then only those of his are offered). A customer that
     fits anyone's project is never offered and never linked.
-  - Reasons: `other` (not one of his projects) · `unlinked` (customer not linked, left out) · `ship` (file step 9/10/11) ·
+  - Reasons: `other` (not one of his projects) · `unlinked` (customer not linked, left out) · `ship` (file step 9/10/11 on a job
+    not yet shipped / on hold here; round 3: one already shipped / on hold here is `shippedHere`, not "would ship") ·
     `hold` (file step 12) · `release` (on hold here, file step not 12) · `reversal` (`shipRevOk`) · `shippedHere` (shipped / on
     hold / installed / complete / "Undo complete" / a shipped step here) · `draw` (new job, WO-D or drawing stage).
   - Release also covers old data: a job at 12 ON HOLD in the planner with no on-hold marker is on hold (round 2).
@@ -61,6 +62,10 @@ Architect defaults (Garry to be told, not changed by him):
   "another PM's project"; (5) the same scope worked out again; (6) shown again if it would now do something new, another PC changed
   a job it writes (that row starts on Keep, as in the office import), a row it was going to change is now left for the office
   import, or his projects changed; (7) `applyImport` with his Keep / Take choices.
+- **Picks always match the screen** (round 3, `pmImpPrune`, run every time the preview is drawn): a pick that is no longer offered
+  (the customer now fits a project, or fits several without the one he picked, or the project is not his any more) is dropped
+  from the plan, so the picker shows "Leave out" and the plan holds no pick. Before this, a re-shown preview kept the old pick
+  and every further Apply was refused with "A customer you picked has changed on another screen".
 - **History:** "Cienapps import (uploaded by NAME, PM): …" (also for a due-date-only change, round 2) and new jobs "Added by Cienapps import (uploaded by NAME, PM)"; the
   line's "by" stays `(import)` (Export Changes "Ahead" reads it). One time for the whole upload. The date history "why" says the
   same. No P-number merge, no coded-WO fold, no lists-to-issue block; "procAt" stamped only on the jobs his upload added /
@@ -76,9 +81,10 @@ Architect defaults (Garry to be told, not changed by him):
    pick), then **"Office import needed: would ship N · on hold N · back from hold N · shipment reversed N · drawing stage N ·
    already shipped/on hold here N · another PM's project N · customer left out N"** (only the non-zero parts; up to 30 rows
    listed, counts always in full), then the usual Differs / new / updated / flagged boxes with the office's Keep / Take choice
-   for each due-date and delivery-date change (no "Move to" week). When his choices change any due date, a red line under the
-   header: **"⚠ N due dates will change · N booked deliveries will come off the van to be rebooked — check this file is your
-   latest export"** (follows his Keep / Take ticks).
+   for each due-date and delivery-date change (no "Move to" week). When his file / choices change any due or delivery date, a
+   red line under the header: **"⚠ N due dates · N delivery dates will change · N booked deliveries will come off the van to be
+   rebooked — check this file is your latest export"** (only the non-zero parts; follows his Keep / Take ticks). Delivery dates
+   counted (round 3): every plain delivery-date change, plus a "third date" delivery row (planner had moved it) only when ticked Take.
 4. **✓ Apply upload — N changes** (or **Nothing to change**, greyed, when the same file comes twice). ✕ Cancel changes nothing.
 5. Result: "✓ Upload applied — your projects only: N added · N updated · N unchanged · N left for the office import · nothing
    removed" and one **Close**.

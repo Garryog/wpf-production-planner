@@ -12664,12 +12664,13 @@ function pmScope(r,ex,pm,w){
     if(stepOnHold(cs))return 'hold';
     if(r.key.indexOf('WO-D')>-1||/drawing/i.test(cs)||n===1)return 'draw';
     return '';}
-  if(stepIsShipped(cs))return 'ship';
-  if(stepOnHold(cs))return 'hold';
   const held=isOnHold(ex)||stepOnHold(ex.step); // (Tester round 1) old data: step 12 set with no on-hold marker is on hold too
+  const here=held||isShipped(ex)||plShipped(ex)||stepIsShipped(ex.step)||ex.installedAt||ex.completeAt||ex.completeOverride;
+  if(stepIsShipped(cs))return here?'shippedHere':'ship'; // (Tester round 2) already shipped / on hold in the planner: not "would ship"
+  if(stepOnHold(cs))return 'hold';
   if(held&&cs)return 'release';
   if(shipRevOk(ex,cs))return 'reversal';
-  if(held||isShipped(ex)||plShipped(ex)||stepIsShipped(ex.step)||ex.installedAt||ex.completeAt||ex.completeOverride)return 'shippedHere';
+  if(here)return 'shippedHere';
   return '';
 }
 /* (Tester round 1) an office-only row the office import would do NOTHING to (already shipped here at the same step, brought back
@@ -13071,8 +13072,15 @@ function pmImpHead(plan){const c=plan.counts;
   return `<div id="pmimp-head" style="font-size:14px;color:#14335c;font-weight:700">Your projects only: ${c.added} new · ${c.updated} updated · ${c.skipped} unchanged · ${pmImpNeed(plan)} need the office import</div>`
     +`<div id="pmimp-warn" style="font-size:13px;color:#8a1c10;font-weight:700;margin-top:4px">${escA(pmImpWarnTxt(plan,null))}</div>`
     +((plan.autoTag||[]).length||plan.flagged.length?`<div style="font-size:12px;color:#14335c;margin-top:2px">${(plan.autoTag||[]).length?plan.autoTag.length+' auto-tagged for delivery':''}${(plan.autoTag||[]).length&&plan.flagged.length?' · ':''}${plan.flagged.length?plan.flagged.length+' flagged':''} · nothing is removed</div>`:'');}
+/* (Tester round 2) a pick no longer offered (the customer now fits a project / several without his pick, or the project is not his any
+   more) is dropped from the plan, so the picker on screen and the plan always hold the same thing — else Apply refuses it for ever */
+function pmImpPrune(plan,mine){const pm=plan.opts&&plan.opts.pm;if(!pm||!pm.pick)return;
+  const ids=new Set(mine.map(p=>String(p.id))),unl=plan.pmUnl||[];
+  Object.keys(pm.pick).forEach(k=>{const v=String(pm.pick[k]||''),u=unl.find(x=>x.k===k);
+    if(!v||!u||!ids.has(v)||(u.allow&&!u.allow.includes(v)))delete pm.pick[k];});}
 function pmImpBoxes(plan){
-  const pm=plan.opts.pm,mine=pmImpMine(),unl=plan.pmUnl||[],sk=plan.pmSkip||[],cn=plan.pmCounts||{};
+  const mine=pmImpMine();pmImpPrune(plan,mine);
+  const pm=plan.opts.pm,unl=plan.pmUnl||[],sk=plan.pmSkip||[],cn=plan.pmCounts||{};
   const pick=unl.length?`<div id="pmimp-pick" style="background:#fff8e6;border:2px solid #e0a43a;border-radius:8px;padding:10px 13px;margin-bottom:12px">
     ${unl.map(u=>`<div class="pmimp-pr" style="padding:4px 0;font-size:13px;color:#7a4a00;overflow-wrap:anywhere">Customer not linked to a project: <b>'${escA(u.c)}'</b> (${u.n} row${u.n!==1?'s':''}) → <select data-pmpick="${escA(u.k)}" style="${LS_INP};max-width:100%;min-height:36px"><option value="">Leave out</option><optgroup label="Your projects">${mine.filter(p=>!u.allow||u.allow.includes(String(p.id))).map(p=>`<option value="${escA(p.id)}"${(pm.pick||{})[u.k]===String(p.id)?' selected':''}>${escA(p.name)}</option>`).join('')}</optgroup></select></div>`).join('')}
     <div style="font-size:11px;color:#7a4a00;margin-top:4px">Picking a project links that customer to it for everyone (done when you press Apply).</div></div>`:'';
@@ -13099,12 +13107,16 @@ function pmImpDec(plan,root){const{dueDec,delivDec}=pmImpDom(root);
   (plan.updates||[]).forEach(u=>{if(u.dateChanged&&!dueDec[u.wo])dueDec[u.wo]=u.plannerMoved?'keep':'take';});
   (plan.delivQ||[]).forEach(q=>{if(!delivDec[q.wo])delivDec[q.wo]='keep';});
   return{dueDec,delivDec};}
+// (Tester round 2) delivery dates count too: a plain delivery-date change always goes in; a "third date" row (delivQ) only when ticked Take
 function pmImpWarnTxt(plan,root){
-  const d=pmImpDec(plan,root).dueDec,bm=boardMap();let n=0,b=0;
-  (plan.updates||[]).forEach(u=>{if(!u.dateChanged||d[u.wo]!=='take')return;n++;
+  const dec=pmImpDec(plan,root),d=dec.dueDec,bm=boardMap(),dq=new Set((plan.delivQ||[]).map(q=>q.key));let n=0,b=0,dl=0;
+  (plan.updates||[]).forEach(u=>{
+    if(u.set&&'delivDate' in u.set&&(!dq.has(u.key)||dec.delivDec[u.wo]==='take'))dl++;
+    if(!u.dateChanged||d[u.wo]!=='take')return;n++;
     const ex=bm.get(u.key);if(ex){try{if(dmRow(ex,{due:u.dueDate},{src:'cienapps',keepWeek:true}).vanPulled)b++;}catch(e){}}});
-  if(!n)return'';
-  return '⚠ '+n+' due date'+(n!==1?'s':'')+' will change'+(b?' · '+b+' booked deliver'+(b!==1?'ies':'y')+' will come off the van to be rebooked':'')+' — check this file is your latest export';}
+  if(!n&&!dl)return'';
+  const pt=[];if(n)pt.push(n+' due date'+(n!==1?'s':''));if(dl)pt.push(dl+' delivery date'+(dl!==1?'s':''));
+  return '⚠ '+pt.join(' · ')+' will change'+(b?' · '+b+' booked deliver'+(b!==1?'ies':'y')+' will come off the van to be rebooked':'')+' — check this file is your latest export';}
 function pmImpWarnUpd(el){const w=el.querySelector('#pmimp-warn');if(w&&IMPPLAN)w.textContent=pmImpWarnTxt(IMPPLAN,el);}
 // (re)draw the PM preview keeping his Keep / Take choices — a row another PC just changed starts on Keep (as in the office import)
 function pmImpShow(plan,dom,chg){IMPPLAN=plan;renderImportPreview(plan);const el=document.getElementById('iprev');if(!el||!dom)return;chg=chg||new Set();
