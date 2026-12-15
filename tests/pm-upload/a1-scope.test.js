@@ -30,7 +30,7 @@ const T = '2026-10-10T10:00:00Z';
       R('WO-801', A, S9, '2026-11-27', { title: 'SHIP ME' }), R('WO-802', A, S12, '2026-11-27', { title: 'HOLD ME' }), R('WO-803', A, S7, '2026-11-27', { title: 'RELEASE ME' }),
       R('WO-804', A, S7, '2026-11-27', { title: 'REVERSE ME' }), R('WO-805', L, S7, '2026-11-27', { title: 'LUCAN JOB' }), R('WO-806', A, S7, '2026-11-27', { title: 'MINE FWD' }),
       R('WO-807', A, S7, '2026-11-27', { title: 'PID P2' }), R('WO-808', A, S8, '2026-11-27', { title: 'HAND SHIPPED' }), R('WO-809', A, S8, '2026-11-27', { title: 'INSTALLED MARK' }),
-      R('WO-810', A, S8, '2026-11-27', { title: 'UNDO COMPLETE' }), R('WO-811', A, S9, '2026-11-27', { title: 'BROUGHT BACK' }), R('WO-812', A, S8, '2026-11-27', { title: 'HELD IN PLANNER' }),
+      R('WO-810', A, S8, '2026-11-27', { title: 'UNDO COMPLETE' }), R('WO-811', A, S9, '2026-11-20', { title: 'BROUGHT BACK' }) /* round 2 re-point: same due date as the job, so the office import has nothing to do to it (the date-differs variant is in a6-round2) */, R('WO-812', A, S8, '2026-11-27', { title: 'HELD IN PLANNER' }),
       R('WO-813', A, S10, '2026-11-27', { title: 'BLANK STEP MARK' }), R('WO-814', A, S9, '2026-11-20', { title: 'ALREADY SHIPPED' }), R('WO-815', A, S8, '2026-11-20', { title: 'MINE UNCHANGED' }),
       R('WO-900', A, S7, '2026-11-25', { title: 'NEW MINE AT 7' }), R('WO-901', L, S5, '2026-11-25', { title: 'NEW LUCAN' }), R('WO-902', A, S9, '2026-11-25', { title: 'NEW ALREADY SHIPPED' }),
       R('WO-903', A, S12, '2026-11-25', { title: 'NEW ON HOLD' }), R('WO-D-904', A, '1. DRAWING', '2026-11-25', { title: 'NEW DRAWING' }),
@@ -49,7 +49,7 @@ const T = '2026-10-10T10:00:00Z';
     rec('1 other PM: a job whose pid is Mary\'s project (customer John\'s) is skipped', why('WO-807') === 'WO-807:other', why('WO-807'));
     rec('2 ship / hold / release / reversal reasons', why('WO-801') === 'WO-801:ship' && why('WO-802') === 'WO-802:hold' && why('WO-803') === 'WO-803:release' && why('WO-804') === 'WO-804:reversal' && why('WO-813') === 'WO-813:ship');
     rec('shipped-here variants skipped: hand shipped, installed mark, Undo complete', why('WO-808') === 'WO-808:shippedHere' && why('WO-809') === 'WO-809:shippedHere' && why('WO-810') === 'WO-810:shippedHere', [why('WO-808'), why('WO-809'), why('WO-810')].join());
-    rec('brought-back job with Cienapps still 9: left for the office (not shipped again by the PM)', !!why('WO-811'), why('WO-811'));
+    rec('brought-back job with Cienapps still 9: not shipped again and not changed by the PM upload', !plan.upd.includes('WO-811') && !plan.add.includes('WO-811'), why('WO-811') + ' upd=' + plan.upd.join());
     rec('new: drawing-stage and on-hold new jobs skipped; new job Cienapps already has shipped is "not added" (not an office-import row)', why('WO-D-904') === 'WO-D-904:draw' && why('WO-903') === 'WO-903:hold' && !why('WO-902') && !plan.add.includes('WO-902'));
     rec('his new jobs at 5 and 7 are added; his job WO-806 updated', plan.add.join() === 'WO-900,WO-905' && plan.upd.includes('WO-806') && !plan.upd.some(w => w !== 'WO-806' && w !== 'WO-812'), JSON.stringify(plan));
     // [Garry: "a row that would ... release a hold" is office only] a job set to 12 ON HOLD in the planner (Cienapps 6) must not be released by the PM's file
@@ -80,6 +80,7 @@ const T = '2026-10-10T10:00:00Z';
     rec('2 office import afterwards: WO-802 on hold', g('WO-802').cienHold === true);
     rec('2 office import afterwards: WO-803 released (step 7)', !g('WO-803').cienHold && g('WO-803').step === S7, JSON.stringify({ h: g('WO-803').cienHold, s: g('WO-803').step }));
     rec('2 office import afterwards: WO-804 shipment reversed (back at 7, not shipped)', !g('WO-804').shippedAt && g('WO-804').step === S7);
+    rec('2 office import afterwards: WO-811 (brought back, Cienapps still 9) is NOT shipped again — the office import does nothing to it either', !g('WO-811').shippedAt && g('WO-811').step === S9, JSON.stringify({ s: g('WO-811').shippedAt, st: g('WO-811').step }));
     rec('2 office import afterwards: WO-813 shipped, blank-step mark cleared', !!g('WO-813').shippedAt && !g('WO-813').cienNoStep);
     rec('1 office import afterwards updates Mary\'s job and adds her new one', g('WO-805').step === S7 && !!g('WO-901'));
     rec('no page errors', !(S.errors || []).length, JSON.stringify(S.errors || []));
