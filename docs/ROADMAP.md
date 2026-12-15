@@ -754,3 +754,21 @@ Decisions as built:
 - Five SUPABASE_CHANGES.md sections confirmed run on live 7–11 Dec and relabelled ALREADY RUN (Merged P-numbers, PM sequence,
   Project details, Photo bucket, Stores dockets). Which old-screen guard (3 Nov or v2) is live is not known from the files — the
   guide gives a read-only check.
+
+### PM uploads work orders for his own projects (Garry 15 Dec 2026) — plan docs/PLAN-pm-upload-work-orders.md, branch feature/pm-upload-work-orders
+Garry: "i want an option the PM page that they can upload work orders for their own projects" · "the PM uploads will be from real
+work order only. i think this is the best and simplest way".
+- **File:** the normal Cienapps work-order export (same as the office Import tab).
+- **"Add and update"** — the office import's rules, his projects only: new work orders added; steps, due / delivery dates and the
+  other import-owned fields on his jobs updated; rows for other projects ignored.
+- **"Office only"** for ship / hold / release / reversal: his upload moves steps up to 8 PALLETED; a row that would ship (9 / 10 /
+  11), put ON HOLD (12), release a hold or reverse a shipment is not applied — "office import needed", job left exactly as it is,
+  so the next office import still does it.
+- **Unlinked customer: "Let him pick"** — one of HIS projects (or leave it out); picking links the customer to that project for everyone.
+- Defaults told to Garry (not changed by him): (1) a NEW work order at drawing stage is skipped — "office import needed —
+  drawing stage"; (2) the PM sees date changes but has no Keep choice and cannot move a job to another week (usual defaults:
+  Take, Keep where the planner moved the date); (3) P-number merge and the coded-WO fold stay office-only.
+- As built: "⬆ Upload work orders" on the PM strip and his sequence page; the old sequence button renamed "⬆ Upload sheet (before
+  WOs exist)"; a wrong file is offered the right way in, both ways; history "Cienapps import (uploaded by NAME, PM)"; safety backup
+  before every PM upload; office Import tab shows "NAME uploaded N work orders for PROJECT at HH:MM" (last 7 days, read from job
+  history). No Supabase change; nothing new in settings. Residual risk: all PMs share one PIN and pick their name on the phone.
