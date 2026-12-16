@@ -2669,12 +2669,33 @@ function stepShipHand(o,v){
    History line in the board's format with the full step names (aheadWho reads it for "Set by" on Export Changes), o.step,
    the in-store stamp, and the 🚚 tick at 6 / 7 / 8 (delvAuto — logged, never unticks). where: 'board' | 'seq'.
    → {from, to, tagged, store} or null when nothing was changed. 9 / 10 / 11 go through stepShipApply. */
-function stepSetApply(o,v,by,where){
+function stepSetApply(o,v,by,where,pid){
   v=String(v||'').trim();if(!o||!v||stepIsShipped(v))return null;
+  if(!seqStepAllowed(o,v,pid).ok)return null; // the role rules again here — a direct call is refused too
   const from=String(o.step||'').trim(),st0=o.storeAt;
   logEdit(o,'Step '+(o.step||'—')+' → '+v+(where==='seq'?' (set on the sequence page)':''),by);o.step=v;storeStamp(o);/*dates*/
   const hrs=stepHrsApply(o,from,v,by),tagged=delvAuto(o,by);
   return{from,to:v,tagged,store:!st0&&!!o.storeAt?o.storeAt:'',hrs};
+}
+/* (Garry 16 Dec) Who may set which step by hand:
+   - a PM, on his OWN project only (the sequence page's project, pmMine): forward only, up to 8. PALLETED;
+   - the office and the Production Manager: forward, back (a warning first on the sequence page) and 9 / 10 / 11 (stepShipApply);
+   - 12 ON HOLD is offered to nobody (on hold comes from Cienapps only); every other role: nothing.
+   → {ok, why (the reason shown on a greyed step), back, ship, unk (current step can't be ranked)} */
+function seqStepPmOwn(o,pid){return !!pid&&ROLE==='pm'&&seqCanEdit(pid)&&(keyProj(o)===pid||((seqWoRow(o.wo)||{}).project_id===pid));}
+function seqStepAllowed(o,v,pid){
+  v=String(v||'').trim();const cur=String(o&&o.step||'').trim();
+  if(!o||!MANUAL_STEPS.includes(v))return{ok:false,why:'not a step that is set by hand'};
+  if(v===cur)return{ok:false,same:true,why:'its step now'};
+  const a=cur?stepRank(cur):0,b=stepRank(v),ship=stepIsShipped(v);
+  if(ROLE==='office'||ROLE==='prod'||!ROLE)return{ok:true,back:a!==null&&b<a,unk:a===null,ship};
+  if(ROLE!=='pm')return{ok:false,why:'office, Production Manager or the project\'s PM only'};
+  if(!seqStepPmOwn(o,pid))return{ok:false,why:'not one of your projects'};
+  if(ship)return{ok:false,why:'office only — shipping'};
+  if(a===null)return{ok:false,why:'office only — its step is not a numbered step'};
+  if(b<a)return{ok:false,why:'office only — moving back'};
+  if(b===a)return{ok:false,why:'already at '+stepNo(cur)};
+  return{ok:true,back:false,ship:false};
 }
 /* (Garry 16 Dec) Hours when a step is set by hand — the import's own rule (importHours, Stage 2): at 7. ASSEMBLY COMPLETE /
    8. PALLETED the hours go to 0 (off the week's capacity at once); hours typed in by hand (hSrc 'hand') are kept, as an import
