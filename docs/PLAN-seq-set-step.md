@@ -45,14 +45,15 @@ job's history; for an office ship the board's ship fields).
   `aheadWho`) → role check again → `stepSetApply` / `stepShipApply(…,'(set on the sequence page)')` → save → redraw.
 - Undo (`SEQ_STEP_UNDO`, 10 min, memory, this screen): re-reads first; only jobs whose step is still the one set; untick only while
   still in To plan (no van / day / stage); hours only if unchanged since; ship: `SHIP_UNDO_K` snapshot; in-store stamp if it set it.
-- Round 2 (Tester tests/seq-step, 16 Dec): Undo also leaves a job when Cienapps' step (`cienStep`) has changed since the set and
-  is now at or past the step set and past the step Undo would go back to (an office ship: Cienapps now says 9 / 10 / 11) —
-  `seqStepCienHas`; the rest of a batch is still undone. On hold in Cienapps does not count (the on-hold rules handle it).
-- Round 2: two screens setting the SAME job at the same moment — after the save merge (`noteMerge` → `seqStepMergeFix`, only for
-  this screen's own step changes, only when the merge reported a step clash on that job): the step this screen set was kept →
-  its own hours / in-store stamp put back; the other screen's step was kept → this screen's 0 h / stamp taken off when that step
-  doesn't give them, and a toast. History line "(auto-merge): Step set on two screens at once — kept 6. …; hours 6, in-store
-  stamp taken off to match it". The general merge is unchanged.
+- Undo never leaves the planner BEHIND Cienapps (round 2, tightened in round 3): a job is left as it is and listed when an import
+  / PM upload since the change has moved Cienapps' step (`cienStep` differs from what it was when the step was set) to a step
+  PAST the one Undo would go back to — `seqStepCienHas`. Same rule for a step and an office ship (5 → 9, import says 7: refused).
+  Cienapps unchanged since (office 7 → 5 with Cienapps at 7: Undo → 7 allowed) and imports that didn't touch the job don't block;
+  the rest of a batch is still undone. On hold in Cienapps does not count (the on-hold rules handle it).
+- Round 3 (coordinator, 16 Dec): the round-2 two-screen "clash fix" (`seqStepMergeFix`, run from `noteMerge`) was REMOVED. It only
+  ever fired falsely (it told the office "set to 6 on another screen — your 7 was not kept" when the 6 was its own, hours later),
+  never told the real loser, and missed ship-vs-step clashes. The two-screen save merge is exactly main's again ("two people
+  within a second: last save wins", as the plan accepted). What that leaves is on docs/ACCEPTED-FAILURES.md (16 Dec table).
 - Round 2: badge tooltip (`stepTip`, used by `stepBadge` and Deliveries' mini badge) — the planner's step, plus Cienapps' when the
   last import brought a different one.
 - Batch (`seqStepBatchDlg` / `seqStepBatch`): steps 1–8 only, forward only for everyone; confirm lists `WO: old → new`, the 🚚 count,
@@ -64,9 +65,8 @@ job's history; for an office ship the board's ship fields).
   "not one of your projects", "now", "already at 5" / "already at In production" (unnumbered wording: its own words).
 - Badge tooltip: "Step: 7. ASSEMBLY COMPLETE · Cienapps: 5. WORK ORDER PROCESSED" (the Cienapps part only when it differs;
   was "Step in Cienapps: …", which was wrong once a step is set by hand).
-- Undo left: dialog line "Cienapps has the step now — left as they are: WO-3: Cienapps now has 7 — not undone".
-- Two-screen clash, the screen whose step was not kept (only when that screen does the merge): "WO-3 was set to 6 by Mary Kelly (PM)
-  on another screen — your 7 was not kept".
+- Undo left: dialog line "Cienapps has the step now — left as they are: WO-3: Cienapps now has 6 — not undone".
+- Two-screen clash: main's own merge line only ("step on WO-3 was also changed by … — kept 6. JOB CUT COMPLETE").
 - Confirms: "Set WO-3 from 3. … to 7. ASSEMBLY COMPLETE?" + "It goes on 🚚 Deliveries — To plan." + "Its 6h come off the week's
   capacity (as an import does)." / "⚠ This moves the step BACK. The next Cienapps import puts Cienapps' step back if Cienapps is
   further on." / shipping: the board's own text.
@@ -75,10 +75,13 @@ job's history; for an office ship the board's ship fields).
 
 ## Risks / limits (for Garry)
 - All PMs share one PIN and pick their name on the phone — the name on the history line is the name picked (accepted 15 Dec).
-- Two people changing the SAME job within about a second: both re-read before saving, but the last save wins. Since round 2 the
-  hours / in-store stamp always match the step kept. The person whose step was NOT kept is told only if his own screen does the
-  merge; when his save went in first (the usual case) his screen never merges — it shows the other step at its next refresh,
-  with no message (Tester t2 8b, second check — on docs/ACCEPTED-FAILURES.md, pending Garry).
+- Two people changing the SAME job within about a second: both re-read before saving, but the last save wins, field by field (main's
+  merge, unchanged). Checked on main 4ce7ca5 with the board's step box and Deliveries 📦 Shipped on two screens: main ALSO leaves
+  (a) step 7 with the job still marked shipped (shippedAt / plShip / stepHand to 9) when the ship saves first, and (b) step 6 with
+  the in-store stamp and 🚚 tick from the other screen's 7. NEW with this branch: the 0 h from the other screen's 7 / 8 can be left
+  on a job whose kept step is 6 (hours come off at 7 / 8 by hand only on this branch) — until the next import / hours edit. The
+  person whose step was not kept is not told when his save went in first. All on docs/ACCEPTED-FAILURES.md, pending Garry; fix
+  with the general two-screen save merge (later).
 - The list "processed" clock (procAt) does not start when 5 is set by hand (the board on main does the same) — pending Garry.
 - Other screens see the new step at their next refresh (as every other change).
 - Cienapps itself only changes through Export Changes (the office). Until then the next import never moves the planner back, except
