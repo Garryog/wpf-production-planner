@@ -1,5 +1,5 @@
 // Set step on the sequence page — ROUND 2 re-test (Tester, 16 Dec): Undo refused once Cienapps has the step (B),
-// the noteMerge step-clash fix seqStepMergeFix (C), the badge tooltip stepTip (D), an old main screen alongside (E).
+// the two-screen step clash (C — round 3: the clash fix seqStepMergeFix was removed, main's merge is back), the badge tooltip stepTip (D), an old main screen alongside (E).
 // Fake Supabase only — nothing reaches the live project. Run: node tests/seq-step/t6-round2.test.js
 const L = require('./sslib.js'); const { H, sleep, J, rec } = L;
 const PU = require('../pm-upload/lib.js');
@@ -51,7 +51,8 @@ async function tapUnsaved(p, wo, step) {
   {
     const r = await caseImport('import 6', S6);
     console.log('INFO B3 import 6 then Undo: ' + J(r));
-    rec('B3 import says 6 (below the 7 set): Undo allowed (job goes back)', r.after.step !== S7 && /put back/.test(r.d), J(r));
+    // round 3 (coordinator): re-pointed — Undo never puts the planner behind Cienapps. Cienapps moved to 6, past the 5 Undo would go back to → refused
+    rec('B3 import says 6 (past the 5 Undo would go back to): Undo refused, "WO-3: Cienapps now has 6 — not undone", nothing written', r.after.step === S7 && /WO-3: Cienapps now has 6 — not undone/.test(r.d) && r.same && r.writes === 0, J(r));
     rec('B3 [check result is sane] after that Undo the planner is NOT behind Cienapps (step not 5 while Cienapps says 6)', !(r.after.step === S5 && r.after.cien === S6), J(r.after));
   }
   {
@@ -71,7 +72,8 @@ async function tapUnsaved(p, wo, step) {
     console.log('INFO B5 office ship then import ' + lab + ': ' + J(res));
     if (lab === '9') rec('B5 office ship, then import says 9: Undo refused, still shipped, nothing written', a.step === S9 && !!a.shippedAt && /Cienapps now has 9/.test(d) && res.writes === 0 && J(S.row.orders) === dbB, J(res));
     else {
-      rec('B5 office ship, then import says 7: Undo allowed (off the Shipped tab)', !a.shippedAt && /put back/.test(d), J(res));
+      // round 3 (coordinator): re-pointed — Cienapps moved to 7, past the 5 Undo would go back to → refused, still shipped
+      rec('B5 office ship, then import says 7: Undo refused, still shipped, "WO-3: Cienapps now has 7 — not undone", nothing written', a.step === S9 && !!a.shippedAt && /WO-3: Cienapps now has 7 — not undone/.test(d) && res.writes === 0 && J(S.row.orders) === dbB, J(res));
       rec('B5 [sane] after that Undo the planner is not behind Cienapps (not 5 while Cienapps says 7)', !(a.step === S5 && a.cienStep === S7), J(res.after));
     }
     await off.close();
@@ -184,7 +186,9 @@ async function tapUnsaved(p, wo, step) {
     const o = L.job(S, 'WO-3'), t = await L.toastAll(o0), st = await o0.evaluate(() => SEQ_STEP_UNDO && SEQ_STEP_UNDO.items.map(i => i.wo));
     console.log('INFO C6 ' + J({ br, step: o.step, hours: o.hours, src: o.hoursSrc, storeAt: o.storeAt || '', lines: mergeLines(o), t, undoRecord: st }));
     rec('C6 [stale record] a board step change hours after a sequence-page step: no false "was set to 6 … on another screen — your 7 was not kept"', !/your 7 was not kept/.test(t), t);
-    rec('C6 the screen\'s record of its own sequence-page step changes is dropped after the 10-minute Undo window', !st, J(st));
+    // round 3 (coordinator): the clash fix (seqStepMergeFix) that read this record was removed — the record now only feeds Undo
+    // (which checks its own 10 minutes). Re-pointed: the stale record changes nothing in the merge (main's behaviour, no fix line).
+    rec('C6 the stale record changes nothing in the merge: no "Step set on two screens at once" fix line, main\'s "also changed … kept" message', !(o.log || []).some(l => /Step set on two screens at once/.test(l.what || '')) && /also changed by .* — kept 6\. JOB CUT COMPLETE/.test(t), J({ undoRecord: st, lines: mergeLines(o), t }));
     await off.close();
   }
   // ================= D. tooltip =================
