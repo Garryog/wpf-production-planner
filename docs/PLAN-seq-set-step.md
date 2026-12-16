@@ -45,13 +45,28 @@ job's history; for an office ship the board's ship fields).
   `aheadWho`) → role check again → `stepSetApply` / `stepShipApply(…,'(set on the sequence page)')` → save → redraw.
 - Undo (`SEQ_STEP_UNDO`, 10 min, memory, this screen): re-reads first; only jobs whose step is still the one set; untick only while
   still in To plan (no van / day / stage); hours only if unchanged since; ship: `SHIP_UNDO_K` snapshot; in-store stamp if it set it.
+- Round 2 (Tester tests/seq-step, 16 Dec): Undo also leaves a job when Cienapps' step (`cienStep`) has changed since the set and
+  is now at or past the step set and past the step Undo would go back to (an office ship: Cienapps now says 9 / 10 / 11) —
+  `seqStepCienHas`; the rest of a batch is still undone. On hold in Cienapps does not count (the on-hold rules handle it).
+- Round 2: two screens setting the SAME job at the same moment — after the save merge (`noteMerge` → `seqStepMergeFix`, only for
+  this screen's own step changes, only when the merge reported a step clash on that job): the step this screen set was kept →
+  its own hours / in-store stamp put back; the other screen's step was kept → this screen's 0 h / stamp taken off when that step
+  doesn't give them, and a toast. History line "(auto-merge): Step set on two screens at once — kept 6. …; hours 6, in-store
+  stamp taken off to match it". The general merge is unchanged.
+- Round 2: badge tooltip (`stepTip`, used by `stepBadge` and Deliveries' mini badge) — the planner's step, plus Cienapps' when the
+  last import brought a different one.
 - Batch (`seqStepBatchDlg` / `seqStepBatch`): steps 1–8 only, forward only for everyone; confirm lists `WO: old → new`, the 🚚 count,
   hours count and the rows left (already at or past, on hold, shipped, no WO yet, not in the planner, another project).
 
 ## Wording as built
 - Button: "<n> <step badge> ▾"; footer: "🔢 Tap a job's step (▾) to change it — it follows through every page. …"
 - Greyed reasons: "office only — moving back", "office only — shipping", "office only — its step is not a numbered step",
-  "not one of your projects", "now".
+  "not one of your projects", "now", "already at 5" / "already at In production" (unnumbered wording: its own words).
+- Badge tooltip: "Step: 7. ASSEMBLY COMPLETE · Cienapps: 5. WORK ORDER PROCESSED" (the Cienapps part only when it differs;
+  was "Step in Cienapps: …", which was wrong once a step is set by hand).
+- Undo left: dialog line "Cienapps has the step now — left as they are: WO-3: Cienapps now has 7 — not undone".
+- Two-screen clash, the screen whose step was not kept (only when that screen does the merge): "WO-3 was set to 6 by Mary Kelly (PM)
+  on another screen — your 7 was not kept".
 - Confirms: "Set WO-3 from 3. … to 7. ASSEMBLY COMPLETE?" + "It goes on 🚚 Deliveries — To plan." + "Its 6h come off the week's
   capacity (as an import does)." / "⚠ This moves the step BACK. The next Cienapps import puts Cienapps' step back if Cienapps is
   further on." / shipping: the board's own text.
@@ -60,7 +75,11 @@ job's history; for an office ship the board's ship fields).
 
 ## Risks / limits (for Garry)
 - All PMs share one PIN and pick their name on the phone — the name on the history line is the name picked (accepted 15 Dec).
-- Two people changing the SAME job within about a second: both re-read before saving, but the last save wins.
+- Two people changing the SAME job within about a second: both re-read before saving, but the last save wins. Since round 2 the
+  hours / in-store stamp always match the step kept. The person whose step was NOT kept is told only if his own screen does the
+  merge; when his save went in first (the usual case) his screen never merges — it shows the other step at its next refresh,
+  with no message (Tester t2 8b, second check — on docs/ACCEPTED-FAILURES.md, pending Garry).
+- The list "processed" clock (procAt) does not start when 5 is set by hand (the board on main does the same) — pending Garry.
 - Other screens see the new step at their next refresh (as every other change).
 - Cienapps itself only changes through Export Changes (the office). Until then the next import never moves the planner back, except
   that a step set BACK by the office is moved forward again by an import if Cienapps is further on (the warning says so).
