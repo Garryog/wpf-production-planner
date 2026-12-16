@@ -2620,14 +2620,15 @@ function renderBoard(app){
   document.querySelectorAll('[data-hi]').forEach(inp=>inp.onchange=function(){const o=DB.orders.find(x=>x.wo===this.dataset.hi);const v=parseFloat(this.value)||0;if(o)officeWho(by=>{logEdit(o,'Hours '+o.hours+' → '+v,by);o.hours=v;o.hoursEstimated=false;o.hoursSrc='hand';sched();render();},()=>render());});
   document.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{
     if(!confirm('Delete '+btn.dataset.del+' from the planner?'))return;
-    officeWho(by=>{
+    lsLastWoAsk(btn.dataset.del,lists(),arc=>officeWho(by=>{ // (Garry 15 Dec) a list left with no work order: archive it or keep it — asked first
     if(!V2())(DB.holdLog=DB.holdLog||[]).push({at:nowISO(),act:'wo-deleted',list:btn.dataset.del,proj:'',n:0,m:'',by});
     DB.orders=DB.orders.filter(o=>o.wo!==btn.dataset.del);
     delete orig[btn.dataset.del];delete origStep[btn.dataset.del];
     lists().forEach(l=>{if((l.wos||[]).includes(btn.dataset.del))listTag(l,btn.dataset.del,false,by);}); // release cutting-list tags
+    arc.forEach(l=>listArchive(l,by));
     cleanGroups();
-    sched();render();toast('Order removed');
-    });
+    sched();lsSched();render();toast('Order removed'+(arc.length?' — '+arc.length+' list'+(arc.length!==1?'s':'')+' with no work order archived':''));
+    }));
   });
   // Drag & drop to swap weeks
   const tbody=document.getElementById('tbody');
@@ -3489,6 +3490,28 @@ function listSetDone(l,mode,on,by,why){ // sign-off; off = "Undo" on the bench, 
 function listSetFlag(l,f,on,by){ // f: 'noCut' | 'noFit'
   if(V2()){lqList({t:'done',list:l.id,mode:f==='noCut'?'no_cut':'no_fit',on:!!on,by});return;}
   l[f]=on;(l.log=l.log||[]).push({at:nowISO(),by,what:(f==='noCut'?'No cutting':'No fittings')+(on?' ticked':' unticked')});
+}
+/* (Garry 15 Dec: "how can we stop this happening") taking the LAST work order off a list asks first:
+   "This list will have no work order. Archive it?" — [Archive the list] [Keep it as a list with no work order] [Cancel].
+   go(arc): arc = the lists to archive (after the work order is taken off; [] = keep). Cancel: nothing happens.
+   A list already sent, started or signed off on the saw / stores is never archived from here (as today: the tag only comes off). */
+function lsLastWoAsk(wo,ls,go){
+  if(!V2()){go([]);return;} // old list store: "archive" there is a delete — never offered (nothing is ever deleted)
+  const last=(ls||[]).filter(l=>l&&!l.tpl&&!l.archived&&(l.wos||[]).includes(wo)&&!(l.wos||[]).some(w=>w!==wo&&String(w==null?'':w).trim()));
+  const kept=last.filter(l=>!!l.sentAt||listStarted(l,'saw')||listStarted(l,'fit')),can=last.filter(l=>!kept.includes(l));
+  if(!can.length){go([]);return;}
+  const one=can.length===1,nm=l=>'"'+escA(l.name)+'"'+(l.project?' ('+escA(l.project)+')':'');
+  const ov=document.createElement('div');ov.className='pod-ovl';ov.id='lw-last';
+  ov.innerHTML=`<div class="pod-in" style="min-width:min(440px,92vw);max-width:540px">
+    <div style="font-weight:800;color:#14335c;font-size:17px;margin-bottom:6px">${escA(wo)} comes off ${one?nm(can[0]):can.length+' lists: '+can.map(nm).join(', ')}</div>
+    <div style="font-size:18px;font-weight:800;margin-bottom:12px">${one?'This list will have no work order. Archive it?':'These lists will have no work order. Archive them?'}</div>
+    ${kept.length?`<div style="font-size:12px;color:var(--t3);margin-bottom:10px">${kept.map(nm).join(', ')} — already sent, started or signed off on the saw / stores: kept as ${kept.length===1?'it is':'they are'} (not archived from here).</div>`:''}
+    <button class="rbtn" data-lwlast="arc" style="display:block;width:100%;text-align:left;font-size:15px;margin-bottom:8px"><b>${one?'Archive the list':'Archive the lists'}</b><br><span style="font-size:12px;color:var(--t3)">Off the saw and stores. Nothing is deleted.</span></button>
+    <button class="rbtn" data-lwlast="keep" style="display:block;width:100%;text-align:left;font-size:15px;margin-bottom:8px"><b>${one?'Keep it as a list with no work order':'Keep them as lists with no work order'}</b><br><span style="font-size:12px;color:var(--t3)">Shown on Cutting Lists under "Lists with no work order".</span></button>
+    <div style="text-align:right;margin-top:6px"><button class="btn btn-s" id="pod-x">Cancel</button></div></div>`;
+  document.body.appendChild(ov);
+  ov.onclick=e=>{if(e.target===ov||e.target.id==='pod-x')ov.remove();};
+  ov.querySelectorAll('[data-lwlast]').forEach(b=>b.onclick=()=>{ov.remove();go(b.dataset.lwlast==='arc'?can:[]);});
 }
 function listArchive(l,by){ // V2: Delete becomes Archive — nothing is ever deleted (decision 5)
   if(V2()){lqList({t:'archive',list:l.id,by});return;}
@@ -6365,6 +6388,7 @@ function seqPMTab(app){
 }
 /* Lists home: search, filters, grouped by project. Shared by the office Lists tab, the Drawing office and the Production Manager. */
 const LH={q:'',proj:ls.get('wpfListProj'),type:'',kind:'live',rev:'',state:''};
+LH.shp=false; // (Garry 15 Dec) "📦 Shipped lists" — off by default, never remembered on the device
 /* (Garry, 11 Nov) ONE Project filter for the whole Cutting Lists page — lists to issue, lists needed, waiting on material,
    the lists and the templates — remembered on this device (wpfListProj). LH.proj = '' (all projects), a project id, or
    LPF_NONE (lists / jobs with no project). Customer = project: a job belongs to the project its Cienapps customer is linked
@@ -6381,7 +6405,8 @@ function lhPid(){const v=lpfCur();return v===LPF_NONE?'':v;} // the picked proje
 function lpfJobPid(){const m=new Map();return o=>{const c=String((o&&o.customer)||'');if(!m.has(c)){const p=lsProjForCust(c)||projForCust(c,lsProjects(true).filter(p=>p.active===false).map(p=>({...p,active:true})));m.set(c,p?p.id:'');}return m.get(c);};} // an archived project keeps its own jobs (never "No project") when no live project claims the customer
 function lpfJobs(os){const v=lpfSec();if(!v)return os;const pid=lpfJobPid();return os.filter(o=>(pid(o)||LPF_NONE)===v);}
 function lpfLists(a){const v=lpfSec();return v?a.filter(l=>(l.pid||LPF_NONE)===v):a;}
-function lpfHolds(hs){const v=lpfSec();return v?hs.filter(x=>(x.l.pid||LPF_NONE)===v):hs;}
+function lpfHolds(hs){hs=lpfShipOut(hs);const v=lpfSec();return v?hs.filter(x=>(x.l.pid||LPF_NONE)===v):hs;}
+function lpfShipOut(hs){return lpfPage&&V2()?hs.filter(x=>!lsShipHid(x.l)):hs;} // Cutting Lists page only: a shipped job's waiting rows are not shown (still on Saw / Stores WAITING — F3)
 function lpfName(v){return v===LPF_NONE?'No project':lsProjName(v)||'(project with no name)';}
 function lpfTag(name){const n=String(name||'').trim();return `<span class="lpf-p${n?'':' lpf-p0'}" data-lpfp title="Project (customer)">🏗 ${escA(n||'No project')}</span>`;}
 // With a project picked: what the filter is hiding that can't wait — jobs late for their list or already on a delivery run, lists waiting for their check
@@ -6394,7 +6419,7 @@ function lpfHidden(){
 function lpfBarHTML(){
   if(!V2())return'';
   let v=lpfCur();const pid=lpfJobPid(),cnt=new Map(),add=k=>cnt.set(k,(cnt.get(k)||0)+1),need=listsNeeded();
-  lsCache().all.forEach(l=>{if(!l.archived)add(l.pid||LPF_NONE);});need.forEach(o=>add(pid(o)||LPF_NONE));
+  lsCache().all.forEach(l=>{if(!l.archived&&!lsShipHid(l))add(l.pid||LPF_NONE);});need.forEach(o=>add(pid(o)||LPF_NONE));
   if(v===LPF_NONE&&LST.loaded&&!cnt.get(LPF_NONE)){lpfSet('');v='';} // nothing is without a project any more
   const ps=lsProjects(true),nm=p=>String(p.name||'').trim()||'(project with no name)';
   const has=ps.filter(p=>cnt.get(p.id)),none=ps.filter(p=>!cnt.get(p.id)&&(p.active!==false||p.id===v));
@@ -6435,22 +6460,25 @@ function lsHomeLists(allProj){
     if(pf&&(l.pid||LPF_NONE)!==pf)return false;
     if(LH.type&&l.ltype!==LH.type)return false;
     if(LH.rev==='revised'&&!((+l.rev||1)>1))return false;
-    const st=lsState(l);if(LH.state==='any'){}else if(LH.state?st!==LH.state:st==='archived')return false; // archived only when asked for ('any' = everything, 9 Nov)
+    if(LH.shp){if(!lsShipHid(l))return false;} // (Garry 15 Dec) "📦 Shipped lists": only the lists whose jobs have all shipped
+    else if(lsShipHid(l))return false; // otherwise they fall off this page (display only — nothing archived)
+    else{const st=lsState(l);if(LH.state==='any'){}else if(LH.state?st!==LH.state:st==='archived')return false;} // archived only when asked for ('any' = everything, 9 Nov)
     if(q){const hay=[l.name,l.project,LS_KINDS[l.ltype]||l.ltype,l.typeName,listCust(l),...(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return w+' '+(o?[o.floor,o.unit,o.title,o.customer].join(' '):'');})].join(' ').toLowerCase();if(!hay.includes(q))return false;}
     return true;
   }).map((l,i)=>[l,i]).sort((x,y)=>x[0].tpl&&y[0].tpl?(lsTplCmp(x[0],y[0])||x[1]-y[1]):x[1]-y[1]).map(x=>x[0]); // templates in numerical order; live lists keep their order
 }
 function lsHomeHTML(){
   const ls0=lsHomeLists(),grp=new Map(),woN=new Map(); // woN: live lists per work order (list-window: a WO with two live lists is flagged)
-  lsCache().all.forEach(l=>{if(l.archived||l.tpl)return;new Set((l.wos||[]).map(woKey)).forEach(w=>{if(w)woN.set(w,(woN.get(w)||0)+1);});}); // WO numbers compared trimmed, any case
-  ls0.forEach(l=>{const k=l.pid||'';if(!grp.has(k))grp.set(k,[]);grp.get(k).push(l);});
+  lsCache().all.forEach(l=>{if(l.archived||l.tpl||lsShipHid(l))return;new Set((l.wos||[]).map(woKey)).forEach(w=>{if(w)woN.set(w,(woN.get(w)||0)+1);});}); // WO numbers compared trimmed, any case
+  const orph=ls0.filter(lsNoWo); // (Garry 15 Dec) lists with no work order: their own group at the bottom
+  ls0.forEach(l=>{if(lsNoWo(l))return;const k=l.pid||'';if(!grp.has(k))grp.set(k,[]);grp.get(k).push(l);});
   const pf=lpfCur(),pfk=pf===LPF_NONE?'':pf;
-  if(pf&&!grp.has(pfk))grp.set(pfk,[]);
+  if(pf&&!grp.has(pfk)&&!orph.length)grp.set(pfk,[]);
   const keys=[...grp.keys()].sort((a,b)=>(a?lsProjName(a):'~').localeCompare(b?lsProjName(b):'~'));
   const sel=(id,v,opts)=>`<select id="${id}" style="${LS_INP};max-width:100%;min-width:0">${opts.map(([k,t])=>`<option value="${escA(k)}"${k===v?' selected':''}>${escA(t)}</option>`).join('')}</select>`;
   const prog=(l,m)=>{const n=m==='saw'?l.saw:l.fit;if(!n)return(m==='saw'?l.noCut:l.noFit)?'n/a':'—';if(listDone(l.id)[m])return'✓';const t=Object.values(rowTicks(l.id)).filter(x=>x.m===m).length;return t+'/'+n;};
-  const row=l=>{const sup=lsSupersededBy(l);const[st,col]=sup?['Superseded (view only)','#8e99ab']:LS_STATE[lsState(l)];return `<tr data-lhrow="${escA(l.id)}"${!l.archived&&!l.tpl&&(l.wos||[]).length&&(l.wos||[]).every(woListOk)?' class="lst-ok"':''}><td><b>${escA(l.name)}</b><div class="lh-pj">${lpfTag(l.pid?lsProjName(l.pid)||l.project:'')}</div>${sup?`<div class="lh-sup" style="font-size:11px;color:#5b6b82">replaced by "${escA(sup.name)}"</div>`:''}${l.tpl?' <span class="lst-chip" style="background:#efe7ff;color:#5b21b6">TEMPLATE'+(l.typeName?' · '+escA(l.typeName):'')+'</span>':''}</td>
-    <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||'<span style="color:var(--t3)">—</span>'}</td>${lsFuTds(l)}
+  const row=l=>{const sup=lsSupersededBy(l);const[st,col]=sup?['Superseded (view only)','#8e99ab']:LS_STATE[lsState(l)];return `<tr data-lhrow="${escA(l.id)}"${!l.archived&&!l.tpl&&(l.wos||[]).length&&(l.wos||[]).every(woListOk)?' class="lst-ok"':lsNoWo(l)?' class="lh-nowo-row"':''}><td><b>${escA(l.name)}</b><div class="lh-pj">${lpfTag(l.pid?lsProjName(l.pid)||l.project:'')}</div>${sup?`<div class="lh-sup" style="font-size:11px;color:#5b6b82">replaced by "${escA(sup.name)}"</div>`:''}${l.tpl?' <span class="lst-chip" style="background:#efe7ff;color:#5b21b6">TEMPLATE'+(l.typeName?' · '+escA(l.typeName):'')+'</span>':''}</td>
+    <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||(lsNoWo(l)?LS_NOWO_CHIP:'<span style="color:var(--t3)">—</span>')}</td>${lsFuTds(l)}
     <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}${lsBenchChip(l)}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
     <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&!l.sentAt&&!listFinished(l)&&!listParked(l)?` <button class="btn btn-s lh-send" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px;font-weight:700;color:#1a56db;border-color:#1a56db" title="Put this list on the Saw and Stores now, even if the job is not booked on a van">➜ Send to saw &amp; stores</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
   return `<div class="exp-panel" id="lh">${pFlagsHTML()}${seqCustHTML()}
@@ -6461,15 +6489,19 @@ function lsHomeHTML(){
       ${sel('lh-kind',LH.kind,[['live','Live lists'],['tpl','Templates'],['all','Lists + templates']])}
       ${sel('lh-rev',LH.rev,[['','Any revision'],['revised','Revised (rev 2+)']])}
       ${sel('lh-state',LH.state,[['','Not archived'],['draft','Draft'],['live','Live (with the saw)'],['done','Done'],['archived','Archived'],['any','Any state (incl. archived)']])}
-      ${LH.q||pf||LH.type||LH.kind!=='live'||LH.rev||LH.state?'<button class="btn btn-s" id="lh-x" style="font-size:12px">✕ Clear</button>':''}
+      ${LH.q||pf||LH.type||LH.kind!=='live'||LH.rev||LH.state||LH.shp?'<button class="btn btn-s" id="lh-x" style="font-size:12px">✕ Clear</button>':''}
+      ${(n=>n||LH.shp?`<button class="btn btn-s" id="lh-shp" style="font-size:12px;${LH.shp?'background:#eaf2ff;border-color:#1a56db;color:#1a56db;font-weight:700':'color:var(--t3)'}" title="Lists whose work orders have all shipped — off this page. Open one to view, copy or save it as a template">📦 Shipped lists (${n})</button>`:'')(lsCache().all.filter(l=>lsShipHid(l)&&(!pf||(l.pid||LPF_NONE)===pf)).length)}
       <span style="flex:1"></span>${LH.kind==='tpl'&&lsTplBtnOk()?`<button class="btn btn-s" id="lh-copy"${pfk?'':' disabled title="Pick the project first"'}>⧉ Copy from another project</button><button class="btn btn-g" id="lh-newtpl"${pfk?'':' disabled title="Pick the project first"'}>＋ New template</button>`:''}<button class="btn btn-s" id="lh-projs">🏗 Projects</button><button class="btn btn-s" id="lh-mats" title="A project's materials (boards, fittings, other spellings)">🧱 Materials</button>${specVis()?'<button class="btn btn-s" id="lh-spec" title="A project\'s spec sheet: what is signed off and what is not">📝 Project details</button>':''}<button class="btn btn-s dk-gate" id="lh-sent"${dkVis()?'':' hidden'} title="Everything sent to a project's site between two dates — print or Excel">📦 Items sent</button><button class="btn btn-s" id="lh-find" title="Search every list — any project, done or archived too — and copy one to start a new list">🔍 Find old list</button><button class="btn btn-s" id="lh-imp" title="Import a cutting-list workbook — one sheet per house, each sheet becomes a list. You see a preview first; nothing is saved until you press Save">📥 Import Excel</button><button class="btn btn-g" id="lh-new" title="Opens the standard layout: the house heading and the sub-headings Fillers and Kickers, Worktops, Stores items, ready to fill">＋ New list</button><details class="me-more lh-more" id="lh-more"><summary class="btn btn-s">More ▾</summary><div class="me-morep"><button class="btn btn-s" id="lh-blank" title="An empty list with no headings">Blank list</button><a class="btn btn-s" id="lh-xltpl" href="${LS_XL_TPL}" download="WPF-Cutting-List-Template.xlsx" title="The Excel template to fill in and import — send it to anyone who types cutting lists">⬇ Excel template</a></div></details>
     </div>
     <input type="file" id="lh-file" accept=".xlsx,.xls" style="display:none"><div id="lh-upmsg" style="font-size:12px;margin-bottom:6px"></div>
+    ${LH.shp?'<div class="lh-shpnote" style="font-size:12px;color:#5b6b82;margin-bottom:8px">📦 Showing only lists whose work orders have all shipped — they are off the live lists. Nothing here goes to the saw.</div>':''}
     ${keys.length?keys.map(k=>{const a=grp.get(k);return `<div class="lh-grp" style="margin-bottom:12px"><div style="background:#14335c;color:#fff;border-radius:6px 6px 0 0;padding:7px 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <b>${escA(k?lsProjName(k):'No project')}</b><span style="font-size:12px;opacity:.85">${a.length} list${a.length!==1?'s':''}</span>${k?specChip(k):''}<span style="flex:1"></span>${k?specBtn(k,'lh-specb'):''}
         ${k?`<button class="btn btn-s" data-lhtpl="${escA(k)}" style="font-size:11px;padding:3px 9px">Templates</button>${lsTplSaveOk()&&lsTemplatesFor(k).length>1?`<button class="btn btn-s" data-lhtpladd="${escA(k)}" style="font-size:11px;padding:3px 9px" title="Add one material or fitting to several of this project's templates in one go">＋ Add to several templates</button>`:''}<button class="btn btn-s" data-lhmat="${escA(k)}" style="font-size:11px;padding:3px 9px">🧱 Project materials (add / edit)</button><button class="btn btn-s" data-lhnew="${escA(k)}" style="font-size:11px;padding:3px 9px">＋ New list</button><button class="btn btn-s" data-lhimp="${escA(k)}" style="font-size:11px;padding:3px 9px">Import Excel</button>`:''}</div>
       <table class="lst-tbl" style="margin:0"><thead><tr><th>List · Project</th><th>Type</th><th>Work orders</th><th>Floor</th><th>Unit</th><th>Title</th><th>Rev</th><th>State</th><th>Saw</th><th>Stores</th><th></th></tr></thead><tbody>${a.map(row).join('')||'<tr><td colspan="11" style="color:var(--t3)">No lists match.</td></tr>'}</tbody></table></div>`;}).join('')
-      :`<div style="font-size:13px;color:var(--t3);padding:10px">${LST.loaded?'No lists match.':'Loading the lists…'}</div>`}
+      :orph.length?'':`<div style="font-size:13px;color:var(--t3);padding:10px">${LST.loaded?'No lists match.':'Loading the lists…'}</div>`}
+    ${orph.length?`<div class="lh-grp lh-nowo-grp" style="margin-bottom:12px"><div style="background:#a31515;color:#fff;border-radius:6px 6px 0 0;padding:7px 10px"><b>Lists with no work order (${orph.length}) — archive or add a work order</b></div>
+      <table class="lst-tbl" style="margin:0"><thead><tr><th>List · Project</th><th>Type</th><th>Work orders</th><th>Floor</th><th>Unit</th><th>Title</th><th>Rev</th><th>State</th><th>Saw</th><th>Stores</th><th></th></tr></thead><tbody>${orph.map(row).join('')}</tbody></table></div>`:''}
   </div>`;
 }
 /* (Garry 11 Dec, "All jobs need a customer") Lists home: the live jobs numbered by CUSTOMER only (seqNoMap's customer runs), per
@@ -6500,7 +6532,8 @@ function lsHomeBind(){
   const pq=document.getElementById('lpf-q');if(pq)pq.onchange=()=>{const k=pq.value.trim().toLowerCase();if(!k)return;const ps=lsProjects(true),nm=p=>String(p.name||'').trim().toLowerCase();
     const hit=ps.find(p=>nm(p)===k)||(a=>a.length===1?a[0]:null)(ps.filter(p=>nm(p).includes(k)));
     if(hit){lpfSet(hit.id);render();}else toast('No single project matches "'+pq.value.trim()+'" — pick it from the list');};
-  const x=document.getElementById('lh-x');if(x)x.onclick=()=>{Object.assign(LH,{q:'',type:'',kind:'live',rev:'',state:''});lpfSet('');render();};
+  const x=document.getElementById('lh-x');if(x)x.onclick=()=>{Object.assign(LH,{q:'',type:'',kind:'live',rev:'',state:'',shp:false});lpfSet('');render();};
+  const shp=document.getElementById('lh-shp');if(shp)shp.onclick=()=>{LH.shp=!LH.shp;render();};
   const pj=document.getElementById('lh-projs');if(pj)pj.onclick=()=>lsProjectsDlg();
   const lm=document.getElementById('lh-mats');if(lm)lm.onclick=()=>{if(lhPid())lsMaterialsDlg(lhPid());else lsPickProj('🧱 Materials',id=>lsMaterialsDlg(id));};
   const lsp=document.getElementById('lh-spec');if(lsp)lsp.onclick=()=>{if(lhPid())lsSpecDlg(lhPid());else lsPickProj('📝 Project details',id=>lsSpecDlg(id));};
@@ -8747,11 +8780,11 @@ function lsTplDlg(tid,wo){
 // or added to this project's materials first.
 function lsCopyDlg(pid){
   if(!lsTplPinOk())return; // it makes templates: Drawing office or Admin only (Garry Q3)
-  const others=lsProjects().filter(p=>p.id!==pid&&lsCache().all.some(l=>l.pid===p.id&&!l.archived));
+  const others=lsProjects().filter(p=>p.id!==pid&&lsCache().all.some(l=>l.pid===p.id&&!l.archived&&!lsShipHid(l)));
   let from='';
   const ov=lsDlg('<div id="cp-body"></div>',760);
   const draw=()=>{
-    const src=from?lsCache().all.filter(l=>l.pid===from&&!l.archived).sort((a,b)=>(b.tpl?1:0)-(a.tpl?1:0)||String(a.name).localeCompare(String(b.name))):[];
+    const src=from?lsCache().all.filter(l=>l.pid===from&&!l.archived&&!lsShipHid(l)).sort((a,b)=>(b.tpl?1:0)-(a.tpl?1:0)||String(a.name).localeCompare(String(b.name))):[];
     ov.querySelector('#cp-body').innerHTML=`<div style="font-weight:800;color:#14335c;font-size:17px;margin-bottom:8px">⧉ Copy into ${escA(lsProjName(pid))} as a template</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${others.map(p=>`<button class="btn ${p.id===from?'btn-g':'btn-s'}" data-cpp="${escA(p.id)}">${escA(p.name)}</button>`).join('')||'<span style="color:var(--t3)">No other project has lists yet.</span>'}</div>
       ${from?src.map(l=>`<div class="wl-drow"><b>${escA(l.typeName||l.name)}</b><span class="dsh-t">${l.tpl?'Template':'Live list'} · Rev ${+l.rev||1} · ${l.saw} saw / ${l.fit} fittings</span><button class="btn btn-g" data-cpl="${escA(l.id)}" style="font-size:12px">Copy</button></div>`).join('')||'<div style="color:var(--t3)">Nothing to copy in this project.</div>':''}
@@ -9261,6 +9294,15 @@ function listParked(l){
 /* health 10 Dec (Garry: "the job shipped work orders need to fall off these pages"): every tagged job is shipped / delivered
    (woFinished) — nothing left to cut or pick. Only this case: a list with no WO signed off on both sides is untouched (DONE tab as before). */
 function listShipOff(l){const ws=(l.wos||[]).map(w=>DB.orders.find(o=>o.wo===w));return ws.some(o=>o)&&ws.every(o=>!o||woFinished(o));}
+/* (Garry 15 Dec: "the shipped jobs need to fall off the cutting list window") a list (not a template, not archived) whose jobs have ALL
+   shipped (listShipOff — the same rule as Saw / Stores / Deliveries; a job brought back is live again) is left off the Cutting Lists
+   page: its lists, counts, waiting panel and the "attach / copy" choosers. Display only — nothing archived or changed. It is still
+   reachable with "📦 Shipped lists (n)" on Lists home (LH.shp). Saw / Stores are unchanged (F3 "items to follow" still shows there). */
+function lsShipHid(l){return !!l&&!l.tpl&&!l.archived&&!l.deliverBy&&listShipOff(l);} // a snag list with a deliver-by date is live work after shipping — stays (as on Saw / Stores)
+// (Garry 15 Dec: "how can these be in live lists there is no work order") a live list (not a template, not archived, not a snag list
+// with a deliver-by date) with no work order: red "NO WORK ORDER" chip and grouped last on Lists home. Display only — Saw / Stores unchanged.
+function lsNoWo(l){return !!l&&!l.tpl&&!l.archived&&!l.deliverBy&&!(l.wos||[]).some(w=>String(w==null?'':w).trim());}
+const LS_NOWO_CHIP='<span class="lst-chip lh-nowo" style="background:#fdecea;color:#a31515;font-weight:800" title="This list has no work order — archive it or add its work order">NO WORK ORDER</span>';
 // a shipped job's list leaves TO DO / work ahead / prints / sheets / tiles; a side already signed off stays on DONE ("📦 job shipped", no Undo). List data never changed.
 /* mode 'saw' | 'fit': what that bench sees — its lists ON the bench (listOnBench, the ONE rule) plus, on DONE only, a side
    already signed off on a list whose jobs have all shipped (health 10 Dec: "📦 job shipped", no Undo). No mode: every list
@@ -9562,7 +9604,8 @@ function renderLists(app){
   const need=lpfJobs(listsNeeded()),njp=lpfJobPid();
   const all=[...lists()].sort((a,b)=>(listDueKey(a)||'9999').localeCompare(listDueKey(b)||'9999')||String(a.name).localeCompare(String(b.name)));
   const woLbl=w=>{const o=DB.orders.find(x=>x.wo===w);return o&&fuLbl(o)?`${w} (${fuLbl(o)})`:w;};
-  const candFor=o=>{const u=parseInt(o.unit);if(isNaN(u))return[];return all.filter(l=>{const ns=(String(l.sheet).match(/\d+/g)||[]).map(Number);return ns.includes(u)&&!(l.wos||[]).includes(o.wo);});};
+  const pick=all.filter(l=>!lsShipHid(l)); // (Garry 15 Dec) a shipped job's list is not offered to attach to another job
+  const candFor=o=>{const u=parseInt(o.unit);if(isNaN(u))return[];return pick.filter(l=>{const ns=(String(l.sheet).match(/\d+/g)||[]).map(Number);return ns.includes(u)&&!(l.wos||[]).includes(o.wo);});};
   app.innerHTML=`<div class="pg">${lpfBar}${listsToIssueHTML()}
     ${v2&&need.length?`<details class="lti-other"${lstAttachOpen?' open':''}><summary>More ways to attach a list (type one, or pick an uploaded list) — Cutting lists needed: ${need.length}</summary>`:''}
     ${v2&&!need.length?'':need.length?`<div class="exp-panel" style="border:2px solid #c0392b;background:#fdf3f2">
@@ -9576,7 +9619,7 @@ function renderLists(app){
         ${V2()?((p=>p?lsTemplatesFor(p.id).map(t=>`<button class="btn btn-s" data-tplatt="${escA(t.id)}|${escA(o.wo)}" style="margin:2px 6px 6px 0;font-size:12px;border-color:#5b21b6;color:#5b21b6">📐 ${escA(t.typeName||t.name)} · Rev ${+t.rev||1}</button>`).join(''):'')(lsProjForCust(o.customer))):''}<button class="btn btn-g" data-mtype="${escA(o.wo)}" style="margin:2px 6px 6px 0;font-size:12px">✍ Type a list for ${escA(o.wo)}</button><br>
         ${cands.length?cands.slice(0,8).map(l=>`<button class="btn btn-s" data-attdo="${escA(l.id)}|${escA(o.wo)}" style="margin:2px;font-size:11px">+ ${escA(l.project||'')} — ${escA(l.name)}</button>`).join(''):`<span style="font-size:12px;color:var(--t3)">No library list matches unit ${escA(o.unit||'?')} — pick one below or upload the workbook.</span>`}
         <div style="margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;color:var(--t3)">Any list:</span>
-          <select id="att-sel" style="padding:4px 8px;border:1px solid var(--b2);border-radius:5px;font-size:12px;max-width:340px">${all.map(l=>`<option value="${escA(l.id)}">${escA(l.project||'')} — ${escA(l.name)}</option>`).join('')}</select>
+          <select id="att-sel" style="padding:4px 8px;border:1px solid var(--b2);border-radius:5px;font-size:12px;max-width:340px">${pick.map(l=>`<option value="${escA(l.id)}">${escA(l.project||'')} — ${escA(l.name)}</option>`).join('')}</select>
           <button class="btn btn-s" data-attsel="${escA(o.wo)}" style="font-size:11px">Attach</button></div>
       </td></tr>`:''}`;}).join('')}
       ${need.length>30?`<tr><td colspan="7" style="color:var(--t3)">…and ${need.length-30} more</td></tr>`:''}
@@ -9755,7 +9798,7 @@ function renderLists(app){
   });
   document.querySelectorAll('[data-untag]').forEach(b=>b.onclick=()=>{
     const[id,wo]=b.dataset.untag.split('|');const l=lists().find(x=>x.id===id);if(!l)return;
-    listTag(l,wo,false);lsSched();render();
+    lsLastWoAsk(wo,[l],arc=>{listTag(l,wo,false);arc.forEach(x=>listArchive(x,whoNow()));lsSched();render();if(arc.length)toast(V2()?'List archived':'List deleted');}); // (Garry 15 Dec) the last work order: archive or keep, asked first
   });
   // Done is done: finished work only goes back to a bench through this deliberate, reasoned action
   document.querySelectorAll('[data-lreset]').forEach(b=>b.onclick=()=>{
@@ -14467,7 +14510,7 @@ function openHold(l,mode){
 }
 /* The waiting book, grouped by material so one delivery of board releases every job it unblocks */
 function holdBookHTML(modes,bench){
-  const hs0=allHolds(modes,'hold',bench),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
+  const hs0=lpfShipOut(allHolds(modes,'hold',bench)),hs=lpfHolds(hs0),pj=lpfPage&&V2(); // Cutting Lists page: the Project filter, and the project on every row
   const hid=gk=>hs0.length-hs.length?hs0.filter(x=>matKey(holdGrp(x))===gk).length-grp[gk].a.length:0; // same material, other projects (filter on)
   if(!hs.length)return `<div class="flr-none">Nothing waiting on material ✓</div>`;
   const au=new Map();hs.forEach(x=>{const q=x.l.id+'|'+x.v.m;if(!au.has(q))au.set(q,wlAutoKeys(x.l,x.v.m));if(au.get(q).has(x.k))x.v={...x.v,by:(x.v.by?x.v.by+' · ':'')+wlWhy(x.v.m)};}); // 3 Dec: left unticked at sign-off — shown as a reminder (a copy: the hold itself is not changed)
@@ -14479,7 +14522,7 @@ function holdBookHTML(modes,bench){
 }
 function holdGrp(x){return x.v.m==='saw'?(String(x.v.mat||'').trim()||'(material not named)'):('🧰 '+(String(x.v.item||x.v.mat||'').trim()||'fitting'));}
 function bindHoldBook(modes,whoFn,bench){
-  const hs0=allHolds(modes,'hold',bench),hs=lpfHolds(hs0);
+  const hs0=lpfShipOut(allHolds(modes,'hold',bench)),hs=lpfHolds(hs0);
   const gname=x=>matKey(holdGrp(x));
   const go=(items,label,hid)=>whoFn('Released — '+label,by=>{releaseHolds(items,by);lsSched();render();toast(items.length+' row'+(items.length!==1?'s':'')+' released — back in the queue as due work'+(hid?' · '+hid+' row'+(hid!==1?'s':'')+' for other projects still waiting — ✕ All projects to see them':''));});
   document.querySelectorAll('[data-relg]').forEach(b=>b.onclick=()=>{const k=matKey(b.dataset.relg),items=hs.filter(x=>gname(x)===k);if(items.length)go(items,b.dataset.relg,hs0.filter(x=>gname(x)===k).length-items.length);});

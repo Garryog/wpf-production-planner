@@ -14,8 +14,10 @@ function mk() {
   X.F3.seedList(S, 'TPL', { wos: [], name: 'Type A', list: { is_template: true, type_name: 'Type A', list_type: 'kitchen' } });
   return S;
 }
-const CASES = [['SHIP', 'a list whose job has SHIPPED', { kind: 'live', state: '' }], ['GONE', 'a list whose job is no longer in the plan', { kind: 'live', state: '' }], ['ARCH', 'an ARCHIVED list', { kind: 'live', state: 'archived' }], ['TPL', 'a TEMPLATE', { kind: 'tpl', state: '' }]];
-const editBtn = (p, id, f) => p.evaluate(({ id, f }) => { Object.assign(LH, { q: '', proj: '', type: '', rev: '' }, f); showTab('l'); render(); const b = document.querySelector('[data-lhedit="' + id + '"]'); if (!b) return 'no ✎ Edit button for ' + id + ' on the Cutting Lists page'; b.click(); return 'ok'; }, { id, f });
+// (Garry 15 Dec: "the shipped jobs need to fall off the cutting list window") a shipped job's list is now only on the page with
+// the "📦 Shipped lists" toggle on (LH.shp) — re-pointed: the toggle is turned on, then ✎ Edit / View exactly as before.
+const CASES = [['SHIP', 'a list whose job has SHIPPED (📦 Shipped lists toggle on)', { kind: 'live', state: '', shp: true }], ['GONE', 'a list whose job is no longer in the plan', { kind: 'live', state: '' }], ['ARCH', 'an ARCHIVED list', { kind: 'live', state: 'archived' }], ['TPL', 'a TEMPLATE', { kind: 'tpl', state: '' }]];
+const editBtn = (p, id, f) => p.evaluate(({ id, f }) => { Object.assign(LH, { q: '', proj: '', type: '', rev: '', shp: false }, f); showTab('l'); render(); const b = document.querySelector('[data-lhedit="' + id + '"]'); if (!b) return 'no ✎ Edit button for ' + id + ' on the Cutting Lists page'; b.click(); return 'ok'; }, { id, f });
 
 (async () => {
   const browser = await H.chromium.launch();
@@ -42,7 +44,7 @@ const editBtn = (p, id, f) => p.evaluate(({ id, f }) => { Object.assign(LH, { q:
       // the same list after "View" was pressed first (which loads its rows): Edit is then right
       const S2 = mk(); const t2 = await X.dev(browser, S2, 'design'), p2 = t2.page; await asks(p2);
       await p2.evaluate(() => { (o => { window.prompt = (m, d) => /Enter the Drawing office, Production Manager or Admin PIN/.test(m) ? pins().design : o(m, d); })(window.prompt); /* a remembered PIN no longer opens templates (plan question 12): the PIN is typed when asked */ });
-      await p2.evaluate(({ id, f }) => { Object.assign(LH, { q: '', proj: '', type: '', rev: '' }, f); showTab('l'); render(); const v = document.querySelector('[data-lhview="' + id + '"]'); if (v) v.click(); }, { id, f }); await sleep(1500);
+      await p2.evaluate(({ id, f }) => { Object.assign(LH, { q: '', proj: '', type: '', rev: '', shp: false }, f); showTab('l'); render(); const v = document.querySelector('[data-lhview="' + id + '"]'); if (v) v.click(); }, { id, f }); await sleep(1500);
       await closeAll(p2); await editBtn(p2, id, f); await sleep(1200);
       rs = await rows(p2);
       rec('(control) ' + what + ': View first, then ✎ Edit → the ' + n + ' rows are there', rs.length === n, String(rs.length));

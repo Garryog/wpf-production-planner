@@ -123,7 +123,10 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   const cs = {}; for (const id of ['LA', 'LB', 'LC', 'LS', 'LG', 'LT', 'LP']) cs[id] = await chip(id);
   rec('Lists chip: LA "On saw/stores: 🚚 booked Thu 22 Oct"', /^On saw\/stores: 🚚 booked Thu 22 Oct/.test(cs.LA), cs.LA);
   rec('Lists chip: LB "Not on saw/stores yet — not booked" + a Send button', /^Not on saw\/stores yet — not booked \| send=true/.test(cs.LB), cs.LB);
-  rec('Lists chip: LS "On saw/stores: sent", no second Send; LC (shipped) no chip, no Send', /^On saw\/stores: sent \| send=false/.test(cs.LS) && /^\(none\) \| send=false/.test(cs.LC), cs.LS + ' / ' + cs.LC);
+  // re-pointed (Garry 15 Dec: "the shipped jobs need to fall off the cutting list window"): the shipped LC is no longer on the
+  // Cutting Lists page by default — its row must be ABSENT; with "📦 Shipped lists" on it is there, still with no chip and no Send.
+  const csShp = await off.page.evaluate(() => { LH.shp = true; render(); const r = document.querySelector('[data-lhrow="LC"]'); const o = r ? ((r.querySelector('.lh-bench') || {}).innerText || '(none)') + ' | send=' + !!r.querySelector('[data-lhsend]') : 'no row'; LH.shp = false; render(); return o; });
+  rec('Lists chip: LS "On saw/stores: sent", no second Send; LC (shipped) row not on the page by default; with 📦 Shipped lists on: no chip, no Send', /^On saw\/stores: sent \| send=false/.test(cs.LS) && cs.LC === 'no row' && /^\(none\) \| send=false/.test(csShp), cs.LS + ' / ' + cs.LC + ' / toggle on: ' + csShp);
   rec('Lists chip: snag LG, started LT, parked LP', /snag list/.test(cs.LG) && /work started/.test(cs.LT) && /job on hold/.test(cs.LP), JSON.stringify([cs.LG, cs.LT, cs.LP]));
   await off.page.evaluate(() => document.querySelector('[data-lhsend="LB"]').click()); await F.send(off.page);
   const cf = await off.page.evaluate(() => window.__c.join(' | '));

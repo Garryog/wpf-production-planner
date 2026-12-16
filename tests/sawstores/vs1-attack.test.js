@@ -100,7 +100,10 @@ const chips = p => p.evaluate(() => { showTab('l'); render(); const o = {}; docu
     const on11 = await saw.page.evaluate(() => workLists('saw').some(l => l.id === 'L11'));
     info('1x Send on the ON-HOLD job\'s list L11', JSON.stringify(s11) + ' → on saw after send: ' + on11);
     rec('1x Send on a list whose job is ON HOLD: either no Send button, or the list really shows on the saw as the confirm promises ("It shows on Saw and Stores now")', !s11.btn || on11, JSON.stringify({ btn: s11.btn, onSaw: on11 }));
-    rec('1x chip L12/L13/L14 (finished): no chip, no Send', ['L12', 'L13', 'L14'].every(k => ch[k] === '(none)'), [ch.L12, ch.L13, ch.L14].join(' / '));
+    // re-pointed (Garry 15 Dec: "the shipped jobs need to fall off the cutting list window"): the finished L12/L13/L14 are no longer
+    // on the Cutting Lists page by default (row absent); with "📦 Shipped lists" on they are there, still with no chip and no Send.
+    const chShp = await off.page.evaluate(() => { LH.shp = true; showTab('l'); render(); const o = {}; document.querySelectorAll('[data-lhrow]').forEach(r => { o[r.dataset.lhrow] = ((r.querySelector('.lh-bench') || {}).innerText || '(none)') + (r.querySelector('[data-lhsend]') ? ' |SEND' : ''); }); LH.shp = false; render(); return o; });
+    rec('1x chip L12/L13/L14 (finished): row not on the page by default; with 📦 Shipped lists on: no chip, no Send', ['L12', 'L13', 'L14'].every(k => !(k in ch) && chShp[k] === '(none)'), [ch.L12, ch.L13, ch.L14].join(' / ') + ' | toggle on: ' + [chShp.L12, chShp.L13, chShp.L14].join(' / '));
     rec('1x chip L16 "On saw/stores: taken off the van — to be rebooked"', /taken off the van — to be rebooked/.test(ch.L16), ch.L16);
     info('1x chip L17 (back from hold)', ch.L17);
     rec('1x chip L18 "On saw/stores: sent"', /^On saw\/stores: sent$/.test(ch.L18), ch.L18);
