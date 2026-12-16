@@ -318,3 +318,9 @@ All of these need the connection to drop, or another PC to edit the same row, in
 | Check(s) | Why | Fix |
 |---|---|---|
 | follow r3-oldscreen O3 (Low, the check itself passes and prints what happened) | A screen still on the old version that applies the import reversing a shipment (Cienapps 9 → 7) cannot reverse it: the job stays shipped, listed on Export Changes "Ahead". **Reload every device on go-live day** | go-live day |
+
+## 15 Dec 2026 — PM uploads work orders (branch feature/pm-upload-work-orders) — pending Garry
+| Check(s) | Why | Fix |
+|---|---|---|
+| pm-upload a3-twopc "5b" (Minor) | Two PMs on the SAME project press Apply within about a second: the last save wins, so a step can go back (8 → 6). Logged "Edited on two screens at once"; the next import (office or PM) moves it forward again. Closing it means changing the save merge every screen uses. Manager: accept | Later, with the general two-screen save merge |
+| pm-upload a7-round2-dates "B4b [GARRY]" | A PM ticking Keep on a due date works exactly like the office's Keep: the planner's date goes on Export Changes → "Dates to change in Cienapps" and the office's next import of the same file does not ask about that job again. Garry 15 Dec: "PMs can change dates and steps". Office to check that list before sending dates to Cienapps (history shows "uploaded by NAME, PM") | Coder, if Garry wants the office always asked: a PM's Keep would not stop the office being asked |

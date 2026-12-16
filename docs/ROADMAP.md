@@ -765,3 +765,42 @@ Decisions as built:
 - Five SUPABASE_CHANGES.md sections confirmed run on live 7–11 Dec and relabelled ALREADY RUN (Merged P-numbers, PM sequence,
   Project details, Photo bucket, Stores dockets). Which old-screen guard (3 Nov or v2) is live is not known from the files — the
   guide gives a read-only check.
+
+### PM uploads work orders for his own projects (Garry 15 Dec 2026) — plan docs/PLAN-pm-upload-work-orders.md, branch feature/pm-upload-work-orders
+Garry: "i want an option the PM page that they can upload work orders for their own projects" · "the PM uploads will be from real
+work order only. i think this is the best and simplest way".
+- **File:** the normal Cienapps work-order export (same as the office Import tab).
+- **"Add and update"** — the office import's rules, his projects only: new work orders added; steps, due / delivery dates and the
+  other import-owned fields on his jobs updated; rows for other projects ignored.
+- **"Office only"** for ship / hold / release / reversal: his upload moves steps up to 8 PALLETED; a row that would ship (9 / 10 /
+  11), put ON HOLD (12), release a hold or reverse a shipment is not applied — "office import needed", job left exactly as it is,
+  so the next office import still does it.
+- **Unlinked customer: "Let him pick"** — one of HIS projects (or leave it out); picking links the customer to that project for everyone.
+- Defaults told to Garry (not changed by him): (1) a NEW work order at drawing stage is skipped — "office import needed —
+  drawing stage"; (2) the PM sees date changes but has no Keep choice and cannot move a job to another week (usual defaults:
+  Take, Keep where the planner moved the date); (3) P-number merge and the coded-WO fold stay office-only.
+- As built: "⬆ Upload work orders" on the PM strip and his sequence page; the old sequence button renamed "⬆ Upload sheet (before
+  WOs exist)"; a wrong file is offered the right way in, both ways; history "Cienapps import (uploaded by NAME, PM)"; safety backup
+  before every PM upload; office Import tab shows "NAME uploaded N work orders for PROJECT at HH:MM" (last 7 days, read from job
+  history). No Supabase change; nothing new in settings. Residual risk: all PMs share one PIN and pick their name on the phone.
+- **Garry 15 Dec (after the Tester's round 1):**
+  - "PMs can change dates and steps" → default (2) above is replaced: the PM preview now has the office's own per-row due-date
+    and delivery-date **Keep / Take** choice (Take all / Keep all too; no week-move), and a warning at the top when his file
+    changes dates: "⚠ N due dates will change · N booked deliveries will come off the van to be rebooked — check this file is
+    your latest export". Ship / hold / release / reversal stay office-only, as he chose earlier.
+  - "if PM imports work orders they need to go on to capacity board" → confirmed, no change needed: a PM upload adds new jobs
+    through the same import code as the office (same fields, auto-scheduled to their due-date week by the same rule, on hold /
+    unreadable date left unscheduled the same way). Nothing extra for the office to do.
+  - PM shared PIN: "ok for now".
+  - "JOHN add to PM page when he creates work order not before. this is less margin for error this way with merging locatiopns
+    with work orders" → his preference: projects / work orders come into the PM page from REAL work orders (this upload), not
+    before. Recorded only — no code change for it now.
+- **Round 2 fixes (Coder, 15 Dec):** a customer that already fits any project is never offered in the "not linked" picker and
+  never linked (a customer fitting two or more projects equally is offered only when one of them is his, and only those of his);
+  every picked customer is re-checked against the projects read fresh at Apply (linked elsewhere meanwhile → nothing linked or
+  applied, preview shown again); his projects re-read at Apply (a project taken off him → its rows "another PM's project", shown
+  again); a job at 12 ON HOLD in the planner with no on-hold marker counts as on hold (release stays office-only); a row the office
+  import would do nothing to is counted unchanged, not "office import needed"; no false "deleted on another PC"; a due-date-only
+  upload gets its history line (the Import-tab note counts it); a second failed customer link says which customer was linked.
+  Accepted-risk candidate for Garry: two PMs on the SAME project applying within about a second — the last save wins the step
+  (see the plan doc).

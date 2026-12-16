@@ -151,7 +151,8 @@ const oneEach = S => { const m = {}; S.db.t.project_seq.filter(r => r.state !== 
       const z = await X.dev(browser, S0, 'pm', { me: { pm: 'John Burke' } });
       await z.page.evaluate(() => { pmTab = ''; render(); }); await sleep(600);
       const t = await z.page.evaluate(() => document.body.innerText);
-      rec('N ' + nm + ': PM home has no "to place / confirm", no ⬆ Cienapps file, no seq_ writes', !/to place \/ confirm/.test(t) && !/⬆ Cienapps file/.test(t) && !(S0.rpcCalls || []).some(c => /^seq_/.test(c.fn)), t.slice(0, 160));
+      // RE-POINTED (Tester, PM upload 15 Dec): "⬆ Cienapps file" is now "⬆ Upload sheet (before WOs exist)"; the new "⬆ Upload work orders" needs the sequence too
+      rec('N ' + nm + ': PM home has no "to place / confirm", no ⬆ Cienapps file / ⬆ Upload sheet / ⬆ Upload work orders, no seq_ writes', !/to place \/ confirm/.test(t) && !/⬆ Cienapps file|⬆ Upload sheet|⬆ Upload work orders/.test(t) && !(S0.rpcCalls || []).some(c => /^seq_/.test(c.fn)), t.slice(0, 160));
       await z.close();
     }
     rec('no page errors', ![S1, S2, S3, S5].some(x => (x.errors || []).length), JSON.stringify([S1, S2, S3, S5].map(x => x.errors || [])));

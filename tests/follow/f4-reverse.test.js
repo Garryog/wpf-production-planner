@@ -120,7 +120,9 @@ const xchg = p => p.evaluate(async () => { const got = []; const ow = XLSX.write
         const x = await xchg(t.page); await t.close(); return JSON.parse(x); };
       const m = await grab(MAIN, true), b = await grab(null, true);
       const bNames = b.map(s => s[0]), mNames = m.map(s => s[0]);
-      rec('E4 Changes Excel: the sheets main has are the same names in the same order, "Brought back" appended last', JSON.stringify(bNames.slice(0, mNames.length)) === JSON.stringify(mNames) && bNames.length === mNames.length + 1 && bNames[bNames.length - 1] === 'Brought back', JSON.stringify({ main: mNames, branch: bNames }));
+      // RE-POINTED (Tester, PM upload 15 Dec): once main has the "Brought back" sheet itself (main 50bba85, PR #33), the sheet names must simply be the same
+      const mainHasBack = mNames.includes('Brought back');
+      rec('E4 Changes Excel: the sheets main has are the same names in the same order, "Brought back" appended last' + (mainHasBack ? ' (main already has it: same sheets)' : ''), JSON.stringify(bNames.slice(0, mNames.length)) === JSON.stringify(mNames) && (mainHasBack ? bNames.length === mNames.length : bNames.length === mNames.length + 1) && bNames[bNames.length - 1] === 'Brought back', JSON.stringify({ main: mNames, branch: bNames }));
       const diff = mNames.filter((n, i) => JSON.stringify(m[i]) !== JSON.stringify(b[i]));
       rec('E4 …and every sheet main has is cell-for-cell the same', !diff.length, JSON.stringify(diff) + ' ' + (diff[0] ? JSON.stringify(m[mNames.indexOf(diff[0])]).slice(0, 300) + ' VS ' + JSON.stringify(b[mNames.indexOf(diff[0])]).slice(0, 300) : ''));
     }
