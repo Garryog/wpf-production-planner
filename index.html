@@ -2615,7 +2615,7 @@ function renderBoard(app){
   document.querySelectorAll('[data-wsel]').forEach(sel=>sel.onchange=function(){const o=DB.orders.find(x=>x.wo===this.dataset.wsel);const v=this.value;if(o)officeWho(by=>{const was=o.plannedWeek||'';o.plannedWeek=v;if(o.dueMv&&!o.dueMv.prog&&!o.dueMv.loaded)delete o.dueMv;/*dates: week checked by hand (programmed / loaded chips stay until tapped)*/logEdit(o,'Build week '+(was?wkLbl(was):'unscheduled')+' → '+(v?wkLbl(v):'unscheduled'),by);sched();render();},()=>render());});
   document.querySelectorAll('[data-stepsel]').forEach(sel=>sel.onchange=function(){const o=DB.orders.find(x=>x.wo===this.dataset.stepsel);const v=this.value;if(!o)return;
     if(stepIsShipped(v)){stepShipHand(o,v);return;} /*S1: 9 / 10 / 11 by hand — confirmed, then off the board like an imported one*/
-    officeWho(by=>{logEdit(o,'Step '+(o.step||'—')+' → '+v,by);o.step=v;storeStamp(o);/*dates*/const tg=delvAuto(o,by);if(tg)updDelBadge();sched();render();toast(tg?'Step updated — ticked for delivery':'Step updated');},()=>render());});
+    officeWho(by=>{const r=stepSetApply(o,v,by,'board');const tg=!!(r&&r.tagged);if(tg)updDelBadge();sched();render();toast(tg?'Step updated — ticked for delivery':'Step updated');},()=>render());});
   document.querySelectorAll('[data-hl]').forEach(el=>el.onclick=function(){const o=DB.orders.find(x=>x.wo===this.dataset.hl);if(o){o.hl=!o.hl;sched();render();}});
   document.querySelectorAll('[data-hi]').forEach(inp=>inp.onchange=function(){const o=DB.orders.find(x=>x.wo===this.dataset.hi);const v=parseFloat(this.value)||0;if(o)officeWho(by=>{logEdit(o,'Hours '+o.hours+' → '+v,by);o.hours=v;o.hoursEstimated=false;o.hoursSrc='hand';sched();render();},()=>render());});
   document.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{
@@ -2664,6 +2664,17 @@ function stepShipHand(o,v){
   if(!confirm('Set '+o.wo+' to "'+v+'"?\n\n'+what+(isShipped(o)?'.':' — it leaves the Capacity Board and the week totals and goes to the 📦 Shipped tab'+(o.delv||o.delDay?' (it leaves 🚚 Deliveries now)':'')+'.')
 +'\n\nCienapps is not changed — it is listed in Export Changes until Cienapps has it.')){render();return;}
   officeWho(by=>{stepShipApply(o,v,by,nowISO());sched();render();toast(o.wo+' — '+stepShort(v).toLowerCase()+(isShipped(o)?' · now on the 📦 Shipped tab':''));},()=>render());
+}
+/* (Garry 16 Dec) ONE place a step 1–8 is set by hand: the Capacity Board step box and the Project Sequence page.
+   History line in the board's format with the full step names (aheadWho reads it for "Set by" on Export Changes), o.step,
+   the in-store stamp, and the 🚚 tick at 6 / 7 / 8 (delvAuto — logged, never unticks). where: 'board' | 'seq'.
+   → {from, to, tagged, store} or null when nothing was changed. 9 / 10 / 11 go through stepShipApply. */
+function stepSetApply(o,v,by,where){
+  v=String(v||'').trim();if(!o||!v||stepIsShipped(v))return null;
+  const from=String(o.step||'').trim(),st0=o.storeAt;
+  logEdit(o,'Step '+(o.step||'—')+' → '+v+(where==='seq'?' (set on the sequence page)':''),by);o.step=v;storeStamp(o);/*dates*/
+  const tagged=delvAuto(o,by);
+  return{from,to:v,tagged,store:!st0&&!!o.storeAt?o.storeAt:''};
 }
 function stepShipApply(o,v,by,at){ /*G2: the apply part of stepShipHand, shared with 📦 Shipped on Deliveries*/
   const n=stepNo(v),was=String(o.step||'').trim(),p0=o.stepHand&&was===o.stepHand.to?o.stepHand:null,h={from:p0?p0.from:was,to:v,at,by,...(p0&&p0.inst?{inst:true}:{})}; // 9 then 10 by hand: ↩ still goes back to the step before 9
