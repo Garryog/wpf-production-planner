@@ -812,7 +812,8 @@ Cause: the Cutting Lists table (Lists tab, Drawing office, Production Manager �
 all shipped / been delivered showed with a green "Done" (77 of 298 on live).
 - **As built:** the State filter's default is now **"Open (not shipped, not archived)"** — a list whose jobs have ALL shipped or been
   delivered drops off; so does a list with no work order once both sides are signed off (the same "Done" state). A list with one job
-  still live stays. Templates are never hidden. Other choices kept: Draft, Live (with the saw), **"Done / shipped"**, Archived, Any state.
+  still live stays. Templates are never hidden. A done list still worked on the Saw / Stores stays (snag list with a deliver-by
+  date, "📦 job shipped — items to follow", a sent list whose job is not in the planner). Other choices kept: Draft, Live (with the saw), **"Done / shipped"**, Archived, Any state.
 - **"Show N shipped / done"** button beside the filters (N = done lists matching the project / type / search); tap → State
   "Done / shipped"; ✕ Clear goes back to the default.
 - A search that finds only hidden lists says **"No open list matches — N shipped / done lists do. [Show]"**.
