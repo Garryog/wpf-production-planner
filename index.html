@@ -2673,8 +2673,24 @@ function stepSetApply(o,v,by,where){
   v=String(v||'').trim();if(!o||!v||stepIsShipped(v))return null;
   const from=String(o.step||'').trim(),st0=o.storeAt;
   logEdit(o,'Step '+(o.step||'—')+' → '+v+(where==='seq'?' (set on the sequence page)':''),by);o.step=v;storeStamp(o);/*dates*/
-  const tagged=delvAuto(o,by);
-  return{from,to:v,tagged,store:!st0&&!!o.storeAt?o.storeAt:''};
+  const hrs=stepHrsApply(o,from,v,by),tagged=delvAuto(o,by);
+  return{from,to:v,tagged,store:!st0&&!!o.storeAt?o.storeAt:'',hrs};
+}
+/* (Garry 16 Dec) Hours when a step is set by hand — the import's own rule (importHours, Stage 2): at 7. ASSEMBLY COMPLETE /
+   8. PALLETED the hours go to 0 (off the week's capacity at once); hours typed in by hand (hSrc 'hand') are kept, as an import
+   keeps them. Moved back below 7 from 7 / 8 (office only): hours the import's rule gives for that step when there is no Hours
+   column (WO-BI / WO-PF 1h, no value 1h, else the estimate from the value) — only when the 0 came from that rule ('est'); the
+   next import brings Cienapps' own hours as it always does. → {from:{hours,hoursSrc,hoursEstimated}, to:{…}} or null. */
+const stepHrsZero=s=>/assembly\s*complete/i.test(s)||/pallet/i.test(s); // the test importHours uses
+function stepHrsApply(o,from,v,by){
+  const src=hSrc(o),z=stepHrsZero(v);
+  if(src==='hand'||!(z||(stepHrsZero(from)&&src==='est')))return null;
+  const h=importHours(woKey(o.wo),v,+o.value||0,null);
+  if(+o.hours===h.hours)return null;
+  const was={hours:o.hours,hoursSrc:o.hoursSrc,hoursEstimated:o.hoursEstimated};
+  logEdit(o,'Hours '+(o.hours==null?'(none)':o.hours)+' → '+h.hours+(z?' (at '+v+' — off the week\'s capacity, as an import does)':' (back below 7 — worked out as an import does; the next import brings Cienapps\' hours)'),by);
+  o.hours=h.hours;o.hoursSrc=h.hoursSrc;o.hoursEstimated=h.hoursEstimated;
+  return{from:was,to:{hours:h.hours,hoursSrc:h.hoursSrc,hoursEstimated:h.hoursEstimated}};
 }
 function stepShipApply(o,v,by,at){ /*G2: the apply part of stepShipHand, shared with 📦 Shipped on Deliveries*/
   const n=stepNo(v),was=String(o.step||'').trim(),p0=o.stepHand&&was===o.stepHand.to?o.stepHand:null,h={from:p0?p0.from:was,to:v,at,by,...(p0&&p0.inst?{inst:true}:{})}; // 9 then 10 by hand: ↩ still goes back to the step before 9
