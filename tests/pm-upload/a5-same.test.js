@@ -4,7 +4,8 @@
 // Run: node tests/pm-upload/a5-same.test.js
 const L0 = require('./lib');
 const { X, B, H, D, sleep, A, L, JOHN, HDR, S5, S6, S7, S8, S9, S11, S12, O, R, server, pm, office, upload, view, apply, settle, MAIN50, oldScreen, rec, finish } = L0;
-const norm = s => String(s).replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<T>').replace(/\b[QUP][0-9a-z]{10,}\b/g, '<ID>');
+const norm = s => String(s).replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z/g, '<T>').replace(/\b[QUP][0-9a-z]{10,}\b/g, '<ID>')
+  .replace(/title=\\?"Step(?: in Cienapps)?: ([^"\\·]*?)(?: · Cienapps: [^"\\]*)?\\?"/g, 'title="Step: $1"'); // 16 Dec (feature/seq-set-step): main's badge tooltip "Step in Cienapps: X" is now "Step: X[ · Cienapps: Y]" — the one wording change
 const HD = ['WO # ', 'Title ', 'Customer ', 'Due Date ', 'Step ', 'Sub-Total ', 'Floor ', 'Unit ', 'Delivery Date ', 'Hours '];
 const richOrders = () => [
   O('WO-801', { step: S8, cienStep: S8, delv: true, delVeh: 'V1', delDay: 'Mon' }), O('WO-802', { step: S6, cienStep: S6, delv: true }),
