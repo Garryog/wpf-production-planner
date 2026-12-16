@@ -1346,7 +1346,6 @@ function pMergedTidy(orders,settings,N){
 function noteMerge(N,ren,by){
   const r=Object.keys(ren||{});
   if(r.length&&V2()){let ch=false;r.forEach(w=>{const e=PMINE[w];if(e&&!e.to){e.to=ren[w];ch=true;}});if(ch){pMineSave();setTimeout(()=>pMineFix(),0);}} // our lists in the list tables follow (round 2)
-  try{seqStepMergeFix(N);}catch(e){console.warn('seqStepMergeFix',e);} /*(16 Dec round 2) a step set here AND on another screen at once: hours / in-store stamp follow the step kept*/
   if(r.length){alert('Work order number changed: '+r.map(w=>w+' is now '+ren[w]).join(', ')+'.\n\nAnother screen created the same P-number at the same moment. Use the new number from now on (cutting lists were updated).');}
   if(!N||!N.length)return;
   const pmN=N.filter(n=>n.pm); /*attack9 M4*/
@@ -5676,28 +5675,7 @@ function seqStepDo(o,v,by,pid,al){
   const from=String(o.step||'').trim(),at=nowISO();
   if(al.ship){const snap=seqSnap(o,SHIP_UNDO_K);stepShipApply(o,v,by,at,'(set on the sequence page)');return{wo:o.wo,from,to:v,ship:true,at,snap,cs0:String(o.cienStep||'').trim()};}
   const snap=seqSnap(o,SSTEP_K),r=stepSetApply(o,v,by,'seq',pid);if(!r)return null;
-  return{wo:o.wo,from,to:v,ship:false,at,snap,aft:seqSnap(o,SSTEP_AFT),cs0:String(o.cienStep||'').trim(),tagged:r.tagged,store:r.store,hrs:r.hrs};}
-/* (round 2, Tester t2 8b) two screens set the same job's step at the same moment: the save merge keeps ONE step, but the hours
-   and in-store stamp went field by field (one screen's step with the other's 0h / stamp). Run from noteMerge — after every
-   merge, on this screen only, for the step changes this screen made (SEQ_STEP_UNDO). Only when the merge reported a step
-   clash on that job. This screen's step kept → its own hours / stamp back; the other screen's kept → this screen's 0h / stamp
-   taken off when that step doesn't give them, and the person is told. Nothing else in the merge changes. */
-const SSTEP_AFT=['storeAt','hours','hoursSrc','hoursEstimated'];
-function seqStepMergeFix(N){
-  const u=SEQ_STEP_UNDO;if(!u||!N||!N.length)return;const lost=[];
-  u.items.forEach(it=>{if(it.ship||!it.aft)return;
-    if(!N.some(n=>n.path[0]==='orders'&&String(n.path[1]).replace(/^wo:/,'').replace(/#\d+$/,'')===it.wo&&n.path[2]==='step'))return;
-    const o=DB.orders.find(x=>x.wo===it.wo);if(!o)return;const w=String(o.step||'').trim(),ch=[];
-    if(w===it.to){
-      if(hSrc(o)!=='hand'&&!same(seqSnap(o,HRS_K),seqSnap(it.aft,HRS_K))){seqUnsnap(o,it.aft,HRS_K);ch.push('hours '+(o.hours==null?'(none)':o.hours));}
-      if((o.storeAt||'')!==(it.aft.storeAt||'')&&!!it.aft.storeAt===stepForDelivery(w)){seqUnsnap(o,it.aft,['storeAt']);ch.push(o.storeAt?'in-store stamp':'in-store stamp taken off');}
-    }else{
-      if(it.hrs&&stepHrsZero(it.to)&&!stepHrsZero(w)&&same(seqSnap(o,HRS_K),seqSnap(it.aft,HRS_K))){seqUnsnap(o,it.hrs.from,HRS_K);ch.push('hours '+(o.hours==null?'(none)':o.hours));}
-      if(it.store&&o.storeAt===it.store&&!stepForDelivery(w)){seqUnsnap(o,it.snap,['storeAt']);ch.push('in-store stamp taken off');}
-      const a=aheadWho(o);lost.push(it.wo+' was set to '+seqStepNo(w)+(a.aBy?' by '+a.aBy:'')+' on another screen — your '+seqStepNo(it.to)+' was not kept');}
-    if(ch.length)logEdit(o,'Step set on two screens at once — kept '+w+'; '+ch.join(', ')+' to match it','(auto-merge)');});
-  if(lost.length)setTimeout(()=>toast(lost.join(' · '),true),0); // after noteMerge's own line
-}
+  return{wo:o.wo,from,to:v,ship:false,at,snap,cs0:String(o.cienStep||'').trim(),tagged:r.tagged,store:r.store,hrs:r.hrs};}
 function seqStepRedraw(redraw){seqMapsDrop();updDelBadge();if(ROLE!=='pm')try{render();}catch(e){}if(redraw)redraw();} // the board / page under the sequence window too
 let SSTEP_BUSY=false;
 function seqStepDlg(pid,wo,redraw){
@@ -5793,14 +5771,15 @@ let SEQ_STEP_UNDO=null;
    (SHIP_UNDO_K, as Deliveries' ↩ Undo). A ticked-rows batch is one Undo. */
 function seqStepUndoLeft(pid){return SEQ_STEP_UNDO&&SEQ_STEP_UNDO.pid===pid?Math.max(0,SEQ_UNDO_MS-(Date.now()-SEQ_STEP_UNDO.at)):0;}
 function seqStepUndoBtn(pid){const ms=seqStepUndoLeft(pid);return ms&&seqCanEdit(pid)?`<button class="btn btn-s seq-undo" id="seq-stepundo" title="Put back the step of the last step change made on this screen">↶ Undo step (${Math.max(1,Math.ceil(ms/60000))} min)</button>`:'';}
-/* (round 2, Tester t2 10g) an import since the change has brought Cienapps' step to (or past) the step that was set: putting the
-   planner back would leave it behind Cienapps (and Export Changes would tell the office to move Cienapps back). Left as it is.
-   A step: Cienapps' step (cienStep) at or past the step set, and past the step Undo would go back to. An office ship: Cienapps
-   says 9 / 10 / 11. On hold in Cienapps is not "past" — that case is the on-hold rules'. */
-function seqStepCienHas(o,it){const c=String(o.cienStep||'').trim();if(!c||stepOnHold(c)||c===it.cs0)return false; // cs0: what Cienapps had when the step was set — only a change since counts
-  if(it.ship)return stepIsShipped(c);
-  const rc=stepRank(c),rt=stepRank(it.to),rf=it.from?stepRank(it.from):0;
-  return rc!==null&&rt!==null&&rc>=rt&&(rf===null||rc>rf);}
+/* (round 2, Tester t2 10g; round 3 B3/B5) Undo never leaves the planner BEHIND Cienapps: refused (left as it is, listed) when an
+   import / PM upload since the change has moved Cienapps' step (cienStep differs from cs0, what it had when the step was set)
+   to a step past the one Undo would go back to. Same rule for a step and an office ship (5 → 9, Cienapps now 7: refused).
+   Cienapps unchanged since (e.g. office 7 → 5 with Cienapps at 7) or an import that didn't touch this job: Undo allowed.
+   On hold in Cienapps is not "past" — that case is the on-hold rules'. A step that can't be ranked: refused only when
+   Cienapps is at or past the step that was set. */
+function seqStepCienHas(o,it){const c=String(o.cienStep||'').trim();if(!c||stepOnHold(c)||c===it.cs0)return false;
+  const rc=stepRank(c),rt=stepRank(it.to),rf=it.from?stepRank(it.from):0;if(rc===null)return false;
+  return rf!==null?rc>rf:rt!==null&&rc>=rt;}
 function seqStepUndo(pid,redraw){
   const u=SEQ_STEP_UNDO;if(!u||u.pid!==pid||!seqStepUndoLeft(pid)){SEQ_STEP_UNDO=null;toast('Undo is no longer available (10 minutes)');if(redraw)redraw();return;}
   if(SSTEP_BUSY)return toast('One moment — the last step change is still being saved');
