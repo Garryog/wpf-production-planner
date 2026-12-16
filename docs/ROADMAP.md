@@ -813,7 +813,7 @@ all shipped / been delivered showed with a green "Done" (77 of 298 on live).
 - **As built:** the State filter's default is now **"Open (not shipped, not archived)"** — a list whose jobs have ALL shipped or been
   delivered drops off; so does a list with no work order once both sides are signed off (the same "Done" state). A list with one job
   still live stays. Templates are never hidden. A done list still worked on the Saw / Stores stays (snag list with a deliver-by
-  date, "📦 job shipped — items to follow", a sent list whose job is not in the planner). Other choices kept: Draft, Live (with the saw), **"Done / shipped"**, Archived, Any state.
+  date, "📦 job shipped — items to follow", a sent list whose job is not in the planner; see Round 2 below for any list whose job is not in the planner). Other choices kept: Draft, Live (with the saw), **"Done / shipped"**, Archived, Any state.
 - **"Show N shipped / done"** button beside the filters (N = done lists matching the project / type / search); tap → State
   "Done / shipped"; ✕ Clear goes back to the default.
 - A search that finds only hidden lists says **"No open list matches — N shipped / done lists do. [Show]"**.
@@ -822,3 +822,8 @@ all shipped / been delivered showed with a green "Done" (77 of 298 on live).
 - A job brought back (↩ Back to Deliveries / Cienapps reversal) brings its list back straight away. Nothing stored changes; no Supabase change.
 - Unchanged on purpose: 🔍 Find old list (searches done and archived), Saw/Stores items to follow (F3) and DONE tab, snag lists,
   📚 Past weeks, Shipped tab.
+- **Round 2 (Tester 16 Dec):** a list is hidden only when EVERY work order on it is **found in the planner** (matched ignoring
+  case and spaces, e.g. "wo-26-4007 " = WO-26-4007) **and that job has shipped / been delivered**. A list on a work order the
+  planner does not have (never sent, or the job was removed) now **stays** on the default table — before it was hidden — and so does
+  a list on a live job typed with odd case / spaces (that was the bug). Such a list counts towards "⚠ N lists on WO" again.
+  The Saw / Stores and "Done" state rules themselves are unchanged.
