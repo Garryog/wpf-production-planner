@@ -31,6 +31,7 @@ function server() {
   F.seedList(S, 'LSH', { name: 'House 6', wos: ['WO-26-3106'], list: { project_id: 'P3' } });
   F.seedList(S, 'LMX', { name: 'Houses 10 and 11', wos: ['WO-26-1410', 'WO-26-1411'], list: { project_id: 'P1' } });
   F.seedList(S, 'LX3', { name: 'House 10 extras', wos: ['WO-26-1410'], list: { project_id: 'P1' } });
+  F.seedList(S, 'LSN', { name: 'Snag list', wos: ['WO-26-1416'], list: { project_id: 'P1', list_type: 'snag', deliver_by: '2026-10-23' } }); // snag list on a house that ships
   F.seedList(S, 'LAR', { name: 'House 16 old', wos: ['WO-26-1416'], list: { project_id: 'P1', archived: true } });
   return S;
 }
@@ -45,8 +46,11 @@ function server() {
       let s0 = await snap(p);
       rec('A0 before anything ships: every open list shown, archived hidden, no "Show shipped" button', has(s0.home, 'LSH', 'LMX', 'LX3', 'L12') && none(s0.home, 'LAR') && s0.btn === null, j(s0));
       rec('A0b two live lists on WO-26-1410 are flagged on both', has(s0.two, 'LMX', 'LX3'), j(s0.two));
-      await ship(p, 'WO-26-3106'); await ship(p, 'WO-26-1410');
+      await ship(p, 'WO-26-3106'); await ship(p, 'WO-26-1410'); await ship(p, 'WO-26-1416'); await ship(p, 'WO-26-2301');
       let s = await snap(p);
+      const ch = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-lhrow]')].map(r => [r.dataset.lhrow, (r.querySelector('.lh-bench') || {}).textContent || ''])));
+      rec('A10 a SNAG list on a shipped house (still on the saw — independent flow) stays in the default view', s.home.includes('LSN') && /snag list/.test(ch.LSN || ''), j(ch.LSN));
+      rec('A11 a shipped job\'s list with a row still WAITING (items to follow, F3) stays, with its chip', s.home.includes('LC1') && /items to follow/.test(ch.LC1 || ''), j(ch.LC1));
       rec('A1 default view: the shipped-job lists (House 6, House 10 extras) are hidden', none(s.home, 'LSH', 'LX3'), j(s.home));
       rec('A2 a part-shipped list (one job still live) stays', has(s.home, 'LMX', 'L12', 'L14', 'LC1', 'LG5', 'LD7', 'LNP'), j(s.home));
       rec('A3 archived still hidden', none(s.home, 'LAR'));
@@ -59,7 +63,7 @@ function server() {
 
       // Show / Clear
       await click(p, '#lh-done'); s = await snap(p);
-      rec('B1 Show: state filter set to Done / shipped, only the two done lists', s.st === 'done' && j(s.home) === j(['LSH', 'LX3']), j(s));
+      rec('B1 Show: state filter set to Done / shipped — the two hidden lists, plus the done ones still on the bench (snag, items to follow)', s.st === 'done' && j(s.home) === j(['LC1', 'LSH', 'LSN', 'LX3']), j(s));
       rec('B2 … ✕ Clear is there, the Show button is gone', s.x && s.btn === null, j(s));
       await click(p, '#lh-x'); s = await snap(p);
       rec('B3 ✕ Clear: back to the default — shipped lists hidden again, button back', s.st === '' && none(s.home, 'LSH', 'LX3') && s.btn === 'Show 2 shipped / done', j(s));

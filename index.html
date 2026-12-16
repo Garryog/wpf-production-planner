@@ -6395,7 +6395,7 @@ function lpfBarHTML(){
   if(!V2())return'';
   let v=lpfCur();const pid=lpfJobPid(),cnt=new Map(),hav=new Set(),add=k=>cnt.set(k,(cnt.get(k)||0)+1),need=listsNeeded();
   // (Garry 16 Dec) the counts are what the default table shows: a shipped / done list is not counted, but its project stays in the drop-down (0)
-  lsCache().all.forEach(l=>{if(l.archived)return;const k=l.pid||LPF_NONE;hav.add(k);if(l.tpl||!listFinished(l))add(k);});need.forEach(o=>{const k=pid(o)||LPF_NONE;hav.add(k);add(k);});
+  lsCache().all.forEach(l=>{if(l.archived)return;const k=l.pid||LPF_NONE;hav.add(k);if(!lsOffDone(l))add(k);});need.forEach(o=>{const k=pid(o)||LPF_NONE;hav.add(k);add(k);});
   if(v===LPF_NONE&&LST.loaded&&!hav.has(LPF_NONE)){lpfSet('');v='';} // nothing is without a project any more
   const ps=lsProjects(true),nm=p=>String(p.name||'').trim()||'(project with no name)';
   const has=ps.filter(p=>hav.has(p.id)),none=ps.filter(p=>!hav.has(p.id)&&(p.active!==false||p.id===v));
@@ -6428,6 +6428,10 @@ function lsBenchChip(l){
   return ch('Not on saw/stores yet — not booked','#fff4d6','#7a5200');
 }
 function lsState(l){if(l.archived)return'archived';if(listFinished(l))return'done';return lsLocked(l)?'live':'draft';}
+// (Garry 16 Dec) off the default Cutting Lists table: a live list that is Done (every job shipped / delivered, or no job and both
+// sides signed off) and no longer on the Saw / Stores — a snag list (deliver-by), "items to follow" (F3) or a sent list whose job is
+// not in the planner stay, as they are still being worked. Templates never.
+function lsOffDone(l){return !!l&&!l.tpl&&!l.archived&&listFinished(l)&&!listOnBench(l);}
 const LS_STATE={draft:['Draft','#5b6b82'],live:['Live','#1a56db'],done:['Done','#0d6e46'],archived:['Archived','#8e99ab']};
 function lsHomeLists(allProj,stw){ // stw: count as if the State filter were stw (the "Show N shipped / done" button)
   const q=LH.q.trim().toLowerCase(),pf=allProj?'':lpfCur(),want=stw===undefined?LH.state:stw;
@@ -6436,16 +6440,16 @@ function lsHomeLists(allProj,stw){ // stw: count as if the State filter were stw
     if(pf&&(l.pid||LPF_NONE)!==pf)return false;
     if(LH.type&&l.ltype!==LH.type)return false;
     if(LH.rev==='revised'&&!((+l.rev||1)>1))return false;
-    const st=lsState(l);if(want==='any'){}else if(want?st!==want:st==='archived'||st==='done'&&!l.tpl)return false; // archived only when asked for ('any' = everything, 9 Nov); (Garry 16 Dec) a shipped / done list drops off the default view — templates never do
+    const st=lsState(l);if(want==='any'){}else if(want?st!==want:st==='archived'||st==='done'&&lsOffDone(l))return false; // archived only when asked for ('any' = everything, 9 Nov); (Garry 16 Dec) a shipped / done list drops off the default view — templates never do
     if(q){const hay=[l.name,l.project,LS_KINDS[l.ltype]||l.ltype,l.typeName,listCust(l),...(l.wos||[]).map(w=>{const o=DB.orders.find(x=>x.wo===w);return w+' '+(o?[o.floor,o.unit,o.title,o.customer].join(' '):'');})].join(' ').toLowerCase();if(!hay.includes(q))return false;}
     return true;
   }).map((l,i)=>[l,i]).sort((x,y)=>x[0].tpl&&y[0].tpl?(lsTplCmp(x[0],y[0])||x[1]-y[1]):x[1]-y[1]).map(x=>x[0]); // templates in numerical order; live lists keep their order
 }
 function lsHomeHTML(){
   const ls0=lsHomeLists(),grp=new Map(),woN=new Map(); // woN: live lists per work order (list-window: a WO with two live lists is flagged)
-  const nDone=LH.state?0:lsHomeLists(false,'done').filter(l=>!l.tpl).length; // (Garry 16 Dec) shipped / done lists the default view hides that match the other filters
+  const nDone=LH.state?0:lsHomeLists(false,'done').filter(lsOffDone).length; // (Garry 16 Dec) shipped / done lists the default view hides that match the other filters
   const doneMsg=nDone&&!ls0.length?`<div class="lh-donemsg" style="font-size:13px;color:var(--t2);padding:10px">${LH.q.trim()?'No open list matches':'No open lists here'} — ${nDone} shipped / done list${nDone!==1?'s':''} ${LH.q.trim()?(nDone!==1?'do':'does'):(nDone!==1?'are hidden':'is hidden')}. <button class="btn btn-s" data-lhdone style="font-size:12px;padding:2px 9px">Show</button></div>`:'';
-  lsCache().all.forEach(l=>{if(l.archived||l.tpl||listFinished(l))return;new Set((l.wos||[]).map(woKey)).forEach(w=>{if(w)woN.set(w,(woN.get(w)||0)+1);});}); // WO numbers compared trimmed, any case
+  lsCache().all.forEach(l=>{if(l.archived||l.tpl||lsOffDone(l))return;new Set((l.wos||[]).map(woKey)).forEach(w=>{if(w)woN.set(w,(woN.get(w)||0)+1);});}); // WO numbers compared trimmed, any case
   ls0.forEach(l=>{const k=l.pid||'';if(!grp.has(k))grp.set(k,[]);grp.get(k).push(l);});
   const pf=lpfCur(),pfk=pf===LPF_NONE?'':pf;
   if(pf&&!grp.has(pfk))grp.set(pfk,[]);
@@ -6453,7 +6457,7 @@ function lsHomeHTML(){
   const sel=(id,v,opts)=>`<select id="${id}" style="${LS_INP};max-width:100%;min-width:0">${opts.map(([k,t])=>`<option value="${escA(k)}"${k===v?' selected':''}>${escA(t)}</option>`).join('')}</select>`;
   const prog=(l,m)=>{const n=m==='saw'?l.saw:l.fit;if(!n)return(m==='saw'?l.noCut:l.noFit)?'n/a':'—';if(listDone(l.id)[m])return'✓';const t=Object.values(rowTicks(l.id)).filter(x=>x.m===m).length;return t+'/'+n;};
   const row=l=>{const sup=lsSupersededBy(l);const[st,col]=sup?['Superseded (view only)','#8e99ab']:LS_STATE[lsState(l)];return `<tr data-lhrow="${escA(l.id)}"${!l.archived&&!l.tpl&&(l.wos||[]).length&&(l.wos||[]).every(woListOk)?' class="lst-ok"':''}><td><b>${escA(l.name)}</b><div class="lh-pj">${lpfTag(l.pid?lsProjName(l.pid)||l.project:'')}</div>${sup?`<div class="lh-sup" style="font-size:11px;color:#5b6b82">replaced by "${escA(sup.name)}"</div>`:''}${l.tpl?' <span class="lst-chip" style="background:#efe7ff;color:#5b21b6">TEMPLATE'+(l.typeName?' · '+escA(l.typeName):'')+'</span>':''}</td>
-    <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&!listFinished(l)&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||'<span style="color:var(--t3)">—</span>'}</td>${lsFuTds(l)}
+    <td>${escA(LS_KINDS[l.ltype]||l.ltype||'')}${l.templateId?`<div style="font-size:11px;color:#5b21b6">${escA(lsTplInfo(l))}</div>`:''}</td><td>${(l.wos||[]).map(w=>woChip(w)+(!l.archived&&!l.tpl&&!lsOffDone(l)&&woN.get(woKey(w))>1?`<span class="lst-chip lh-two" style="background:#fdecea;color:#a31515" title="More than one live cutting list on this work order — check the saw is not cutting it twice">⚠ ${+woN.get(woKey(w))} lists on ${escA(w)}</span>`:'')).join('')||'<span style="color:var(--t3)">—</span>'}</td>${lsFuTds(l)}
     <td>${(+l.rev||1)>1?`<span class="lst-chip" style="background:#fff4d6;color:#7a5200">Rev ${+l.rev}</span>`:'Rev 1'}</td><td><span style="color:${col};font-weight:700">${st}</span>${!l.archived&&!sup?'<div>'+(lsChkOn()&&l.tpl&&l.checkReq&&!l.checkedAt?'<span class="chk-wait">Not checked</span>':lsCheckChip(l))+'</div>':''}${(t=>t.length?'<div>'+lsTbcChip(t)+'</div>':'')(l.archived?[]:lsTbc(lsView(l.id).rows))}${lsBenchChip(l)}</td><td>🪚 ${prog(l,'saw')}</td><td>🧰 ${prog(l,'fit')}</td>
     <td class="lh-act">${!l.archived&&!sup&&lsChkOn()&&l.checkReq&&!l.checkedAt?`<button class="btn btn-g" data-lhchk="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Drawing office / Production Manager / Admin PIN — the saw sees the list once it is checked">✓ Check</button> `:''}${sup||l.tpl&&!lsTplBtnOk()?'':`<button class="btn btn-s" data-lhedit="${escA(l.id)}" style="padding:2px 8px;font-size:11px">✎ Edit</button> `}<button class="btn btn-s" data-lhview="${escA(l.id)}" style="padding:2px 8px;font-size:11px">View</button> <button class="btn btn-s" data-lhcopy="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Start a NEW list from this one's rows — pick the work order and change anything. This list is not changed">⧉ Copy</button>${l.archived||!lsTplBtnOk()?'':` <button class="btn btn-s" data-lhastpl="${escA(l.id)}" style="padding:2px 8px;font-size:11px" title="Save this list as a template of the project (ticks are not copied)">📐 Save as template</button>`}${l.tpl?` <button class="btn btn-s" data-lhhist="${escA(l.id)}" style="padding:2px 8px;font-size:11px">🕘 History</button>`:''}${!l.tpl&&!l.archived&&!l.sentAt&&!listFinished(l)&&!listParked(l)?` <button class="btn btn-s lh-send" data-lhsend="${escA(l.id)}" style="padding:2px 8px;font-size:11px;font-weight:700;color:#1a56db;border-color:#1a56db" title="Put this list on the Saw and Stores now, even if the job is not booked on a van">➜ Send to saw &amp; stores</button>`:''}${l.archived||l.tpl&&!lsTplBtnOk()?'':` <button class="btn btn-s" data-lharc="${escA(l.id)}" style="padding:2px 8px;font-size:11px;color:var(--red);border-color:var(--red)">Archive</button>`}</td></tr>`;};
   return `<div class="exp-panel" id="lh">${pFlagsHTML()}${seqCustHTML()}

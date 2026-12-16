@@ -100,7 +100,8 @@ const chips = p => p.evaluate(() => { showTab('l'); render(); const o = {}; docu
     const on11 = await saw.page.evaluate(() => workLists('saw').some(l => l.id === 'L11'));
     info('1x Send on the ON-HOLD job\'s list L11', JSON.stringify(s11) + ' → on saw after send: ' + on11);
     rec('1x Send on a list whose job is ON HOLD: either no Send button, or the list really shows on the saw as the confirm promises ("It shows on Saw and Stores now")', !s11.btn || on11, JSON.stringify({ btn: s11.btn, onSaw: on11 }));
-    rec('1x chip L12/L13/L14 (finished): no chip, no Send', ['L12', 'L13', 'L14'].every(k => ch[k] === '(none)'), [ch.L12, ch.L13, ch.L14].join(' / '));
+    // (Garry 16 Dec) re-pointed: a finished list off the bench is no longer in the default Cutting Lists table (was: shown with no chip)
+    rec('1x chip L12/L13/L14 (finished): off the default Lists table (no row, so no chip, no Send)', ['L12', 'L13', 'L14'].every(k => ch[k] === undefined), [ch.L12, ch.L13, ch.L14].join(' / '));
     rec('1x chip L16 "On saw/stores: taken off the van — to be rebooked"', /taken off the van — to be rebooked/.test(ch.L16), ch.L16);
     info('1x chip L17 (back from hold)', ch.L17);
     rec('1x chip L18 "On saw/stores: sent"', /^On saw\/stores: sent$/.test(ch.L18), ch.L18);

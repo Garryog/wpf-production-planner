@@ -14,7 +14,8 @@ function mk() {
   X.F3.seedList(S, 'TPL', { wos: [], name: 'Type A', list: { is_template: true, type_name: 'Type A', list_type: 'kitchen' } });
   return S;
 }
-const CASES = [['SHIP', 'a list whose job has SHIPPED', { kind: 'live', state: '' }], ['GONE', 'a list whose job is no longer in the plan', { kind: 'live', state: '' }], ['ARCH', 'an ARCHIVED list', { kind: 'live', state: 'archived' }], ['TPL', 'a TEMPLATE', { kind: 'tpl', state: '' }]];
+// (Garry 16 Dec) a list whose jobs have all shipped (or are no longer in the plan) is "Done / shipped": off the default table — found with State "Done / shipped"
+const CASES = [['SHIP', 'a list whose job has SHIPPED', { kind: 'live', state: 'done' }], ['GONE', 'a list whose job is no longer in the plan', { kind: 'live', state: 'done' }], ['ARCH', 'an ARCHIVED list', { kind: 'live', state: 'archived' }], ['TPL', 'a TEMPLATE', { kind: 'tpl', state: '' }]];
 const editBtn = (p, id, f) => p.evaluate(({ id, f }) => { Object.assign(LH, { q: '', proj: '', type: '', rev: '' }, f); showTab('l'); render(); const b = document.querySelector('[data-lhedit="' + id + '"]'); if (!b) return 'no ✎ Edit button for ' + id + ' on the Cutting Lists page'; b.click(); return 'ok'; }, { id, f });
 
 (async () => {

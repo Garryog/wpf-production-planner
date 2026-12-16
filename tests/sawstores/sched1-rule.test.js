@@ -123,7 +123,8 @@ const bench = (p, m) => p.evaluate(m => workLists(m).map(l => l.id).sort().join(
   const cs = {}; for (const id of ['LA', 'LB', 'LC', 'LS', 'LG', 'LT', 'LP']) cs[id] = await chip(id);
   rec('Lists chip: LA "On saw/stores: 🚚 booked Thu 22 Oct"', /^On saw\/stores: 🚚 booked Thu 22 Oct/.test(cs.LA), cs.LA);
   rec('Lists chip: LB "Not on saw/stores yet — not booked" + a Send button', /^Not on saw\/stores yet — not booked \| send=true/.test(cs.LB), cs.LB);
-  rec('Lists chip: LS "On saw/stores: sent", no second Send; LC (shipped) no chip, no Send', /^On saw\/stores: sent \| send=false/.test(cs.LS) && /^\(none\) \| send=false/.test(cs.LC), cs.LS + ' / ' + cs.LC);
+  // (Garry 16 Dec) re-pointed: the shipped list LC is off the default Cutting Lists table (was: shown with no chip, no Send)
+  rec('Lists chip: LS "On saw/stores: sent", no second Send; LC (shipped) not in the default table', /^On saw\/stores: sent \| send=false/.test(cs.LS) && cs.LC === 'no row', cs.LS + ' / ' + cs.LC);
   rec('Lists chip: snag LG, started LT, parked LP', /snag list/.test(cs.LG) && /work started/.test(cs.LT) && /job on hold/.test(cs.LP), JSON.stringify([cs.LG, cs.LT, cs.LP]));
   await off.page.evaluate(() => document.querySelector('[data-lhsend="LB"]').click()); await F.send(off.page);
   const cf = await off.page.evaluate(() => window.__c.join(' | '));
