@@ -58,10 +58,12 @@ function server() {
     rec('1.5 sent list whose WO is not in the planner: stays', s.includes('LGONES'));
     rec('1.6 list tagged "wo-26-4007 " (odd case/space) — that job IS in the planner and LIVE: must stay', s.includes('LODD'), j(s));
     rec('1.7 two-job list, one shipped one live (LMX with WO-26-1410 shipped): stays', await (async () => { await setOrd(p, 'WO-26-1410', { shippedAt: '2026-10-21T08:00:00Z' }); const a = await ids(p); return a.includes('LMX'); })());
-    info('1.8 by design hidden: delivered-not-shipped LDELV / Cienapps step 9 LSTEP / waiting-for-check on shipped LCHK / snag no deliver-by LSNG0 / no WO both signed LNO2 / WO not in planner never sent LGONE',
-      j(['LDELV', 'LSTEP', 'LCHK', 'LSNG0', 'LNO2', 'LGONE'].map(i => i + ':' + (s.includes(i) ? 'SHOWN' : 'hidden'))));
-    rec('1.9 a list tagged to a WO NOT in the planner and never sent is hidden (RISK for Garry) — but reachable via Show / State "Done / shipped"',
-      !s.includes('LGONE') && await (async () => { await lh(p, { LH: { state: 'done' } }); const a = await ids(p); await lh(p, {}); return a.includes('LGONE'); })());
+    info('1.8 by design hidden: delivered-not-shipped LDELV / Cienapps step 9 LSTEP / waiting-for-check on shipped LCHK / snag no deliver-by LSNG0 / no WO both signed LNO2 (LGONE, WO not in planner, now stays — see 1.9)',
+      j(['LDELV', 'LSTEP', 'LCHK', 'LSNG0', 'LNO2'].map(i => i + ':' + (s.includes(i) ? 'SHOWN' : 'hidden'))));
+    // (Coder 16 Dec round 2) re-pointed: the hide rule now needs every WO tag FOUND in the planner and finished — a tag the planner
+    // does not have keeps the list on the default view (was: hidden). Still listed under State "Done / shipped" too.
+    rec('1.9 a list tagged to a WO NOT in the planner and never sent STAYS on the default view — and is also under State "Done / shipped"',
+      s.includes('LGONE') && await (async () => { await lh(p, { LH: { state: 'done' } }); const a = await ids(p); await lh(p, {}); return a.includes('LGONE'); })());
     // brought back
     await setOrd(p, 'WO-26-2303', { step: '7. IN PRODUCTION' });
     rec('1.10 Cienapps shipment reversed (step 9 → 7): list reappears', (await ids(p)).includes('LSTEP'));
@@ -81,10 +83,12 @@ function server() {
     for (const c of combos) {
       await lh(p, c); const N = await btnN(p), before = await ids(p);
       await lh(p, Object.assign({}, c, { LH: Object.assign({}, c.LH, { state: 'done' }) }));
-      const r = await p.evaluate(() => { const a = [...document.querySelectorAll('[data-lhrow]')].map(e => lsList(e.getAttribute('data-lhrow'))); return { all: a.length, bench: a.filter(l => !l.tpl && listOnBench(l)).length, overlap: a.map(l => l.id) }; });
+      // (Coder 16 Dec round 2) re-pointed with 1.9: a Done list stays on the default view when it is still on the saw OR one of its WO tags
+      // is not found in the planner / is a live job (compared trimmed, any case). Written out here, not via the app's lsOffDone.
+      const r = await p.evaluate(() => { const st = l => listOnBench(l) || (l.wos || []).some(w => { const k = String(w).trim().toUpperCase(), o = DB.orders.find(o => String(o.wo || '').trim().toUpperCase() === k); return !o || !woFinished(o); }); const a = [...document.querySelectorAll('[data-lhrow]')].map(e => lsList(e.getAttribute('data-lhrow'))); return { all: a.length, bench: a.filter(l => !l.tpl && st(l)).length, overlap: a.map(l => l.id) }; });
       const dup = r.overlap.filter(i => before.includes(i) && !(i.startsWith('T')));
-      rec('2.' + j(c) + ' button N (' + N + ') = rows after Show (' + r.all + ') − still on saw (' + r.bench + ')', N === r.all - r.bench, j(r.overlap));
-      rec('2.' + j(c) + ' every Done row also in the default view is one still on the saw (no list both hidden and counted twice)', await p.evaluate(d => d.every(i => listOnBench(lsList(i))), dup), j(dup));
+      rec('2.' + j(c) + ' button N (' + N + ') = rows after Show (' + r.all + ') − still on saw / WO not found or live (' + r.bench + ')', N === r.all - r.bench, j(r.overlap));
+      rec('2.' + j(c) + ' every Done row also in the default view is still on the saw or has a WO not found / live (no list both hidden and counted twice)', await p.evaluate(d => d.every(i => { const l = lsList(i); return listOnBench(l) || (l.wos || []).some(w => { const k = String(w).trim().toUpperCase(), o = DB.orders.find(o => String(o.wo || '').trim().toUpperCase() === k); return !o || !woFinished(o); }); }), dup), j(dup));
     }
     await lh(p, { LH: { state: 'done', q: 'x' }, proj: 'P1' });
     await p.evaluate(() => document.getElementById('lh-x').click());

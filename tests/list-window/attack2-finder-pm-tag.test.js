@@ -120,9 +120,7 @@ const seed = (S, id, wos, f, lines) => X.F3.seedList(S, id, Object.assign({ wos,
       rec('T: "Make new list from this" pair (old archived) on WO-T4 → no tag', !tagOf('TF').length && !tagOf('TG').length, JSON.stringify([tagOf('TF'), tagOf('TG')]));
       rec('T: two LIVE lists on WO-T5 (plus a third list on WO-T7 + WO-T5) → each of the three rows says "⚠ 3 lists on WO-T5"', ['TH', 'TI', 'TL'].every(id => tagOf(id).some(x => /3 lists on WO-T5/.test(x))), JSON.stringify([tagOf('TH'), tagOf('TI'), tagOf('TL')]));
       rec('T: …the list on WO-T7 + WO-T5 is tagged for WO-T5 only, not WO-T7', !tagOf('TL').some(x => /WO-T7/.test(x)), JSON.stringify(tagOf('TL')));
-      // (Garry 16 Dec) re-pointed: "wo-t6 " matches no planner job exactly, so list TK counts as Done (listFinished) — a done list is off
-      // the default table and no longer counts towards "⚠ N lists on WO" (it is not on the saw). Before 16 Dec TJ was flagged here.
-      rec('(info) T: "WO-T6" and "wo-t6 " (TK, its WO matches no planner job → Done) → TK hidden by default, not counted, TJ not flagged', !tagOf('TJ').length && !shown.includes('TK'), JSON.stringify([tagOf('TJ'), shown]));
+      rec('(info) T: "WO-T6" and "wo-t6 " (same WO, other case / trailing space, e.g. typed by hand on an old list) → flagged too', tagOf('TJ').length > 0, JSON.stringify([tagOf('TJ'), tagOf('TK')]));
       const inj = await p.evaluate(() => !document.querySelector('[data-lhrow] .lh-two b'));
       rec('T: tag text is plain (a list name with <b> does not leak into it)', inj);
       rec('T: no page errors', !(S.errors || []).length, JSON.stringify(S.errors));

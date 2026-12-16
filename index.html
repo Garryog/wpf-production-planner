@@ -6431,7 +6431,10 @@ function lsState(l){if(l.archived)return'archived';if(listFinished(l))return'don
 // (Garry 16 Dec) off the default Cutting Lists table: a live list that is Done (every job shipped / delivered, or no job and both
 // sides signed off) and no longer on the Saw / Stores — a snag list (deliver-by), "items to follow" (F3) or a sent list whose job is
 // not in the planner stay, as they are still being worked. Templates never.
-function lsOffDone(l){return !!l&&!l.tpl&&!l.archived&&listFinished(l)&&!listOnBench(l);}
+// (16 Dec round 2) only when EVERY WO tag is found in the planner (woKey: trimmed, any case) and that job is finished — a tag the
+// planner does not have (or a live job typed "wo-26-4007 ") keeps the list on the default view. No tag: both sides signed off, as before.
+function lsTagsShipped(l){return (l.wos||[]).every(w=>{const k=woKey(w),o=k&&DB.orders.find(o=>woKey(o.wo)===k);return !!o&&woFinished(o);});}
+function lsOffDone(l){return !!l&&!l.tpl&&!l.archived&&listFinished(l)&&!listOnBench(l)&&lsTagsShipped(l);}
 const LS_STATE={draft:['Draft','#5b6b82'],live:['Live','#1a56db'],done:['Done','#0d6e46'],archived:['Archived','#8e99ab']};
 function lsHomeLists(allProj,stw){ // stw: count as if the State filter were stw (the "Show N shipped / done" button)
   const q=LH.q.trim().toLowerCase(),pf=allProj?'':lpfCur(),want=stw===undefined?LH.state:stw;
