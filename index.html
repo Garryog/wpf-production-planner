@@ -5325,13 +5325,14 @@ function seqPageHTML(pid){
       <td data-l="Progress" class="seq-prog">${o?seqProgHTML(o,lnMap.get(o.wo),tbcMap&&tbcMap.get(o.wo),can&&seqStepCan(o)?seqStepBtnHTML(o):''):''}</td><td data-l="Moved">${o?movedTag(o):''}</td>
       ${can?`<td class="seq-mv"><button class="btn btn-s" data-sequp="${escA(r.id)}" title="Up one"${i?'':' disabled'}>▲</button><button class="btn btn-s" data-seqdn="${escA(r.id)}" title="Down one"${i<rows.length-1?'':' disabled'}>▼</button><button class="btn btn-s" data-seqto="${escA(r.id)}" title="Move to a position number"># Move to…</button></td>`:''}</tr>`;};
   return `<div class="exp-panel seq-pg-wrap" id="seq-pg" data-pid="${escA(pid)}">
-    <div class="seq-top">${seqTitleHTML(pid)}<span style="flex:1"></span>${can&&rows.length?`<label class="seq-all" title="Moving one row moves every row of the same house (same floor + unit) with it"><input type="checkbox" id="seq-house"${SEQV.house?' checked':''}> Whole house</label>`:''}${seqUndoBtn(pid)}${ROLE==='pm'&&pmImpOk()?'<button class="btn btn-s" id="seq-pmimp" title="Load the Cienapps work-order export — new work orders and updates for your own projects only; preview first">⬆ Upload work orders</button>':''}${can?'<button class="btn btn-s" id="seq-up" title="Load the Cienapps upload file (.xlsx / .xls / .csv) made before the work orders exist: one row per line, waiting for a WO number — preview first">⬆ Upload sheet (before WOs exist)</button>':''}${lsMatCan()?`<button class="btn btn-s" data-matsopen="${escA(pid)}" style="min-height:36px" title="This project's materials — add or change them here">🧱 Materials (${lsMats(pid,'',false).length})</button>`:''}<button class="btn btn-s" id="seq-hist">📜 History</button></div>
+    <div class="seq-top">${seqTitleHTML(pid)}<span style="flex:1"></span>${can&&rows.length?`<label class="seq-all" title="Moving one row moves every row of the same house (same floor + unit) with it"><input type="checkbox" id="seq-house"${SEQV.house?' checked':''}> Whole house</label>`:''}${seqUndoBtn(pid)}${seqStepUndoBtn(pid)}${ROLE==='pm'&&pmImpOk()?'<button class="btn btn-s" id="seq-pmimp" title="Load the Cienapps work-order export — new work orders and updates for your own projects only; preview first">⬆ Upload work orders</button>':''}${can?'<button class="btn btn-s" id="seq-up" title="Load the Cienapps upload file (.xlsx / .xls / .csv) made before the work orders exist: one row per line, waiting for a WO number — preview first">⬆ Upload sheet (before WOs exist)</button>':''}${lsMatCan()?`<button class="btn btn-s" data-matsopen="${escA(pid)}" style="min-height:36px" title="This project's materials — add or change them here">🧱 Materials (${lsMats(pid,'',false).length})</button>`:''}<button class="btn btn-s" id="seq-hist">📜 History</button></div>
     ${can?'':`<div class="seq-ro">👁 Read-only — ${ROLE==='pm'?'this is not one of your projects':'only the project\'s PM, the office or the Production Manager change the sequence'}.</div>`}
     ${can?seqDupHTML(pid)+seqConfirmHTML(pid)+seqAgreeHTML(pid):''}
     ${todo.length?`<div class="seq-start"><button class="btn btn-g" id="seq-start">▶ Start the sequence from today's jobs (${todo.length})</button> <span>Every live work order of this project that isn't shipped, in work-order number order (the numbers they already show). You can reorder them after.</span></div>`:''}
     ${all.length?!rows.length&&!np.length?`<div style="color:var(--t3);padding:8px">All ${all.length} work order${all.length!==1?'s':''} in this sequence ${all.length!==1?'have':'has'} shipped${nShip<all.length?' or '+(all.length!==1?'are':'is')+' on hold':''}.</div>${shL}`:`${can?seqTickBarHTML(pid,rows,tk):''}<table class="lst-tbl seq-tbl${can?' seq-can':''}">${thd}<tbody>${rows.map(tr).join('')}${np.map(npTr).join('')}</tbody></table>${shL}`
       :`<div style="color:var(--t3);padding:8px">${todo.length?'No sequence yet for this project.':can?'No sequence yet — and no live work orders for this project in the planner.':'No sequence yet for this project.'}</div>${np.length?`<table class="lst-tbl seq-tbl seq-nptbl">${thd}<tbody>${np.map(npTr).join('')}</tbody></table>`:''}`}
     <div class="seq-ft"># = project sequence number (shipped and on-hold jobs not counted; grey "not placed yet" = numbered in WO order until the PM places it) · 🔒 = inside the next ${seqFixedDays()} days (build or delivery date)${seqAskOn()?'':' — a reason is needed and the change is logged'} · grey date = no delivery date yet (build date shown)</div>
+    ${can?`<div class="seq-ft">🔢 Tap a job's step (▾) to change it — it follows through every page. ${ROLE==='pm'?'You move your own jobs forward, up to 8 PALLETED; moving back and shipping: the office.':'PMs move their own jobs forward up to 8 PALLETED; the office and Production Manager also move back (warning) and ship.'} ↶ Undo step for 10 minutes.</div>`:''}
   </div>`;
 }
 function seqBind(root,pid,redraw){
@@ -5347,6 +5348,7 @@ function seqBind(root,pid,redraw){
   root.querySelectorAll('[data-seqkeep]').forEach(b=>b.onclick=()=>seqAgreeKeep(pid,b.dataset.seqkeep,redraw));
   root.querySelectorAll('[data-seqold]').forEach(b=>b.onclick=()=>seqWaitDlg(pid,b.dataset.seqold,redraw));
   const ud=root.querySelector('#seq-undo');if(ud)ud.onclick=()=>seqUndo(pid,redraw);
+  const sud=root.querySelector('#seq-stepundo');if(sud)sud.onclick=()=>seqStepUndo(pid,redraw); /*Garry 16 Dec*/
   root.querySelectorAll('[data-seqrqw]').forEach(b=>b.onclick=()=>seqReqWithdraw(b.dataset.seqrqw,redraw)); /*B7*/
   root.querySelectorAll('[data-seqdate]').forEach(b=>b.onclick=()=>seqDateDlg(pid,[b.dataset.seqdate],'set',redraw));
   root.querySelectorAll('[data-seqstep]').forEach(b=>b.onclick=()=>seqStepDlg(pid,b.dataset.seqstep,redraw)); /*Garry 16 Dec: set the step here*/
@@ -5760,6 +5762,37 @@ function seqStepBatch(pid,ids,v,redraw){
   });
 }
 let SEQ_STEP_UNDO=null;
+/* "↶ Undo step" — 10 minutes, this screen only, in memory (as the dates Undo). The planner is read again first; a job whose step
+   changed since is left ("changed since by …"). Puts back the step; the 🚚 tick it caused only while the job is still in To plan
+   (no van / day); the hours it zeroed / worked out only if nobody changed them since; an office ship: the saved ship fields
+   (SHIP_UNDO_K, as Deliveries' ↩ Undo). A ticked-rows batch is one Undo. */
+function seqStepUndoLeft(pid){return SEQ_STEP_UNDO&&SEQ_STEP_UNDO.pid===pid?Math.max(0,SEQ_UNDO_MS-(Date.now()-SEQ_STEP_UNDO.at)):0;}
+function seqStepUndoBtn(pid){const ms=seqStepUndoLeft(pid);return ms&&seqCanEdit(pid)?`<button class="btn btn-s seq-undo" id="seq-stepundo" title="Put back the step of the last step change made on this screen">↶ Undo step (${Math.max(1,Math.ceil(ms/60000))} min)</button>`:'';}
+function seqStepUndo(pid,redraw){
+  const u=SEQ_STEP_UNDO;if(!u||u.pid!==pid||!seqStepUndoLeft(pid)){SEQ_STEP_UNDO=null;toast('Undo is no longer available (10 minutes)');if(redraw)redraw();return;}
+  if(SSTEP_BUSY)return toast('One moment — the last step change is still being saved');
+  const L=u.items.map(i=>i.wo+': '+seqStepNo(i.to)+' → '+seqStepNo(i.from));
+  if(!confirm('Put back the step of the last change?\n\n'+L.slice(0,25).join('\n')+(L.length>25?'\n… and '+(L.length-25)+' more':'')))return;
+  seqStepBy(async by=>{SSTEP_BUSY=true;
+    try{
+      if(!(await freshForImport())){toast('No connection — nothing undone.',true);if(redraw)redraw();return;}
+      let n=0;const since=[],left=[];
+      u.items.forEach(it=>{const o=DB.orders.find(x=>x.wo===it.wo),now=o?String(o.step||'').trim():'';
+        if(!o||now!==it.to||(it.ship&&o.shippedAt!==it.at)){const w=o?aheadWho(o):{};since.push(it.wo+(w.aBy?' (changed since by '+w.aBy+' — not undone)':' (changed since — not undone)'));return;}
+        if(it.ship){seqUnsnap(o,it.snap,SHIP_UNDO_K);logEdit(o,'Step '+it.to+' → '+(it.from||'—')+' (undone on the sequence page — off the 📦 Shipped tab)',by);n++;return;}
+        seqUnsnap(o,it.snap,['step']);logEdit(o,'Step '+it.to+' → '+(it.from||'—')+' (undone on the sequence page)',by);
+        if(it.store&&o.storeAt===it.store)seqUnsnap(o,it.snap,['storeAt']);
+        if(it.tagged&&o.delv){if(!o.delDay&&!o.delVeh&&!dStage(o)&&!o.delDone){seqUnsnap(o,it.snap,['delv','delvOverride']);logEdit(o,'Taken off 🚚 Deliveries (To plan) — the step change that ticked it was undone',by);}
+          else left.push(it.wo+' stays on 🚚 Deliveries — booked on a van since');}
+        if(it.hrs){if(+o.hours===+it.hrs.to.hours&&(o.hoursSrc||'')===(it.hrs.to.hoursSrc||'')){seqUnsnap(o,it.hrs.from,HRS_K);logEdit(o,'Hours '+it.hrs.to.hours+' → '+(it.hrs.from.hours==null?'(none)':it.hrs.from.hours)+' (step undone)',by);}
+          else left.push(it.wo+' hours changed since — left at '+o.hours+'h');}
+        n++;});
+      SEQ_STEP_UNDO=null;if(n)sched();seqStepRedraw(redraw);
+      if(!since.length&&!left.length)return toast(n+' step'+(n!==1?'s':'')+' put back ✓');
+      lsDlg(`<div class="seq-sth">↶ Undo step — ${n} put back</div>${since.length?`<div class="seq-sts">Changed since — left as they are: <b>${since.map(escA).join(', ')}</b></div>`:''}${left.length?`<div class="sd-req">${left.map(escA).join('<br>')}</div>`:''}`,440).classList.add('seq-stdlg');
+    }finally{SSTEP_BUSY=false;}
+  });
+}
 // "3 jobs come off vans, 1 already cut — flagged, 2 cutting lists move, 2 need the Production Manager"
 function seqPreviewLine(rs,t){
   const ok=rs.filter(r=>!r.skipped&&!r.needReq),w=((t&&t.wait)||[]).length,nr=rs.filter(r=>r.needReq).length,pl=(n,a,b)=>n+' '+(n===1?a:b);
