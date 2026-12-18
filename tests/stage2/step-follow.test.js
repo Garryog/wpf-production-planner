@@ -52,7 +52,7 @@ const listFacts = p => p.evaluate(() => Object.fromEntries(lists().map(l => [l.n
 const place = (p, what) => p.evaluate(async what => {
   const app = () => document.getElementById('app');
   const clean = () => document.querySelectorAll('.pod-ovl').forEach(x => x.remove());
-  const badges = root => { const m = {}; root.querySelectorAll('.stp-b').forEach(b => { let prev = b.previousElementSibling, t = null; for (let i = 0; prev && i < 3 && !t; i++, prev = prev.previousElementSibling) t = (prev.textContent || '').match(/WO-[\w-]+|P-\d+/); /* seq branch: a seq-number pill sits between the WO and its step */ if (t) (m[t[0]] = m[t[0]] || new Set()).add((b.title || '').replace('Step in Cienapps: ', '')); }); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, [...v].join('|')])); };
+  const badges = root => { const m = {}; root.querySelectorAll('.stp-b').forEach(b => { let prev = b.previousElementSibling, t = null; for (let i = 0; prev && i < 3 && !t; i++, prev = prev.previousElementSibling) t = (prev.textContent || '').match(/WO-[\w-]+|P-\d+/); /* seq branch: a seq-number pill sits between the WO and its step */ if (t) (m[t[0]] = m[t[0]] || new Set()).add((b.title || '').replace(/^Step(?: in Cienapps)?: /, '').replace(/ · Cienapps: .*$/, '')) /* 16 Dec: tooltip "Step: <planner step>[ · Cienapps: <its step>]" */; }); return Object.fromEntries(Object.entries(m).map(([k, v]) => [k, [...v].join('|')])); };
   const role = async r => { if (ROLE !== r) { localStorage.setItem('wpfPin_' + r, '9000'); setRole(r); } clean(); render(); clean(); await new Promise(z => setTimeout(z, 60)); };
   const out = {};
   if (what === 'office') {

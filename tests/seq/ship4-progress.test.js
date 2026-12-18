@@ -13,7 +13,7 @@ const { H, rec, sleep } = L;
 // Cienapps text in its title; the full card (⋯) keeps the full badge, the LOADED / DISPATCHED line and "⏸ ON HOLD in Cienapps".
 // delInfo reads both: the row's step (from its title, shortened the app's way) and the ⋯ card.
 const DELINFO = `window.__delInfo = wo => { tab = 'd'; delTab = '0'; render(); const row = document.querySelector('.dchip[data-dw="' + wo + '"]'); if (!row) return null;
-  const mini = row.querySelector('.stp-b'), full = mini ? String(mini.title || '').replace(/^Step in Cienapps:\\s*/, '') : '';
+  const mini = row.querySelector('.stp-b'), full = mini ? String(mini.title || '').replace(/^Step:\\s*/, '').replace(/\\s·\\sCienapps:.*$/, '') : '';
   const out = { rowStep: full ? stepShort(full) : '', rowMini: mini ? mini.textContent.trim() : '', rowTitle: row.title || '' };
   const b = row.querySelector('[data-dcard]'); if (b) b.click(); const ov = [...document.querySelectorAll('.pod-ovl')].pop(); const c = ov && ov.querySelector('.dchip');
   out.card = c ? ((c.querySelector('.stp-b') || {}).textContent || '').trim() : '(no ⋯ card)'; out.dstg = c ? ((c.querySelector('.dstg') || {}).textContent || '').trim() : ''; out.hold = !!c && /ON HOLD in Cienapps/.test(c.innerText);

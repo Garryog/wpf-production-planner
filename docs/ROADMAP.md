@@ -826,3 +826,28 @@ work order only. i think this is the best and simplest way".
   upload gets its history line (the Import-tab note counts it); a second failed customer link says which customer was linked.
   Accepted-risk candidate for Garry: two PMs on the SAME project applying within about a second — the last save wins the step
   (see the plan doc).
+
+### Set the step on the Project Sequence page (Garry 16 Dec 2026) — plan docs/PLAN-seq-set-step.md, branch feature/seq-set-step
+Garry: "i would like to be able to update the step in the project sequence page and that step would follow through all the pages".
+His answers (16 Dec):
+- **PMs** — steps up to **8 PALLETED only, on their own projects**; shipping (9 / 10 / 11) stays with the office and the Production Manager.
+- **Backwards** — office and Production Manager only (PMs forward only), **with a warning**.
+- **"Set step" for ticked rows** — yes.
+- **Hours at 7 ASSEMBLY COMPLETE / 8 PALLETED set by hand** — come off the week's capacity straight away, on the Capacity Board and
+  the sequence page, as an import does (hours typed in by hand are kept).
+As built (no Supabase change, nothing new in settings, no new stored fields):
+- The step badge in the sequence row's Progress cell is a button ("5 WORK ORDER PROCESSED ▾", 44 px) for a live planner job, only for
+  someone who may change that project (the project's PM, the office, the Production Manager). Not on waiting rows, "not in the
+  planner", on-hold or shipped rows; shown on "not placed yet" rows. Tap → one big button per step; the ones not allowed are greyed
+  with the reason ("office only — moving back", "office only — shipping"). 12 ON HOLD is never offered.
+- One code path with the Capacity Board's step box (stepSetApply; 9 / 10 / 11 by the office through the board's ship code), so the
+  step follows through every page. History: "Step 5. WORK ORDER PROCESSED → 7. ASSEMBLY COMPLETE (set on the sequence page)" by
+  "NAME (PM)" or the office name; Export Changes lists it (Changes This Session, then "Ahead" with Set by).
+- The planner is read again before the change: changed meanwhile → nothing changed, "WO-x is now at 7 (set by Ann 10:02)"; no
+  connection → "No connection — step not changed."
+- Confirm for a jump of 3+ steps, a change that puts it on 🚚 Deliveries To plan, moving back (office, warning "The next Cienapps
+  import puts Cienapps' step back if Cienapps is further on") and shipping (the board's wording).
+- Hours: at 7 / 8 the import's own rule (0 h, hand-typed hours kept) — on the board's step box too. Moved back below 7 from 7 / 8
+  (office): the import's rule for that step without an Hours column (estimate from value / 1 h); the next import brings Cienapps' hours.
+- "↶ Undo step" at the top for 10 minutes (this screen, memory only). Ticked rows: "🔢 Set step" — forward only, 1–8, confirm
+  listing each WO old → new; skipped rows listed.
