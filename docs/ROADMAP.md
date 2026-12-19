@@ -877,3 +877,8 @@ work order through every page. His answers:
   redraw under a drag); "saving" state with a yellow flash on the moved rows and ▲ ▼ skipping un-numbered rows; a move is retried
   once when only another field changed, refused with "someone changed the order at the same time" when the order changed.
 - **PR B (steps 5–8):** same-location pop-up, drag ticked rows together, header / bottom drop targets. Not built yet.
+- **As built (PR A, Coder 19 Dec):** no Supabase change, nothing new saved. One choice made where the plan said "order-change
+  (move) request": only an open MOVE request holds a row; a leftover DATE request no longer stops it being moved (approving a date
+  request never changes the order). Office / Production Manager are told "approve or refuse it first, or the PM withdraws it".
+  Tests re-pointed to the new rules: seq/ask1-direct, s11-requests, n3-pm-moves, attack1-move, s4-seq-move, ship2-tools,
+  seq3/r3-a-approval (approving / refusing old move requests and the date reason checks kept). New: tests/seq/mv-a-1..4.
