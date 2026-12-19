@@ -1,3 +1,6 @@
+// (Re-pointed 18 Dec, Garry "Move like other jobs": MOVES of 🔒 jobs need no reason / request and make no 'direct' row; only DATE
+// changes keep the 30 Nov rules below. A leftover DATE request no longer stops a move — only an open MOVE request does, see
+// tests/seq/mv-a-1-free.test.js. Stale move: "someone changed the order at the same time".)
 // Tester (30 Nov) — Garry 30 Nov: PMs change fixed-window sequence jobs DIRECTLY (reason asked, logged as a 'direct' row);
 // the B7 request-for-permission flow only with Settings "PMs must ask the Production Manager…" (settings.seqAsk, Admin PIN).
 //  A  tick OFF (old settings with no seqAsk at all): PM ▲ ▼ / Move to # / drag / 📅 Set, Push, Spread inside and outside the
@@ -27,17 +30,15 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     rec('A0 fixture settings have no seqAsk key (old saved data)', !('seqAsk' in S.row.settings));
     const pm = await L.pmDev(browser, S, 'John Burke'); const p = pm.page;
     const w = await p.evaluate(() => ({ on: seqAskOn(), fx: (document.querySelector('tr[data-seqr="QC"] .seq-fx') || {}).title || '', dt: (document.querySelector('[data-seqdate="QC"]') || {}).title || '', ft: (document.querySelector('.seq-ft') || {}).textContent || '' }));
-    rec('A1 wording: 🔒 and 📅 say "a reason is needed and the change is logged"; nothing about the Production Manager', !w.on && /reason is needed and the change is logged/.test(w.fx) && /reason is needed and the change is logged/.test(w.dt) && /reason is needed/.test(w.ft) && !/Production Manager/.test(w.fx + w.dt + w.ft), JSON.stringify(w));
+    rec('A1 wording: 🔒 "date changes need a reason and are logged", 📅 "a reason is needed and the change is logged"; nothing about the Production Manager', !w.on && /date changes need a reason and are logged/.test(w.fx) && /reason is needed and the change is logged/.test(w.dt) && /date changes need a reason/.test(w.ft) && !/Production Manager/.test(w.fx + w.dt + w.ft), JSON.stringify(w));
     // ▲ on QD (WO-2, fixed)
     await L.click(p, '[data-sequp="QD"]'); await sleep(400);
     const why = await L.reasonOpen(p);
-    rec('A2 ▲ on fixed WO-2: asks "Change the order of fixed jobs?" (not "Ask the Production Manager?")', /Change the order of fixed jobs\?/.test(why) && !/Ask the Production Manager/.test(why), why.slice(0, 200));
-    await L.pickWhy(p, 'Customer delay');
+    rec('A2 ▲ on fixed WO-2: no reason box (re-pointed 18 Dec)', !why, why.slice(0, 200));
     let mv = moves(S);
-    rec('A3 … moved at once (seq_move, by John Burke, why Customer delay): WO-2 now #1', mv.length === 1 && mv[0].p_by === 'John Burke' && mv[0].p_why === 'Customer delay' && (await view(p)).startsWith('QD,QC'), JSON.stringify(mv) + ' ' + await view(p));
-    await until(() => byStatus(S, 'direct').length >= 1);
-    let dr = byStatus(S, 'direct');
-    rec('A4 … logged as ONE \'direct\' move row (asked_by John Burke, reason) — nothing \'open\'', dr.length === 1 && dr[0].kind === 'move' && dr[0].asked_by === 'John Burke' && dr[0].why === 'Customer delay' && !byStatus(S, 'open').length, JSON.stringify(L.reqs(S).map(q => [q.status, q.kind, q.asked_by, q.why, q.wos])));
+    rec('A3 … moved at once (seq_move, by John Burke, no reason): WO-2 now #1', mv.length === 1 && mv[0].p_by === 'John Burke' && mv[0].p_why === null && (await view(p)).startsWith('QD,QC'), JSON.stringify(mv) + ' ' + await view(p));
+    await sleep(600);
+    rec('A4 … NO \'direct\' move row, nothing \'open\' (moves are not counted in Late changes)', !L.reqs(S).length, JSON.stringify(L.reqs(S).map(q => [q.status, q.kind, q.asked_by, q.why, q.wos])));
     // ▼ on a NOT fixed row (QG WO-9 due 5 Nov — outside) → no reason, no direct row
     const n0 = L.reqs(S).length;
     await L.click(p, '[data-sequp="QA"]'); await sleep(500);
@@ -45,14 +46,12 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     rec('A5 ▲ on WO-3 (outside the window, jumps only WO-8 — not fixed): no reason asked, no direct row', !w2 && moves(S).length === 2 && L.reqs(S).length === n0, JSON.stringify({ w2: w2.slice(0, 80), n: L.reqs(S).length }));
     // Move to # with a fixed row (QE WO-7 → #1)
     await p.evaluate(() => { window.prompt = () => '1'; document.querySelector('[data-seqto="QE"]').click(); }); await sleep(400);
-    rec('A6 Move to 1 (fixed WO-7): reason asked', /Change the order of fixed jobs/.test(await L.reasonOpen(p)));
-    await L.pickWhy(p, 'Site not ready'); await until(() => byStatus(S, 'direct').length >= 2);
-    rec('A7 … moved (WO-7 #1) and a second direct row', (await view(p)).startsWith('QE') && byStatus(S, 'direct').length === 2, await view(p));
+    rec('A6 Move to 1 (fixed WO-7): no reason asked', !(await L.reasonOpen(p)));
+    rec('A7 … moved (WO-7 #1), still no direct row', (await view(p)).startsWith('QE') && !byStatus(S, 'direct').length, await view(p));
     // drag a fixed row (QC WO-1) onto QA
     await p.dragAndDrop('tr[data-seqr="QC"] .seq-hd', 'tr[data-seqr="QA"]'); await sleep(400);
-    rec('A8 drag fixed WO-1: reason asked', /Change the order of fixed jobs/.test(await L.reasonOpen(p)));
-    await L.pickWhy(p, 'Customer delay'); await until(() => byStatus(S, 'direct').length >= 3);
-    rec('A9 … moved and logged (3 direct rows, 0 open)', byStatus(S, 'direct').length === 3 && !byStatus(S, 'open').length, JSON.stringify(L.reqs(S).map(q => q.status)));
+    rec('A8 drag fixed WO-1: no reason asked', !(await L.reasonOpen(p)));
+    rec('A9 … moved (4 seq_move), no direct / open rows', moves(S).length === 4 && !L.reqs(S).length, JSON.stringify(L.reqs(S).map(q => q.status)));
     // 📅 Set on fixed WO-1 (inside)
     await L.dtGo(p, '[data-seqdate="QC"]');
     await L.dtFill(p, { 'sd-date': '2026-10-30' });
@@ -108,15 +107,13 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     rec('B0 the row still shows "✋ request sent …" with Withdraw', /request sent/.test(rq) && /Withdraw/.test(rq), rq + ' rows: ' + JSON.stringify(await L.seqShown(p)).slice(0, 300) + ' ' + await p.evaluate(() => document.body.innerText.slice(0, 300)));
     const d7 = JSON.stringify([L.job(S, 'WO-7').dueDate, L.job(S, 'WO-7').delivDate || '']);
     await L.click(p, '[data-sequp="QE"]'); await sleep(500);
-    const t1 = await L.toast(p), why1 = await L.reasonOpen(p); if (why1) await L.pickWhy(p, 'Customer delay');
-    rec('B1 ▲ on WO-7 (open request): refused "… withdraw that request first", no reason box, no seq_move', /withdraw that request first/.test(t1) && !why1 && !moves(S).length, t1 + ' | ' + why1.slice(0, 80));
+    const t1 = await L.toast(p), why1 = await L.reasonOpen(p);
+    rec('B1 (re-pointed 18 Dec) ▲ on WO-7 (open DATE request): moved — a date request does not stop a move; no reason box', /Row moved/.test(t1) && !why1 && moves(S).length === 1, t1 + ' | ' + why1.slice(0, 80));
     await p.evaluate(() => { window.prompt = () => '1'; document.querySelector('[data-seqto="QE"]').click(); }); await sleep(500);
-    const why1b = await L.reasonOpen(p); if (why1b) await L.pickWhy(p, 'Customer delay');
-    rec('B2 Move to 1 on WO-7: refused too', !moves(S).length && /withdraw that request first/.test(await L.toast(p)), await L.toast(p));
-    // a NON-fixed row moved ABOVE the requested fixed row (it "jumps" WO-7) — also touches that row's place
+    rec('B2 (re-pointed) Move to 1 on WO-7: moved too', moves(S).length === 2 && !(await L.reasonOpen(p)), await L.toast(p));
+    // a NON-fixed row moved ABOVE the requested fixed row (it "jumps" WO-7)
     await p.evaluate(() => { window.prompt = () => '1'; document.querySelector('[data-seqto="QG"]').click(); }); await sleep(500);
-    const why1c = await L.reasonOpen(p); if (why1c) await L.pickWhy(p, 'Customer delay');
-    rec('B3 Move WO-9 to 1 (jumps over WO-7, which has the open request): refused "withdraw that request first"', !moves(S).length && /withdraw that request first/.test(await L.toast(p)), JSON.stringify(moves(S)) + ' ' + await L.toast(p));
+    rec('B3 (re-pointed) Move WO-9 to 1 (over WO-7, which has the open date request): moved', moves(S).length === 3 && !(await L.reasonOpen(p)), JSON.stringify(moves(S).length) + ' ' + await L.toast(p));
     // 📅 on WO-7 alone
     await L.dtGo(p, '[data-seqdate="QE"]'); await L.dtFill(p, { 'sd-date': '2026-11-02' });
     let dw = await L.dtWhy(p, 'Customer delay');
@@ -138,8 +135,7 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     await p.evaluate(() => { window.confirm = () => true; document.querySelector('[data-seqrqw="R-OLD"]').click(); }); await sleep(800);
     rec('B7 PM withdraws the leftover request', D.find(S.db, 'seq_requests', 'R-OLD').status === 'withdrawn', D.find(S.db, 'seq_requests', 'R-OLD').status);
     await L.click(p, '[data-sequp="QE"]'); await sleep(400);
-    if (await L.reasonOpen(p)) await L.pickWhy(p, 'Customer delay');
-    rec('B8 … then ▲ on WO-7 goes through (direct)', moves(S).length === 1, JSON.stringify(moves(S)));
+    rec('B8 … then ▲ on WO-7 goes through', moves(S).length === 4 && !(await L.reasonOpen(p)), JSON.stringify(moves(S)));
     rec('B no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
     await pm.close();
   }
@@ -171,7 +167,7 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     await L.click(m.page, '[data-sequp="QB"]'); await sleep(500); // Mary's copy of QB is stale (John just moved it): refused, list reloads
     if (await L.reasonOpen(m.page)) await L.pickWhy(m.page, 'Customer delay'); // on her screen it jumps fixed WO-2
     const tm = await L.toast(m.page);
-    rec('C1 order: John ▼ QB lands; Mary\'s ▲ on the same row (stale) is refused "Someone else just changed this list — reloaded" (or her poll had already brought John\'s order)', stale ? /Someone else just changed this list/.test(tm) && moves(S).length === 2 : true, 'stale=' + stale + ' ' + tm);
+    rec('C1 order: John ▼ QB lands; Mary\'s ▲ on the same row (stale) is refused "someone changed the order at the same time" (or her poll had already brought John\'s order)', stale ? /someone changed the order at the same time\. The list is updated — move again/.test(tm) && moves(S).length === 2 : true, 'stale=' + stale + ' ' + tm);
     rec('C2 Mary\'s screen shows John\'s order after the reload', await view(m.page) === L.dbOrder(S).filter(id => id !== 'QZ').join(), await view(m.page) + ' / ' + L.dbOrder(S).join());
     // dates: both 📅 WO-7 (fixed) within seconds — John → 2 Nov, Mary (not reloaded) → 3 Nov
     if (!(await L.dtGo(j.page, '[data-seqdate="QE"]'))) console.log('DEBUG John: no date window — ' + await j.page.evaluate(() => [...document.querySelectorAll('.pod-ovl')].map(o => o.className + ':' + o.innerText.slice(0, 150)).join(' | ') + ' btn=' + !!document.querySelector('[data-seqdate="QE"]') + ' toast=' + (document.getElementById('toast') || {}).textContent));
@@ -194,9 +190,8 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     const pm = await L.pmDev(browser, S, 'John Burke'); const p = pm.page;
     const ck = await L.click(p, '[data-sequp="QD"]'); await sleep(600);
     const why = await L.reasonOpen(p);
-    rec('D1 ▲ on fixed WO-2: "Ask the Production Manager?" — nothing moves until he approves', /Ask the Production Manager\?/.test(why) && /nothing moves until he approves/.test(why), ck + ' | ' + why.slice(0, 200) + ' | toast ' + await L.toast(p) + ' | on=' + await p.evaluate(() => seqAskOn()) + ' ' + JSON.stringify(S.row.settings.seqAsk));
-    await L.pickWhy(p, 'Customer delay');
-    rec('D2 … one OPEN move request, no seq_move, no direct row', !moves(S).length && byStatus(S, 'open').length === 1 && byStatus(S, 'open')[0].kind === 'move' && !byStatus(S, 'direct').length, JSON.stringify(L.reqs(S).map(q => [q.status, q.kind])));
+    rec('D1 (re-pointed 18 Dec) tick ON, ▲ on fixed WO-2: no "Ask the Production Manager?" — moved at once', !why && ck === 'ok' && await p.evaluate(() => seqAskOn()) && moves(S).length === 1 && moves(S)[0].p_why === null, ck + ' | ' + why.slice(0, 200) + ' | toast ' + await L.toast(p));
+    rec('D2 … no request, no direct row', !L.reqs(S).length, JSON.stringify(L.reqs(S).map(q => [q.status, q.kind])));
     const d7 = L.job(S, 'WO-7').dueDate;
     await L.dtGo(p, '[data-seqdate="QE"]'); await L.dtFill(p, { 'sd-date': '2026-11-02' });
     const dw = await L.dtWhy(p, 'Customer delay');
@@ -207,7 +202,7 @@ const view = p => p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].ma
     rec('D5 wording with the tick on: 🔒 "changes need the Production Manager"', /need the Production Manager/.test(w.fx) && !/reason is needed/.test(w.ft), JSON.stringify(w));
     const pr = await L.prodDev(browser, S, 'Pat Prod');
     const tab = await pr.page.evaluate(() => (document.getElementById('prod-strip') || {}).innerText || '');
-    rec('D6 Production Manager: "✋ Requests (2)" tab', /✋ Requests \(2\)/.test(tab), tab);
+    rec('D6 Production Manager: "✋ Requests (1)" tab (the date request only — moves send none)', /✋ Requests \(1\)/.test(tab), tab);
     await pm.close(); await pr.close();
   }
 
