@@ -336,7 +336,7 @@ SQL: new PENDING block "PM sequence & pre-production" in SUPABASE_CHANGES.md, ru
    "already approved by X — nothing done"), then re-run `moveDates` on TODAY's data with `{src:'pmseq', reqId}` (by "PM (approved
    by X)"), then PATCH `applied`. Preview shows "changed since asked" if the job moved meanwhile. A claim with no `applied` after
    2 minutes shows "Approved — not applied yet [Apply now]". Refuse = `answer` required, nothing moves; PM nudged until `seen_at`.
-6. Reorders inside the window (fixed rows among themselves, or a row put above a fixed row) = a 'move' request; outside it
+6. *(DROPPED 18 Dec 2026, Garry: "Move like other jobs" — moves never need a request or reason; see docs/PLAN-seq-moves.md)* Reorders inside the window (fixed rows among themselves, or a row put above a fixed row) = a 'move' request; outside it
    `seq_move` runs at once.
 7. Match hand-over (B10): after `seq_match`, if `row.req_date` ≠ the job's delivery date → steps 2–4 with reason
    {why:'Sequence date', note:'set before the WO existed'}, `requestOnly:true`.
