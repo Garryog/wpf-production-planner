@@ -1,6 +1,7 @@
 // PM sequence step 4 (Coder, B6b): reorder — ▲ ▼, "# Move to…", HTML5 drag on PC, "Whole house" (same floor + unit moves
 // as a block), all through seq_move with the versions this screen read; two PCs at once → 'stale' → reload + message;
-// fixed (🔒) rows: a PM is asked "Ask the Production Manager?" (B7 change request; Cancel = nothing sent), the office moves them with a reason; 📜 History
+// fixed (🔒) rows: (re-pointed 18 Dec, Garry "Move like other jobs") moved like any other row — no reason box, no request, even with
+// Settings seqAsk ON; drops use the top / bottom half of the row (step 2); stale → "someone changed the order at the same time"; 📜 History
 // (who / when / old → new position) read from project_events. PC + 360 px phone; hidden before the SQL and with the
 // switch off. Fake Supabase only. Run: node tests/seq/s4-seq-move.test.js
 const X = require('./fixs.js');
@@ -54,21 +55,25 @@ const { H, rec, sleep } = X;
   rec('Whole house ticked: Move D to 3 moves C + D (same floor + unit) as a block', ord() === 'QA,QB,QC,QD,QF,QE' && JSON.stringify(mv2.args.p_ids) === '["QC","QD"]' && mv2.args.p_after === 'QB', ord() + ' ' + JSON.stringify(mv2.args));
   await pc1.page.evaluate(() => { const w = document.getElementById('seq-house'); w.checked = false; w.onchange(); });
   // HTML5 drag on PC: E dropped onto F (E moves up to F's place)
-  await pc1.page.dragAndDrop('tr[data-seqr="QE"] .seq-hd', 'tr[data-seqr="QF"]'); await sleep(700);
-  rec('PC drag: E dropped on F → A,B,C,D,E,F', ord() === 'QA,QB,QC,QD,QE,QF' && await view(pc1.page) === 'QA,QB,QC,QD,QE,QF', ord() + ' / ' + await view(pc1.page));
-  await pc1.page.dragAndDrop('tr[data-seqr="QC"] .seq-hd', 'tr[data-seqr="QE"]'); await sleep(700);
-  rec('PC drag down: C dropped on E → A,B,D,E,C,F', ord() === 'QA,QB,QD,QE,QC,QF', ord());
-  // a fixed row: the PM is told to ask, nothing moves
+  const dropAt = async (p, src, dst, side) => { const b = await p.locator(dst).boundingBox(); await p.dragAndDrop(src, dst, { targetPosition: { x: Math.min(40, b.width / 2), y: side === 'above' ? 3 : b.height - 3 } }); };
+  await dropAt(pc1.page, 'tr[data-seqr="QE"] .seq-hd', 'tr[data-seqr="QF"]', 'above'); await sleep(700);
+  rec('PC drag: E dropped on the top half of F → A,B,C,D,E,F', ord() === 'QA,QB,QC,QD,QE,QF' && await view(pc1.page) === 'QA,QB,QC,QD,QE,QF', ord() + ' / ' + await view(pc1.page));
+  await dropAt(pc1.page, 'tr[data-seqr="QC"] .seq-hd', 'tr[data-seqr="QE"]', 'below'); await sleep(700);
+  rec('PC drag down: C dropped on the bottom half of E → A,B,D,E,C,F', ord() === 'QA,QB,QD,QE,QC,QF', ord());
+  // (re-pointed 18 Dec) a fixed row moves like any other — no "Ask the Production Manager?" even with Settings seqAsk ON
   const nMoves = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length;
-  // B7: the PM is asked whether to send a change request; Cancel = nothing sent (helper: read the dialog, then cancel it)
-  const askX = p => p.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const t = o ? o.innerText : 'no dialog'; if (o) o.querySelector('#pod-x').click(); return t; });
-  await pc1.page.evaluate(() => document.querySelector('[data-seqdn="QA"]').click()); await sleep(300);
-  const tf = await askX(pc1.page);
-  rec('PM on a 🔒 fixed row: "Ask the Production Manager?" (B7); Cancel → nothing sent', /Ask the Production Manager\?/.test(tf) && (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === nMoves && !S.db.t.seq_requests.length && ord() === 'QA,QB,QD,QE,QC,QF', tf);
-  await pc1.page.dragAndDrop('tr[data-seqr="QB"] .seq-hd', 'tr[data-seqr="QD"]'); await sleep(400); await askX(pc1.page);
-  rec('PM dragging a fixed row: asked the same way, nothing moves', (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === nMoves && ord() === 'QA,QB,QD,QE,QC,QF', ord());
-  await pc1.page.evaluate(() => { window.__prompt = '1'; document.querySelector('[data-seqto="QF"]').click(); }); await sleep(400);
-  rec('PM putting a FREE row above 🔒 fixed rows: asked "Ask the Production Manager?", Cancel → nothing sent', /Ask the Production Manager\?[\s\S]*above/.test(await askX(pc1.page)) && (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === nMoves && ord() === 'QA,QB,QD,QE,QC,QF', ord());
+  const dlg = p => p.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const t = o ? o.innerText : ''; if (o) o.querySelector('#pod-x').click(); return t; });
+  await pc1.page.evaluate(() => document.querySelector('[data-seqdn="QA"]').click()); await sleep(600);
+  const tf = await dlg(pc1.page); const lmA = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').pop();
+  rec('PM ▼ on a 🔒 fixed row (seqAsk ON): moved at once, no dialog, no request, p_why null', !tf && ord() === 'QB,QA,QD,QE,QC,QF' && !S.db.t.seq_requests.length && lmA.args.p_why === null && (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === nMoves + 1, tf + ' ' + ord());
+  await dropAt(pc1.page, 'tr[data-seqr="QB"] .seq-hd', 'tr[data-seqr="QD"]', 'below'); await sleep(700);
+  rec('PM dragging a fixed row below D: moved, no dialog, no request', !(await dlg(pc1.page)) && ord() === 'QA,QD,QB,QE,QC,QF' && !S.db.t.seq_requests.length, ord());
+  await pc1.page.evaluate(() => { window.__prompt = '1'; document.querySelector('[data-seqto="QF"]').click(); }); await sleep(700);
+  rec('PM putting a FREE row above 🔒 fixed rows (Move to 1): moved, no dialog, no request', !(await dlg(pc1.page)) && ord() === 'QF,QA,QD,QB,QE,QC' && !S.db.t.seq_requests.length, ord());
+  // put the order back as it was (another PC), so the checks below keep their orders
+  X.DS.RPC.seq_move(S.db, { p_ids: ['QF'], p_after: 'QC', p_expect: null, p_by: 'Reset' }); X.DS.RPC.seq_move(S.db, { p_ids: ['QB'], p_after: 'QA', p_expect: null, p_by: 'Reset' });
+  await pc1.page.evaluate(async () => { await seqFresh('P1'); render(); }); await sleep(200);
+  rec('(set-up) order put back: A,B,D,E,C,F', ord() === 'QA,QB,QD,QE,QC,QF' && await view(pc1.page) === ord(), ord());
 
   // ---- two PCs: the office window is open on the same list; the PM moves; the office's move is refused as stale
   const pc2 = await X.dev(browser, S, 'office');
@@ -80,30 +85,24 @@ const { H, rec, sleep } = X;
   const st = await pc2.page.evaluate(() => ({ t: (document.getElementById('toast') || {}).textContent || '', v: [...document.querySelectorAll('.seq-ovl tr.seq-r')].map(tr => tr.dataset.seqr).join(',') }));
   const last = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').pop();
   rec('office (stale screen) ▼: refused, nothing changed in the database', last.args.p_ids[0] === 'QD' && ord() === 'QA,QB,QF,QD,QE,QC', ord());
-  rec('office told "someone else just changed this list — reloaded" and shows the new order', /someone else just changed this list — reloaded/i.test(st.t) && st.v === ord(), JSON.stringify(st));
+  rec('office told "someone changed the order at the same time … move again" and shows the new order', /someone changed the order at the same time\. The list is updated — move again/.test(st.t) && st.v === ord(), JSON.stringify(st));
   // the same race at the very last moment (another PC's move lands just before this one)
   S.beforeRpc = (fn) => { if (fn === 'seq_move') { S.beforeRpc = null; X.DS.RPC.seq_move(S.db, { p_ids: ['QE'], p_after: null, p_expect: null, p_by: 'Other PC' }); } };
   await pc2.page.evaluate(() => document.querySelector('.seq-ovl [data-seqdn="QD"]').click()); await sleep(700);
   const st2 = await pc2.page.evaluate(() => ({ t: (document.getElementById('toast') || {}).textContent || '', v: [...document.querySelectorAll('.seq-ovl tr.seq-r')].map(tr => tr.dataset.seqr).join(',') }));
-  rec('another PC moves a split second earlier: stale, reloaded, screen = database', /reloaded/.test(st2.t) && st2.v === ord() && ord() === 'QE,QA,QB,QF,QD,QC', JSON.stringify(st2) + ' ' + ord());
-  // office moves a fixed row: reason asked, logged with it
-  await pc2.page.evaluate(() => document.querySelector('.seq-ovl [data-seqdn="QB"]').click()); await sleep(300);
+  rec('another PC moves a split second earlier: stale, refused (order changed), screen = database', /The list is updated — move again/.test(st2.t) && st2.v === ord() && ord() === 'QE,QA,QB,QF,QD,QC', JSON.stringify(st2) + ' ' + ord());
+  // (re-pointed 18 Dec) the office moves a fixed row: no reason asked, moved at once, history has the move (no reason)
+  await pc2.page.evaluate(() => document.querySelector('.seq-ovl [data-seqdn="QB"]').click()); await sleep(700);
   const rs = await pc2.page.evaluate(() => [...document.querySelectorAll('[data-why]')].map(b => b.dataset.why));
-  rec('office on a 🔒 fixed row: reason asked (date reasons)', rs.includes('Site not ready') && rs.includes('Other'), JSON.stringify(rs));
-  await pc2.page.evaluate(() => document.querySelector('[data-why="Site not ready"]').click()); await sleep(700);
+  rec('office on a 🔒 fixed row: no reason asked', !rs.length, JSON.stringify(rs));
   const lm = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').pop();
   const he = S.db.t.project_events.filter(e => e.act === 'move' && e.entity_id === 'QB').pop();
-  rec('fixed row moved by the office with the reason; history keeps the reason', ord() === 'QE,QA,QF,QB,QD,QC' && lm.args.p_why === 'Site not ready' && he && he.new.why === 'Site not ready' && he.by === 'Op', ord() + ' ' + JSON.stringify(he));
-  // cancel the reason = nothing moves
-  const nm2 = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length;
-  await pc2.page.evaluate(() => document.querySelector('.seq-ovl [data-sequp="QB"]').click()); await sleep(300);
-  await pc2.page.evaluate(() => document.querySelector('.pod-ovl:last-of-type #pod-x').click()); await sleep(300);
-  rec('reason cancelled: nothing moves', (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === nm2 && ord() === 'QE,QA,QF,QB,QD,QC', ord());
+  rec('fixed row moved by the office; history logs it (by Op, no reason)', ord() === 'QE,QA,QF,QB,QD,QC' && lm.args.p_why === null && he && !he.new.why && he.by === 'Op', ord() + ' ' + JSON.stringify(he));
   // 📜 History
   S.db.t.project_events.push({ id: S.db.seq.project_events++, project_id: 'P1', entity: 'seq', entity_id: 'QE', act: 'move', old: { pos: 9 }, new: { pos: 8, why: '<b>x</b>' }, by: '<img src=x onerror="window.__h=1">', at: new Date(Date.now() + 60000).toISOString() });
   await pc1.page.evaluate(() => { render(); document.getElementById('seq-hist').click(); }); await sleep(600);
   const hi = await pc1.page.evaluate(() => { const b = document.getElementById('seq-hb'); return { t: b.innerText, img: !!b.querySelector('img'), bold: !!b.querySelector('td b'), h: window.__h }; });
-  rec('History: who / what / old → new position', /John Burke/.test(hi.t) && /Moved/.test(hi.t) && /#5 → #4/.test(hi.t) && /Site not ready/.test(hi.t) && /Added/.test(hi.t), hi.t.slice(0, 300));
+  rec('History: who / what / old → new position', /John Burke/.test(hi.t) && /Moved/.test(hi.t) && /#5 → #4/.test(hi.t) && /Op/.test(hi.t) && /Added/.test(hi.t), hi.t.slice(0, 300));
   rec('History escapes names and reasons', !hi.img && !hi.bold && hi.h === undefined && /<img/.test(hi.t), JSON.stringify({ img: hi.img, bold: hi.bold }));
   rec('History read from project_events (entity seq) only when opened', S.log.filter(x => /project_events/.test(x)).every(x => /entity=eq\.seq/.test(x)) && S.log.some(x => /GET \/project_events/.test(x)));
   await pc1.page.evaluate(() => document.querySelectorAll('.pod-ovl').forEach(x => x.remove()));
@@ -126,8 +125,8 @@ const { H, rec, sleep } = X;
   await ph.page.click('[data-seqdn="QD"]'); await sleep(700);
   rec('phone: ▼ on D moves it down one', ord() === 'QE,QA,QF,QB,QC,QD', ord());
   await ph.page.evaluate(() => { const w = document.getElementById('seq-house'); w.checked = true; w.onchange(); window.__prompt = '1'; }); await ph.page.click('[data-seqto="QD"]'); await sleep(700);
-  const phAsk = await ph.page.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const t = o ? o.innerText : 'no dialog'; if (o) o.querySelector('#pod-x').click(); return t; });
-  rec('phone: Whole house + Move to 1 above 🔒 fixed rows → "Ask the Production Manager?" (Cancel), nothing moves', ord() === 'QE,QA,QF,QB,QC,QD' && /Ask the Production Manager\?/.test(phAsk), ord() + ' ' + phAsk);
+  const phAsk = await ph.page.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const t = o ? o.innerText : ''; if (o) o.querySelector('#pod-x').click(); return t; });
+  rec('phone: Whole house + Move to 1 above 🔒 fixed rows → C + D moved to the top, no dialog (re-pointed 18 Dec)', ord() === 'QC,QD,QE,QA,QF,QB' && !phAsk, ord() + ' ' + phAsk);
   const sc2 = await X.noScroll(ph.page);
   rec('phone: still no sideways scroll after moving', sc2.sw <= sc2.cw + 1, JSON.stringify(sc2));
   await ph.page.evaluate(() => document.getElementById('seq-hist').click()); await sleep(500);
