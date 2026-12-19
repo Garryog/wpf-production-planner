@@ -1808,12 +1808,12 @@ function toastPaint(t,m,st){
   t.classList.toggle('scr',l.scrollHeight>l.clientHeight+1);
   l.scrollTop=l.lastChild?l.lastChild.offsetTop:0; // again: on short screens the ▲/▼ layout narrows the text
 }
-function toast(m,stick){
+function toast(m,stick,ms){ // ms: how long a plain (not sticky) message stays — default 2.5 s
   const t=document.getElementById('toast');clearTimeout(t._x);
   if(!t._on){t._on=1;t.addEventListener('click',()=>{if(!(t._stick&&t._stick.length))return;t._stick=null;t.classList.remove('show','stick');});}
   if(stick){t._stick=(t._stick||[]).concat(String(m)).slice(-TOAST_N);toastPaint(t,t._stick,true);return;}
   toastPaint(t,m,false);
-  t._x=setTimeout(()=>{if(t._stick&&t._stick.length)toastPaint(t,t._stick,true);else t.classList.remove('show');},2500);
+  t._x=setTimeout(()=>{if(t._stick&&t._stick.length)toastPaint(t,t._stick,true);else t.classList.remove('show');},ms>0?ms:2500);
 }
 function fmt(s){if(!s)return'—';return new Date(s).toLocaleDateString('en-IE',{day:'numeric',month:'short',year:'2-digit'});}
 function getMonday(d){
@@ -5440,7 +5440,7 @@ function seqMoveReq(pid,id,how,redraw){
     'direct' row (Late changes counts DATE changes only). seq_move still logs every move in the History.
     A row in a leftover OPEN order-change request is not moved (any role): approving that old request later would undo this move.*/
   const bz=ids.map(seqReqMoveOf).find(Boolean);
-  if(bz)return toast('✋ Not moved — already waiting for the Production Manager ('+seqReqSum(bz)+') — '+(ROLE==='pm'?'withdraw that request first':'approve or refuse it first, or the PM withdraws it'),true);
+  if(bz)return toast('✋ Not moved — already waiting for the Production Manager ('+seqReqSum(bz)+') — '+(ROLE==='pm'?'withdraw that request first':'approve or refuse it first, or the PM withdraws it'),false,6000);
   const after=k===0?null:rest[k-1].id;
   return seqMoveDo(pid,ids,after,null,k+1,redraw,how.np?'#'+how.np+' is not placed yet — ':'');
 }
@@ -5451,18 +5451,26 @@ function seqSavingDom(pid){document.querySelectorAll('.seq-pg-wrap').forEach(w=>
   w.querySelectorAll('tr[data-seqr][draggable]').forEach(tr=>tr.removeAttribute('draggable'));});}
 // the moved row is scrolled into view only when it is off screen ('nearest' does nothing when it is already in view)
 function seqFlashSee(ids){const el=ids.map(x=>document.querySelector('tr[data-seqr="'+CSS.escape(x)+'"]')).find(Boolean);if(el&&el.scrollIntoView)el.scrollIntoView({block:'nearest'});}
+/*(18 Dec, step 4) "stale" only because another field of a moved row / the anchor changed (a date, a match, a step …): the order
+  is the same, so the move is tried ONCE more with the fresh versions. The ORDER changed meanwhile → refused, the list redrawn.*/
+const SEQ_MV_STALE='Not moved — someone changed the order at the same time. The list is updated — move again.';
 async function seqMoveDo(pid,ids,after,why,to,redraw,pre){ // → true when the database moved it; pre = words in front of the toast (L2)
-  let moved=false;const exp=ids.map(x=>+((LST.sq.get(x)||{}).version)||1),av=after?(+((LST.sq.get(after)||{}).version)||1):null;SEQ_DLG.busy=true;
+  let moved=false;SEQ_DLG.busy=true;
   SEQV.saving=pid;seqSavingDom(pid); // (step 3) greyed while saving — the table as drawn now, and any redraw meanwhile (seqPageHTML)
+  const ord0=seqRows(pid).map(r=>r.id).join(),ver=x=>+((LST.sq.get(x)||{}).version)||1,live=x=>{const r=LST.sq.get(x);return !!r&&r.state!=='removed'&&r.project_id===pid;};
   const at=()=>{const M=seqNoMap(),x=ids.map(i=>M.row.get(i)).find(v=>v&&v.n);return x?'#'+x.n:'';}; // round 2 M2: the # shown, as the database has it now
-  try{const r=await lsRpc('seq_move',{p_ids:ids,p_after:after,p_expect:exp,p_after_ver:av,p_by:lqBy(''),p_why:why||null}); // the anchor's version too: another PC moving it = stale
-    await seqFresh(pid);
+  try{let r=null;
+    for(let t=0;t<2;t++){
+      r=await lsRpc('seq_move',{p_ids:ids,p_after:after,p_expect:ids.map(ver),p_after_ver:after?ver(after):null,p_by:lqBy(''),p_why:why||null}); // the anchor's version too: another PC moving it = stale
+      await seqFresh(pid);
+      if(!(r&&r.err==='stale')||t)break;
+      if(seqRows(pid).map(x=>x.id).join()!==ord0||!ids.every(live)||(after&&!live(after)))break;} // the order itself changed: refuse
     if(r&&r.ok){SEQV.flash={pid,ids:ids.slice(),at:Date.now()};const n=at();toast((pre||'')+(pre?'moved to the bottom of the placed rows'+(n?' ('+n+')':''):(ids.length>1?ids.length+' rows':'Row')+' moved'+(n?' to '+n:''))+(why?' — '+why:''));moved=true;}
-    else if(r&&r.err==='stale')toast('Someone else just changed this list — reloaded. Check it and move again.',true);
-    else toast('Not moved — '+((r&&r.err)||'no answer'),true);
+    else if(r&&r.err==='stale')toast(SEQ_MV_STALE,false,6000); // one message at a time, closes by itself
+    else toast('Not moved — '+((r&&r.err)||'no answer'),false,6000);
   }catch(e){
     let fresh=false;try{await seqFresh(pid);fresh=true;}catch(e2){}
-    if(e&&e.status){toast('Not moved — '+e.message,true);} // the database answered: it refused
+    if(e&&e.status){toast('Not moved — '+e.message,false,6000);} // the database answered: it refused
     else{ // no answer (network): it may have landed — look at the list as the database has it now
       const rs=seqRows(pid),i=rs.findIndex(r=>r.id===ids[0]),inPlace=fresh&&i>=0&&ids.every((x,j)=>rs[i+j]&&rs[i+j].id===x)&&(after?(i>0&&rs[i-1].id===after):i===0);
       if(inPlace)SEQV.flash={pid,ids:ids.slice(),at:Date.now()};toast(inPlace?'Moved'+(at()?' ('+at()+')':''):'Not sure it saved — check the list',!inPlace);moved=inPlace;}
