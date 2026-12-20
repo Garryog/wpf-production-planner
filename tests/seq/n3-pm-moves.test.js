@@ -92,20 +92,20 @@ async function open(browser, S, role) {
   await p.evaluate(() => { const o = DB.orders.find(o => o.wo === 'WO-C'); o.dueDate = '2026-10-24'; render(); }); await sleep(300);
   await p.evaluate(() => { window.__prompt = '1'; document.querySelector('[data-seqto="RC"]').click(); }); await sleep(500);
   const req = await p.evaluate(async () => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); const t = o ? o.innerText : ''; const b = o && o.querySelector('[data-why], .why-b, button[data-r]'); return { t: t.slice(0, 400), btns: o ? [...o.querySelectorAll('button')].map(b => b.textContent).slice(0, 8) : [] }; });
-  rec('PM Move to 1 on fixed C (#3) → "Ask the Production Manager?" says "from #3 to #1" (the number shown, not raw #5)', /Ask the Production Manager/.test(req.t) && /from #3 to #1\b/.test(req.t), JSON.stringify(req));
+  // (re-pointed 18 Dec, Garry "Move like other jobs") no request / reason for a move, even with the tick on; the toast uses the # shown
+  rec('PM Move to 1 on fixed C (#3), tick ON → moved at once, no dialog, no request; toast "Row moved to #1" (the number shown)', !req.t && /Row moved to #1\b/.test(await p.evaluate(() => document.getElementById('toast').textContent)) && dbOrder(S)[0] === 'C' && !(S.db.t.seq_requests || []).length, JSON.stringify(req) + ' ' + dbOrder(S).join());
   rec('pm: no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
   await t.close();
   // ---- round 3: tick OFF (default) — the same move is made by the PM himself: a reason is asked, wording uses the # shown
   S = server(); t = await open(browser, S, 'pm'); p = t.page;
   await p.evaluate(() => { const o = DB.orders.find(o => o.wo === 'WO-C'); o.dueDate = '2026-10-24'; render(); }); await sleep(300);
   await p.evaluate(() => { window.__prompt = '1'; document.querySelector('[data-seqto="RC"]').click(); }); await sleep(500);
-  const dir = await whyTxt(p);
-  rec('[seqAsk off] PM Move to 1 on fixed C: a reason is asked, no "Ask the Production Manager"', /Why/.test(dir) && !/Ask the Production Manager/.test(dir), dir);
-  rec('[seqAsk off, round 4 9ec3e15] the direct-change reason box shows the move line "WO-C from #3 to #1"', /WO-C from #3 to #1\b/.test(dir), dir.slice(0, 300));
-  await answer(p); await sleep(900);
+  const dir = await p.evaluate(() => { const o = [...document.querySelectorAll('.pod-ovl')].pop(); return o ? o.innerText : ''; });
+  rec('[seqAsk off] (re-pointed 18 Dec) PM Move to 1 on fixed C: no reason box', !dir, dir);
+  await sleep(600);
   L = await look(p);
   const rq = S.db.t.seq_requests || [];
-  rec('[seqAsk off] … made at once: WO-C shows #1; logged as ONE "direct" record (not open), its line "WO-C from #3 to #1", reason kept', L[0] === 'WO-C=1' && rq.length === 1 && rq[0].status === 'direct' && rq[0].preview.line === 'WO-C from #3 to #1' && rq[0].why === 'Production', JSON.stringify([L, rq]).slice(0, 600));
+  rec('[seqAsk off] … made at once: WO-C shows #1; NO "direct" record (moves are not counted in Late changes)', L[0] === 'WO-C=1' && !rq.length, JSON.stringify([L, rq]).slice(0, 600));
   rec('pm (off): no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
   await t.close();
   await browser.close(); X.finish();

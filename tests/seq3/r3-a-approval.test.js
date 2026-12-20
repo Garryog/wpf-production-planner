@@ -1,3 +1,5 @@
+// (Re-pointed 18 Dec, Garry "Move like other jobs": MOVES of 🔒 rows need no reason and write no 'direct' row — A/B after the
+// decision, C and D now check that; approving / refusing OLD move requests (A/B) and the date reason (D) are unchanged.)
 // Tester round 3 (11 Dec) — "drop the approval for now" (settings.seqAsk, missing = OFF). Gaps not in ask1-direct:
 //  A  leftover OPEN request (tick off): Production Manager REFUSES → tab gone, the PM can then change WO-7 directly
 //  B  leftover OPEN request: Production Manager APPROVES → applied, tab gone, then direct works
@@ -39,7 +41,7 @@ const PARENT = (() => { try { return require('child_process').execSync('git show
     await L.click(p, target); await sleep(600);
     const t1 = await L.toast(p), why = await L.reasonOpen(p);
     if (why) await L.pickWhy(p, 'Production');
-    rec(how + ': afterwards the PM changes WO-7 directly (reason asked, moved, logged direct)', !/withdraw that request first/.test(t1) && /Change the order of fixed jobs/.test(why) && moves(S).length === n0 + 1 && byStatus(S, 'direct').length === 1, t1 + ' | ' + why.slice(0, 80) + ' | ' + JSON.stringify(L.reqs(S).map(x => x.status)));
+    rec(how + ': afterwards the PM moves WO-7 directly (no reason, moved, no direct row)', !/withdraw that request first/.test(t1) && !why && moves(S).length === n0 + 1 && !byStatus(S, 'direct').length, t1 + ' | ' + why.slice(0, 80) + ' | ' + JSON.stringify(L.reqs(S).map(x => x.status)));
     rec(how + ': no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
     await pm.close();
   }
@@ -54,8 +56,8 @@ const PARENT = (() => { try { return require('child_process').execSync('git show
     const why = await L.reasonOpen(p);
     if (why) await L.pickWhy(p, 'Site not ready');
     const mv = moves(S);
-    rec(role + ': ▲ on fixed WO-2: reason asked, no "Ask the Production Manager", moved', /Change the order of fixed jobs|Why/.test(why) && !/Ask the Production Manager/.test(why) && mv.length === 1 && mv[0].p_why === 'Site not ready', why.slice(0, 120) + ' ' + JSON.stringify(mv));
-    rec(role + ': logged as ONE direct move (Late changes), nothing open', byStatus(S, 'direct').length === 1 && !byStatus(S, 'open').length, JSON.stringify(L.reqs(S).map(x => [x.status, x.kind, x.asked_by])));
+    rec(role + ': ▲ on fixed WO-2: no reason box, moved (p_why null)', !why && mv.length === 1 && mv[0].p_why === null, why.slice(0, 120) + ' ' + JSON.stringify(mv));
+    rec(role + ': no direct move row (moves are not counted in Late changes), nothing open', !L.reqs(S).length, JSON.stringify(L.reqs(S).map(x => [x.status, x.kind, x.asked_by])));
     rec(role + ': no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
     await t.close();
   }
@@ -64,16 +66,10 @@ const PARENT = (() => { try { return require('child_process').execSync('git show
   {
     const S = L.setup();
     const pm = await L.pmDev(browser, S, 'John Burke'); const p = pm.page;
-    for (const ans of ['', '   ', null]) {
-      await p.evaluate(a => { window.prompt = () => a; }, ans);
-      await L.click(p, '[data-sequp="QD"]'); await sleep(500);
-      const why = await L.reasonOpen(p);
-      await p.evaluate(() => { const b = [...document.querySelectorAll('.pod-ovl [data-why]')].find(x => x.dataset.why === 'Other'); if (b) b.click(); }); await sleep(600);
-      const still = await L.reasonOpen(p);
-      rec('Other with ' + JSON.stringify(ans) + ': refused (dialog stays, nothing moved, nothing logged)', !!why && !!still && !moves(S).length && !L.reqs(S).length, JSON.stringify([!!why, !!still, moves(S).length, L.reqs(S).length]));
-      await p.evaluate(() => { const b = document.querySelector('.pod-ovl #pod-x'); if (b) b.click(); }); await sleep(300);
-    }
-    rec('Cancel: nothing moved / logged', !moves(S).length && !L.reqs(S).length, JSON.stringify(moves(S)));
+    // (re-pointed 18 Dec) a move has no reason box any more — the "Other with nothing" checks apply to the date window below
+    await L.click(p, '[data-sequp="QD"]'); await sleep(700);
+    const why = await L.reasonOpen(p);
+    rec('▲ on fixed WO-2: no reason box, moved, nothing logged', !why && moves(S).length === 1 && !L.reqs(S).length, JSON.stringify([why.slice(0, 80), moves(S).length, L.reqs(S).length]));
     // date window: Save stays off until a reason is picked
     await L.dtGo(p, '[data-seqdate="QD"]'); await L.dtFill(p, { 'sd-date': '2026-10-30' });
     const ok0 = await p.evaluate(() => !document.querySelector('.seq-dtdlg #sd-ok').disabled);

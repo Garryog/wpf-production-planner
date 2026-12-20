@@ -150,7 +150,7 @@ Rules: rank by the leading number. "Shipped" = step 9 only (left the factory →
 - B4 Project materials editable/addable from the PM view and office/planning views; saw, stores, drivers read-only.
 - B5 Each project has an assigned Project Manager (managed PM list in Settings; until Stage 4 logins a PM picks his name once per phone). PM view shows only his projects by default (toggle "all projects"); Production Manager and office see all; unassigned projects listed for the office to assign.
 - B6 PM sequence table per project: ONE ROW PER WORK ORDER (kitchen, utility, quartz, robes separate) in required order, each with its required date (the job's delivery date from Job A). Reorder by drag and move up/down/to position, PC and phone; edit dates there with Job A's reason/history/knock-on rules incl. group moves. New WOs from an import land at the bottom flagged "new — place in sequence". Full reorder history.
-- B7 Rolling two-week FIXED window: jobs due in the next 14 days are fixed; a PM sends a CHANGE REQUEST with a reason, the Production Manager approves (applies with all Job A rules) or refuses (PM notified); logged and counted on the delivery scorecard. Outside the window the PM changes freely. Office/Production Manager can change inside it (logged, reason required).
+- B7 *(changed 18 Dec 2026: ORDER changes (moves) inside the window no longer need a request or a reason — DATE changes only; see "18–19 Dec 2026 — Project sequence moves")* Rolling two-week FIXED window: jobs due in the next 14 days are fixed; a PM sends a CHANGE REQUEST with a reason, the Production Manager approves (applies with all Job A rules) or refuses (PM notified); logged and counted on the delivery scorecard. Outside the window the PM changes freely. Office/Production Manager can change inside it (logged, reason required).
 - B8 CNC view (later): START LINKED, PHASE OUT LATER — first read Johnny's sheet (CNC Schedule 2025.xlsm) and use sequence + dates only for priority and "out of step" flags; later the planner builds the CNC plan (colour-first ±2 days, cut-by = due − 7, 30 sheets/machine/day less colour changes, carry-over). Frozen-window jobs must not be re-ordered by the auto-plan.
 - B9 (17:42) Johnny's PRE-PRODUCTION POOL: one ordered pool of WOs from all PMs' sequences due within at least the next 3 weeks (Settings, default 3, min 3), ordered by due date then PM sequence; own "Pre-production" role/PIN; columns WO, project, PM, floor/unit, title, due, cut-by, sheets, material, spec status, list status, fixed badge, moved-N×, PROCESSED tick (= Cienapps 5. WORK ORDER PROCESSED; who/when; in Export Changes if Cienapps behind); his own order without changing the PMs'; amber/red/out-of-step flags; filters; "changed since you last looked"; phone and PC; "no WO yet" rows included; designed for the CNC view and automatic sheet reading later.
 - B10 (17:45) Cienapps UPLOAD FILE → sequence table: PM uploads the same 27-column file (header may be missing); one row per line "waiting for WO number" (children info only); added in file order at the bottom or a chosen position; DUPLICATES (project+floor+unit+product+name) SKIPPED and listed — never add the same work twice; preview before save; import WOs matched by project + floor + unit + product/name; a confident single match takes the row over, otherwise the PM confirms with one tap (never guessed); waiting rows older than N weeks (Settings, 3) flagged "not in Cienapps yet?".
@@ -540,7 +540,7 @@ out is further on."
 - **Change requests are switched off by a Settings tick**, default **OFF**: Settings → "PM sequence & pre-production" → "PMs must
   ask the Production Manager to change jobs inside the fixed window" (Admin PIN; saved as `settings.seqAsk`; missing = off).
   Tick it later to bring the B7 requests back exactly as built.
-- Off: a PM moves / re-dates a 🔒 fixed job himself, like the office — a reason is needed and the change is logged as a
+- *(changed 18 Dec 2026: re-dates only — moves of 🔒 jobs need no reason and are not logged as "direct"; see "18–19 Dec 2026 — Project sequence moves")* Off: a PM moves / re-dates a 🔒 fixed job himself, like the office — a reason is needed and the change is logged as a
   "direct" row (counted in the scorecard "Late changes"). Undo inside the window is logged the same way.
 - Leftover requests: a job still in an open request is not changed directly — "Waiting for the Production Manager — withdraw that
   request first". The Production Manager's "✋ Requests" tab stays only while requests are on or a leftover is still open / not
@@ -757,7 +757,7 @@ Decisions as built:
   **"label enough"** · PM approval: **"drop the approval for now. will bring back later"** · older pull requests: **"ok close. need
   the features from them in new pull request"**. Built (round 3, docs/PLAN-seq-number-everywhere.md "Round 3"):
   - This branch now sits on PR #29 (main + Saw/Stores only when on a van or sent); the number shows on #29's cards and prints.
-  - PR #22 merged in: PMs change the sequence and dates directly, also inside the 🔒 window — a reason is asked and the change is
+  - *(changed 18 Dec 2026: the reason / log is now for DATE changes only — moves need none; see "18–19 Dec 2026 — Project sequence moves")* PR #22 merged in: PMs change the sequence and dates directly, also inside the 🔒 window — a reason is asked and the change is
     logged; Settings tick "PMs must ask the Production Manager to change jobs inside the fixed window" (Admin PIN, **OFF**) brings
     the requests back later. Progress = real planner step + Deliveries status + list status; floor / unit / title from the job;
     Build shows the board week. #22's own renumbering dropped (one rule: the number on every page). PR #21: nothing missing.
@@ -851,3 +851,45 @@ As built (no Supabase change, nothing new in settings, no new stored fields):
   (office): the import's rule for that step without an Hours column (estimate from value / 1 h); the next import brings Cienapps' hours.
 - "↶ Undo step" at the top for 10 minutes (this screen, memory only). Ticked rows: "🔢 Set step" — forward only, 1–8, confirm
   listing each WO old → new; skipped rows listed.
+
+### 18–19 Dec 2026 — Project sequence moves (Garry) — plan docs/PLAN-seq-moves.md, PR A branch feature/seq-moves-a
+Garry (18 Dec): "you need to look at the moving around of work order on the project sequence board it is not work well. jobs not
+being repositioned easily or going into where i want them." Numbering stays: 1 at the top, working down, the number follows the
+work order through every page. His answers:
+- Plan the move fixes: **yes**.
+- Jobs inside the 14-day fixed window (🔒): **"Move like other jobs"** — no reason box for a MOVE, any role.
+- Q1 (19 Dec) **"Can I have a prompt pop up to tick work orders with the same location"** — the "Whole house" tick box goes; when a
+  job is ticked and other jobs share its location (same floor + unit) a pop-up asks to tick them too; drag / "Move ticked to #…"
+  then moves them together (PR B).
+- Q1 follow-up (Garry 20 Dec) **"Yes that's correct. But if there is 3 orders I might only need to move 2. I need that option"** —
+  the pop-up lists the other jobs at the location, each with its own tick box, so he picks which ones move with it (PR B).
+- Q2 **yes** — dragging a ticked job moves all ticked jobs, "Moving n ticked rows" (PR B).
+- Q3 **"stop counting"** — moves of 🔒 jobs no longer count in the scorecard "Late changes"; date changes inside the window still
+  count (PR A). Old 'direct' move rows already recorded stay in their weeks (history is not changed).
+- Q4 **yes** — drop on the header = #1; on a grey "not placed yet" row or the space below the table = bottom of the placed rows,
+  each with a message (PR B).
+- **Reversed:** B7 (9 Nov) request / reason for ORDER changes inside the window → now dates only; 30 Nov and 11 Dec "a PM moves /
+  re-dates a 🔒 job himself — reason needed, logged as direct" → now re-dates only; plan rule 6 (docs/PLAN-project-details.md,
+  "a row put above a fixed row" counts as a fixed change) → dropped. Settings tick renamed "PMs must ask the Production Manager to
+  change the dates of jobs inside the fixed window" (same `settings.seqAsk`, still OFF).
+- **Not reversed:** B8 — a future CNC auto-plan must not re-order frozen jobs.
+- **Kept:** a row in an OPEN old move request can't be moved until it is approved / refused / withdrawn (now checked on every move,
+  every role); the ✋ Requests tab and approving / refusing old move requests; date tools, 📅, Undo.
+- **PR A (steps 1–4):** 🔒 jobs move freely; the drop lands where the blue line shows (top half = above, bottom half = below; no
+  redraw under a drag); "saving" state with a yellow flash on the moved rows and ▲ ▼ skipping un-numbered rows; a move is retried
+  once when only another field changed, refused with "someone changed the order at the same time" when the order changed.
+- **PR B (steps 5–8):** same-location pop-up, drag ticked rows together, header / bottom drop targets. Not built yet.
+- **As built (PR A, Coder 19 Dec):** no Supabase change, nothing new saved. One choice made where the plan said "order-change
+  (move) request": only an open MOVE request holds a row; a leftover DATE request no longer stops it being moved (approving a date
+  request never changes the order). Office / Production Manager are told "approve or refuse it first, or the PM withdraws it".
+  Tests re-pointed to the new rules: seq/ask1-direct, s11-requests, n3-pm-moves, attack1-move, s4-seq-move, ship2-tools,
+  seq3/r3-a-approval (approving / refusing old move requests and the date reason checks kept). New: tests/seq/mv-a-1..4.
+  Full suite (one file at a time, 19–20 Dec): 521 files, 13,755 pass / 258 fail; main's code on the 103 files that fail: 4,077 /
+  260 vs branch 4,079 / 258 — no check fails on the branch that passes on main.
+- **Tester round 1 fixes (Coder 20 Dec, same branch):** a drop after another PC changed the order (redraw held under the drag) is
+  refused with a message; a save with no answer shows "Saving the move…" and gives up waiting after 12 s (checked, never re-sent);
+  "bad anchor" in plain words; ▲ ▼ greyed when they can do nothing. Left: approving an old move request follows its anchor (same on
+  main), Whole house line on a house-mate (PR B). Go-live: reload every screen (an old tab still asks for a reason / writes
+  'direct' move rows). See docs/PLAN-seq-moves.md "Tester round 1 fixes".
+  Re-run after these fixes (not the whole suite): tests/seq, seq3, seq-step, pm-upload + the 103 files that failed before — 199
+  files, 6,790 pass / 263 fail; no check newly failing except t17-exportbase A'1/A'2 (on ACCEPTED-FAILURES, varies run to run).

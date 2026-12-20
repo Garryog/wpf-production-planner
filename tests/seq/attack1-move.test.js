@@ -1,3 +1,5 @@
+// (Re-pointed 18 Dec, Garry "Move like other jobs": plan rule 6 dropped — B1–B3 now expect the move to go straight through;
+// C1 / C3 accept the new stale message, C3 drops on the TOP half of C (step 2); F1: the poll redraw is held off under a drag.)
 // Tester attack round 1 on Part 2 step 4 (B6b reorder) and step 3 (fixed 🔒 badge): the day-14/15 edge (calendar days,
 // overdue, delivery date, local midnight), a free row put ABOVE fixed rows (plan rule 6: needs a request / a reason), a
 // stale anchor (another PC moved a row this screen's ▲ / Move to / drag is measured against), a lost reply after the
@@ -65,14 +67,14 @@ function extraOrders(row) {
     const n0 = moves(S);
     await pm.page.evaluate(() => { window.__prompt = '1'; document.querySelector('[data-seqto="QC"]').click(); }); await sleep(600);
     const t = await toastOf(pm.page);
-    rec('B1 PM: Move a FREE row to #1, above two 🔒 fixed rows → must go to the Production Manager as a request (plan rule 6), not straight through',
-      moves(S) === n0 && X.order(S, 'P1').join() === 'QA,QB,QC', 'order now ' + X.order(S, 'P1').join() + ' toast: ' + t);
+    rec('B1 (re-pointed) PM: Move a FREE row to #1, above two 🔒 fixed rows → straight through (plan rule 6 dropped 18 Dec), no request',
+      moves(S) === n0 + 1 && X.order(S, 'P1').join() === 'QC,QA,QB' && !S.db.t.seq_requests.length, 'order now ' + X.order(S, 'P1').join() + ' toast: ' + t);
     // the same with ▲ (one place up, above fixed WO-2)
     X.DS.RPC.seq_move(S.db, { p_ids: ['QC'], p_after: 'QB', p_by: 'reset' });
     await pm.page.evaluate(async () => { await seqFresh('P1'); render(); }); await sleep(200);
     const n1 = moves(S);
     await pm.page.evaluate(() => document.querySelector('[data-sequp="QC"]').click()); await sleep(600);
-    rec('B2 PM: ▲ on a free row puts it above a 🔒 fixed row → should be refused / a request', moves(S) === n1, 'order now ' + X.order(S, 'P1').join());
+    rec('B2 (re-pointed) PM: ▲ on a free row puts it above a 🔒 fixed row → moved, no request', moves(S) === n1 + 1 && X.order(S, 'P1').join() === 'QA,QC,QB' && !S.db.t.seq_requests.length, 'order now ' + X.order(S, 'P1').join());
     await pm.close();
     // office: same move should ask for a reason (like moving a fixed row)
     X.DS.RPC.seq_move(S.db, { p_ids: ['QA', 'QB'], p_after: null, p_by: 'reset' });
@@ -81,7 +83,7 @@ function extraOrders(row) {
     const n2 = moves(S);
     await of.page.evaluate(() => { window.__prompt = '1'; document.querySelector('.seq-ovl [data-seqto="QC"]').click(); }); await sleep(400);
     const why = await of.page.evaluate(() => [...document.querySelectorAll('[data-why]')].length);
-    rec('B3 office: putting a free row above 🔒 fixed rows asks for a reason first (logged like a fixed move)', why > 0 && moves(S) === n2, 'reason buttons: ' + why + ', seq_move calls ' + n2 + ' → ' + moves(S) + ', order ' + X.order(S, 'P1').join());
+    rec('B3 (re-pointed) office: putting a free row above 🔒 fixed rows → no reason, moved, nothing logged as direct', why === 0 && moves(S) === n2 + 1 && !S.db.t.seq_requests.length, 'reason buttons: ' + why + ', seq_move calls ' + n2 + ' → ' + moves(S) + ', order ' + X.order(S, 'P1').join());
     await of.close();
     rec('B no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
   }
@@ -102,7 +104,7 @@ function extraOrders(row) {
     await pm.page.evaluate(() => document.querySelector('[data-sequp="QG"]').click()); await sleep(700);
     let got = X.order(S, 'P1').join(), t = await toastOf(pm.page);
     rec('C1 stale view, ▲ on G: G ends just above F (or the move is refused as stale) — not dropped somewhere else',
-      got === 'QA,QE,QB,QC,QD,QG,QF' || (got === 'QA,QE,QB,QC,QD,QF,QG' && /someone else/i.test(t)), got + ' | toast: ' + t);
+      got === 'QA,QE,QB,QC,QD,QG,QF' || (got === 'QA,QE,QB,QC,QD,QF,QG' && /someone else|someone changed the order/i.test(t)), got + ' | toast: ' + t);
     await pm.close();
     // C2: "Move to 3" on G — the other PC moved B to the bottom meanwhile (C..G renumbered, but not... G's version changes too) → use a move that leaves G alone
     S = mk();
@@ -112,16 +114,16 @@ function extraOrders(row) {
     await pm.page.evaluate(() => { window.__prompt = '3'; document.querySelector('[data-seqto="QG"]').click(); }); await sleep(700);
     got = X.order(S, 'P1').join(); t = await toastOf(pm.page);
     const gAt = X.order(S, 'P1').indexOf('QG') + 1;
-    rec('C2 stale view, "Move to 3" on G: G lands at #3 as the toast says (or refused as stale)', (gAt === 3 && /#3/.test(t)) || /someone else/i.test(t), 'G at #' + gAt + ' (' + got + ') | toast: ' + t);
+    rec('C2 stale view, "Move to 3" on G: G lands at #3 as the toast says (or refused as stale)', (gAt === 3 && /#3/.test(t)) || /someone else|someone changed the order/i.test(t), 'G at #' + gAt + ' (' + got + ') | toast: ' + t);
     await pm.close();
     // C3: drag G onto C (wants G where C is). The other PC moved C to the top meanwhile (A, B renumbered; G untouched).
     S = mk();
     pm = await X.dev(browser, S, 'pm', { me: { pm: 'John Burke' } });
     await pm.page.evaluate(() => { pmTab = 'seq'; render(); }); await sleep(400);
     X.DS.RPC.seq_move(S.db, { p_ids: ['QC'], p_after: null, p_by: 'Other PC' }); // C,A,B,D,E,F,G
-    await pm.page.dragAndDrop('tr[data-seqr="QG"] .seq-hd', 'tr[data-seqr="QC"]'); await sleep(700);
+    await pm.page.dragAndDrop('tr[data-seqr="QG"] .seq-hd', 'tr[data-seqr="QC"]', { targetPosition: { x: 40, y: 3 } }); await sleep(700); // the TOP half of C = above it (step 2)
     got = X.order(S, 'P1').join(); t = await toastOf(pm.page);
-    rec('C3 stale view, drag G onto C: G ends right above C (or refused as stale)', /QG,QC/.test(got) || /someone else/i.test(t), got + ' | toast: ' + t);
+    rec('C3 stale view, drag G onto the top half of C: G ends right above C (or refused as stale)', /QG,QC/.test(got) || /someone else|someone changed the order/i.test(t), got + ' | toast: ' + t);
     rec('C no page errors', !(S.errors || []).length, JSON.stringify(S.errors));
     await pm.close();
   }
@@ -184,7 +186,9 @@ function extraOrders(row) {
     X.seqRow(S, 'QE', 'P1', { floor: 'T50', unit: '5', product: 'K1', name: 'HOUSE E' });
     await pm.page.evaluate(async () => { await lsPoll(); }); await sleep(300);
     const redrawn = await pm.page.evaluate(() => document.querySelectorAll('tr.seq-r').length);
-    rec('F1 the poll redraw happened during the drag (5 rows now)', redrawn === 5, String(redrawn));
+    rec('F1 (re-pointed 18 Dec) the poll redraw is held off during the drag (still 4 rows)', redrawn === 4, String(redrawn));
+    await pm.page.evaluate(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))); await sleep(300);
+    rec('F1b … the drag cancelled (Escape): the held redraw runs (5 rows now)', await pm.page.evaluate(() => document.querySelectorAll('tr.seq-r').length) === 5 && await pm.page.evaluate(() => !SEQV.drag));
     // the user lets go outside the table (drag cancelled) — dragend never reaches the old (removed) row
     const n0 = moves(S);
     // later, a piece of text dragged from another window is dropped on row D

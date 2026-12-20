@@ -31,8 +31,9 @@ const qs = S => { const r = S.db.t.project_seq.find(x => x.id === 'QS'); return 
     ['Move to 4 (QC → #4)', p => p.evaluate(() => { window.prompt = () => '4'; document.querySelector('[data-seqto="QC"]').click(); return 'ok'; }), 'QD,QB,QA,QC,QW,QE,QG', ['QC']],
     ['Move to 3 (QG → #3, lands between QD and QB)', p => p.evaluate(() => { window.prompt = () => '3'; document.querySelector('[data-seqto="QG"]').click(); return 'ok'; }), 'QC,QD,QG,QB,QA,QW,QE', ['QG']],
     ['Move to 99 (QB → bottom)', p => p.evaluate(() => { window.prompt = () => '99'; document.querySelector('[data-seqto="QB"]').click(); return 'ok'; }), 'QC,QD,QA,QW,QE,QG,QB', ['QB']],
-    ['drag QE onto QA (row 4)', async p => { await p.dragAndDrop('tr[data-seqr="QE"] .seq-hd', 'tr[data-seqr="QA"]'); return 'ok'; }, 'QC,QD,QB,QE,QA,QW,QG', ['QE']],
-    ['drag QC onto QB (down, row 3)', async p => { await p.dragAndDrop('tr[data-seqr="QC"] .seq-hd', 'tr[data-seqr="QB"]'); return 'ok'; }, 'QD,QB,QC,QA,QW,QE,QG', ['QC']],
+    // (re-pointed 18 Dec, step 2) the drop lands where the line shows: top half of the row = above it, bottom half = below it
+    ['drag QE onto the top half of QA (row 4)', async p => { await p.dragAndDrop('tr[data-seqr="QE"] .seq-hd', 'tr[data-seqr="QA"]', { targetPosition: { x: 40, y: 3 } }); return 'ok'; }, 'QC,QD,QB,QE,QA,QW,QG', ['QE']],
+    ['drag QC onto the bottom half of QB (down, row 3)', async p => { const b = await p.locator('tr[data-seqr="QB"]').boundingBox(); await p.dragAndDrop('tr[data-seqr="QC"] .seq-hd', 'tr[data-seqr="QB"]', { targetPosition: { x: 40, y: b.height - 3 } }); return 'ok'; }, 'QD,QB,QC,QA,QW,QE,QG', ['QC']],
   ];
   for (const [lbl, act, want, ids] of CASES) {
     P(lbl);

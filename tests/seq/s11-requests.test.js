@@ -67,8 +67,12 @@ function row() {
   await X.dtFill(pm.page, { 'sd-date': '2026-12-08' }); pv = await X.dtWhy(pm.page, 'Customer delay');
   rec('overlap: the same job again → "Already waiting for the Production Manager", Save off', /Already waiting for the Production Manager/.test(pv.prev) && !pv.ok, pv.prev);
   await closeDlg(pm.page);
-  await pm.page.evaluate(() => document.querySelector('[data-seqdn="QC"]').click()); await sleep(300);
-  rec('overlap: moving that job → "Already waiting … withdraw that request first", nothing sent', /Already waiting for the Production Manager/.test(await toast(pm.page)) && reqs(S).length === 1 && !(S.rpcCalls || []).some(c => c.fn === 'seq_move'), await toast(pm.page));
+  // (re-pointed 18 Dec) an open DATE request does not stop a MOVE (only an open move request does — tests/seq/mv-a-1-free.test.js);
+  // moved down and back up so the order below is unchanged
+  const ord0 = X.order(S, 'P1').join();
+  await pm.page.evaluate(() => document.querySelector('[data-seqdn="QC"]').click()); await sleep(700);
+  await pm.page.evaluate(() => document.querySelector('[data-sequp="QC"]').click()); await sleep(700);
+  rec('overlap: moving that job (open DATE request) → moved down and back, no dialog, no new request', (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === 2 && X.order(S, 'P1').join() === ord0 && reqs(S).length === 1, await toast(pm.page) + ' ' + X.order(S, 'P1').join());
   await closeDlg(pm.page);
 
   // 3. day 14 / 15 (WO-4 build 20 Nov): required 9 Nov → build 4 Nov (day 14) = request; 10 Nov → build 5 Nov (day 15) = free
@@ -88,11 +92,18 @@ function row() {
   // 5. move request: ▼ on QD (fixed WO-2) → "Ask the Production Manager?" → reason → ONE open MOVE request, nothing moved
   await reload(pm.page); await pm.page.evaluate(() => { pmTab = 'seq'; render(); }); await sleep(200);
   const ordBefore = X.order(S, 'P1').join();
-  await pm.page.evaluate(() => document.querySelector('[data-seqdn="QD"]').click()); await sleep(300);
-  const ask = await askPick(pm.page, 'Production'); await sleep(700);
-  const r2 = reqs(S).find(q => q.kind === 'move');
-  rec('move: asked "Ask the Production Manager?" → ONE open MOVE request (QD after QE), seq_move NOT called', /Ask the Production Manager\?/.test(ask) && !!r2 && r2.status === 'open' && r2.seq_ids.includes('QD') && r2.change.after === 'QE' && X.order(S, 'P1').join() === ordBefore && !(S.rpcCalls || []).some(c => c.fn === 'seq_move'), JSON.stringify(r2) + ' ' + ask.slice(0, 200));
-  rec('move: told "✋ Change request sent"', /Change request sent/.test(await toast(pm.page)), await toast(pm.page));
+  // (re-pointed 18 Dec, Garry "Move like other jobs") no request for a move any more, even with the tick on: ▼ moves QD at once
+  const nm0 = (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length;
+  await pm.page.evaluate(() => document.querySelector('[data-seqdn="QD"]').click()); await sleep(700);
+  const ask = await askPick(pm.page, 'Production');
+  rec('move (tick ON): ▼ on fixed QD → no dialog, moved at once, no move request', ask === 'no dialog' && (S.rpcCalls || []).filter(c => c.fn === 'seq_move').length === nm0 + 1 && !reqs(S).some(q => q.kind === 'move') && X.order(S, 'P1').join() !== ordBefore, ask.slice(0, 200) + ' ' + X.order(S, 'P1').join());
+  await pm.page.evaluate(() => document.querySelector('[data-sequp="QD"]').click()); await sleep(700);
+  rec('move: ▲ puts it back (order as before)', X.order(S, 'P1').join() === ordBefore, X.order(S, 'P1').join());
+  // a LEFTOVER open move request (made before 18 Dec): QD after QE — the Production Manager still approves / refuses those
+  const r2 = DS.reqInsert(S.db, { id: 'R-OLDMV', project_id: 'P1', kind: 'move', seq_ids: ['QD'], wos: ['WO-2'], change: { ids: ['QD'], after: 'QE', to: X.order(S, 'P1').indexOf('QE') + 1 }, preview: { line: 'WO-2 below WO-7' }, why: 'Production', asked_by: 'John Burke' });
+  await reload(pm.page); await pm.page.evaluate(() => { pmTab = 'seq'; render(); }); await sleep(200);
+  await pm.page.evaluate(() => document.querySelector('[data-sequp="QD"]').click()); await sleep(400);
+  rec('a row in a leftover open MOVE request is not moved: "withdraw that request first"', /withdraw that request first/.test(await toast(pm.page)) && X.order(S, 'P1').join() === ordBefore, await toast(pm.page));
 
   // 6. a PM of ANOTHER project: Mary only on P2 → can't withdraw P1's requests (no button; the function refuses)
   D.update(S.db, 'projects', D.find(S.db, 'projects', 'P1'), { pms: ['John Burke'] });
@@ -185,10 +196,10 @@ function row() {
   rec('WO-7 moved by the office: required 30 Oct, build 27 Oct', job(S, 'WO-7').delivDate === '2026-10-30' && job(S, 'WO-7').dueDate === '2026-10-27', JSON.stringify([job(S, 'WO-7').delivDate, job(S, 'WO-7').dueDate]));
   // the office moves a fixed row in the order too → a 'direct' move row
   await closeDlg(of.page); await of.page.evaluate(() => seqOpen('P1')); await sleep(500);
-  await of.page.evaluate(() => document.querySelector('.seq-ovl [data-sequp="QE"]').click()); await sleep(300);
-  await askPick(of.page, 'Production'); await sleep(900);
+  const oq = X.order(S, 'P1').indexOf('QE');
+  await of.page.evaluate(() => document.querySelector('.seq-ovl [data-sequp="QE"]').click()); await sleep(900);
   const dm = reqs(S).filter(q => q.status === 'direct' && q.kind === 'move');
-  rec('office moving a fixed row up (reason asked) → moved + ONE \'direct\' move row', dm.length === 1 && dm[0].seq_ids.includes('QE') && dm[0].why === 'Production', JSON.stringify(dm) + ' ' + X.order(S, 'P1'));
+  rec('(re-pointed 18 Dec) office moving a fixed row up → no reason, moved, NO \'direct\' move row', !dm.length && X.order(S, 'P1').indexOf('QE') === oq - 1 && await of.page.evaluate(() => !document.querySelector('[data-why]')), JSON.stringify(dm) + ' ' + X.order(S, 'P1'));
   await of.close();
   await reload(pa.page); await pa.page.evaluate(() => { prodTab = 'req'; render(); }); await sleep(300);
   const c5 = await pa.page.evaluate(id => (document.querySelector('[data-srcard="' + id + '"]') || {}).innerText || 'none', r5.id);
@@ -219,7 +230,7 @@ function row() {
   const sc = await pa.page.evaluate(() => { const t = document.querySelector('.sc-tbl'); if (!t) return null; const h = [...t.querySelectorAll('thead th')].map(x => x.textContent); const i = h.indexOf('Late changes'); return { i, v: i >= 0 ? t.querySelector('tbody tr').children[i].textContent : null }; });
   const all = reqs(S), dn = all.filter(q => q.status === 'direct').length, rr = all.filter(q => !['direct', 'withdrawn'].includes(q.status));
   const exp = rr.length + ' (' + [rr.filter(q => q.status === 'approved').length + '✓', rr.filter(q => q.status === 'refused').length + '✗'].join(' ') + ') + ' + dn + ' direct';
-  rec('scorecard "Late changes" this week = ' + exp + ' (withdrawn not counted)', !!sc && sc.v === exp && exp === '5 (4✓ 1✗) + 2 direct', JSON.stringify(sc) + ' expected ' + exp);
+  rec('scorecard "Late changes" this week = ' + exp + ' (withdrawn not counted)', !!sc && sc.v === exp && exp === '5 (4✓ 1✗) + 1 direct', JSON.stringify(sc) + ' expected ' + exp);
   rec('banner gone when nothing is waiting', await pa.page.evaluate(() => !document.querySelector('.sr-ban')));
   const dec = await pa.page.evaluate(async () => { prodTab = 'req'; render(); await new Promise(r => setTimeout(r, 200)); return [...document.querySelectorAll('#sr-pg .sr-card.sr-dec')].length; });
   rec('Requests page lists the decided ones below ("Last N decided"), nothing waiting', dec === reqs(S).length && await pa.page.evaluate(() => /Nothing waiting/.test(document.getElementById('sr-pg').innerText) && /Last \d+ decided/.test(document.getElementById('sr-pg').innerText)), dec);
