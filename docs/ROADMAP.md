@@ -891,3 +891,5 @@ work order through every page. His answers:
   "bad anchor" in plain words; ▲ ▼ greyed when they can do nothing. Left: approving an old move request follows its anchor (same on
   main), Whole house line on a house-mate (PR B). Go-live: reload every screen (an old tab still asks for a reason / writes
   'direct' move rows). See docs/PLAN-seq-moves.md "Tester round 1 fixes".
+  Re-run after these fixes (not the whole suite): tests/seq, seq3, seq-step, pm-upload + the 103 files that failed before — 199
+  files, 6,790 pass / 263 fail; no check newly failing except t17-exportbase A'1/A'2 (on ACCEPTED-FAILURES, varies run to run).
