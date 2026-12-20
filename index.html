@@ -5486,7 +5486,7 @@ async function seqMoveDo(pid,ids,after,why,to,redraw,pre){ // → true when the 
       if(!(r&&r.err==='stale')||t)break;
       if(seqRows(pid).map(x=>x.id).join()!==ord0||!ids.every(live)||(after&&!live(after)))break;} // the order itself changed: refuse
     if(r&&r.ok){SEQV.flash={pid,ids:ids.slice(),at:Date.now()};const n=at();toast((pre||'')+(pre?'moved to the bottom of the placed rows'+(n?' ('+n+')':''):(ids.length>1?ids.length+' rows':'Row')+' moved'+(n?' to '+n:''))+(why?' — '+why:''));moved=true;}
-    else if(r&&r.err==='stale')toast(SEQ_MV_STALE,false,6000); // one message at a time, closes by itself
+    else if(r&&/^(stale|bad anchor|rows not in one project|not found)$/.test(r.err||''))toast(SEQ_MV_STALE,false,6000); // one message at a time, closes by itself; (Tester round 1, finding 3) the anchor / a row gone on another PC = the same plain words (the list was re-read above)
     else toast('Not moved — '+((r&&r.err)||'no answer'),false,6000);
   }catch(e){
     let fresh=false;try{await seqLim(seqFresh(pid),SEQ_FR_WAIT);fresh=true;}catch(e2){}
