@@ -72,6 +72,30 @@ the Production Manager's ✋ Requests tab and approving / refusing OLD move requ
   time. The list is updated — move again."
 - Refusal messages: one at a time (a new one replaces the old), close by themselves after ~6 s, not sticky (`toast(m,false,6000)`).
 
+### Tester round 1 fixes (20 Dec, same branch)
+1. A drop is worked out only on the order the user SAW: if a poll brought another PC's change while the redraw was held under the
+   drag (order of the drawn rows changed, or the dragged / target row removed), nothing moves, the held redraw runs and the user is
+   told ("Not moved — someone changed the order at the same time. The list is updated — move again." / "… that row was removed on
+   another screen").
+2. A save that never answers: "⏳ Saving the move…" sign beside the project name while saving, a toast after 1.5 s; the move call
+   stops waiting after 12 s (each re-read after it at most 3 s) and takes the "no answer" path — the list is re-read and checked
+   ("Moved (#n)" or "Not sure it saved — check the list"), never re-sent. If the answer comes later, the list is re-read and redrawn
+   ("The move was saved after all"). SEQ_DLG.busy and the saving state are always cleared. A move on another project while one
+   saves: "Still saving a move on another project — try again in a moment".
+3. "bad anchor" / a moved row gone (database words) → the same plain "someone changed the order" message after the re-read.
+4. ▲ / ▼ greyed when only un-numbered rows (on hold, shipped) are above / below.
+
+### Known items (not changed in PR A)
+- **Approving an OLD move request follows its anchor** (Tester round 1, finding 5): if the row the request said "below" has moved
+  since, the approved row goes below it wherever it now is (e.g. to the bottom), not to the number the request showed. Same on
+  main (seqReqApplyMove unchanged). Only leftover requests from before 18 Dec can hit this. Look at it with PR B.
+- **Whole house: the line can show on a house-mate** of the dragged row, and dropping there does nothing (finding 6). Whole house
+  goes in PR B.
+
+### Go-live notes
+- **Every screen must be reloaded on deploy** (finding 9): a tab still on the old version asks for a reason when a 🔒 job is moved
+  and writes a 'direct' move row (counted in "Late changes"), and with the Settings tick on it still sends move requests.
+
 ## PR B — steps 5–8 (NOT built yet; build from main after PR A)
 5. **Same-location pop-up instead of Whole house** (Q1): remove the "Whole house" box (`#seq-house`, `SEQV.house`). Ticking a row
    whose floor + unit (`seqHouseOf`) is shared by other shown, unticked rows opens a small pop-up: "n other jobs share this

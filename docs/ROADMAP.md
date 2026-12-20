@@ -886,3 +886,8 @@ work order through every page. His answers:
   seq3/r3-a-approval (approving / refusing old move requests and the date reason checks kept). New: tests/seq/mv-a-1..4.
   Full suite (one file at a time, 19–20 Dec): 521 files, 13,755 pass / 258 fail; main's code on the 103 files that fail: 4,077 /
   260 vs branch 4,079 / 258 — no check fails on the branch that passes on main.
+- **Tester round 1 fixes (Coder 20 Dec, same branch):** a drop after another PC changed the order (redraw held under the drag) is
+  refused with a message; a save with no answer shows "Saving the move…" and gives up waiting after 12 s (checked, never re-sent);
+  "bad anchor" in plain words; ▲ ▼ greyed when they can do nothing. Left: approving an old move request follows its anchor (same on
+  main), Whole house line on a house-mate (PR B). Go-live: reload every screen (an old tab still asks for a reason / writes
+  'direct' move rows). See docs/PLAN-seq-moves.md "Tester round 1 fixes".
