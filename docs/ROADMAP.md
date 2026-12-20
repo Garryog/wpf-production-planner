@@ -882,3 +882,5 @@ work order through every page. His answers:
   request never changes the order). Office / Production Manager are told "approve or refuse it first, or the PM withdraws it".
   Tests re-pointed to the new rules: seq/ask1-direct, s11-requests, n3-pm-moves, attack1-move, s4-seq-move, ship2-tools,
   seq3/r3-a-approval (approving / refusing old move requests and the date reason checks kept). New: tests/seq/mv-a-1..4.
+  Full suite (one file at a time, 19–20 Dec): 521 files, 13,755 pass / 258 fail; main's code on the 103 files that fail: 4,077 /
+  260 vs branch 4,079 / 258 — no check fails on the branch that passes on main.
