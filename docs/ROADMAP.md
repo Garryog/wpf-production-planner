@@ -861,6 +861,8 @@ work order through every page. His answers:
 - Q1 (19 Dec) **"Can I have a prompt pop up to tick work orders with the same location"** — the "Whole house" tick box goes; when a
   job is ticked and other jobs share its location (same floor + unit) a pop-up asks to tick them too; drag / "Move ticked to #…"
   then moves them together (PR B).
+- Q1 follow-up (Garry 20 Dec) **"Yes that's correct. But if there is 3 orders I might only need to move 2. I need that option"** —
+  the pop-up lists the other jobs at the location, each with its own tick box, so he picks which ones move with it (PR B).
 - Q2 **yes** — dragging a ticked job moves all ticked jobs, "Moving n ticked rows" (PR B).
 - Q3 **"stop counting"** — moves of 🔒 jobs no longer count in the scorecard "Late changes"; date changes inside the window still
   count (PR A). Old 'direct' move rows already recorded stay in their weeks (history is not changed).

@@ -14,6 +14,9 @@ checks, renumbering 1..n, `project_events` history).
 - Q1 (19 Dec) "Can I have a prompt pop up to tick work orders with the same location": the **Whole house** tick box goes (PR B);
   instead, when a job is ticked and other jobs share its location (same floor + unit), a pop-up asks to tick them too; then drag /
   "Move ticked to #…" moves the ticked rows together.
+- Q1 follow-up (Garry 20 Dec) "Yes that's correct. But if there is 3 orders I might only need to move 2. I need that option":
+  the pop-up LISTS the other jobs at that location, each with its own tick box (all ticked to start), so he can untick any he
+  does not want before pressing OK. "None" / Cancel leaves only the job he ticked.
 - Q2 **yes**: dragging a ticked job moves all ticked jobs, showing "Moving n ticked rows" (PR B).
 - Q3 **"stop counting"**: moves of 🔒 jobs no longer count in the scorecard "Late changes"; DATE changes inside the window still
   count (PR A, follows from step 1).
