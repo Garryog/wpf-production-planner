@@ -97,10 +97,11 @@ const askMove = (S, id, seq, change, line, by) => DS.reqInsert(S.db, { id, proje
     const nums = await p.evaluate(() => [...document.querySelectorAll('tr.seq-r')].map(t => t.dataset.seqr + '=' + t.querySelector('.seq-n').textContent).join());
     const up = await p.evaluate(() => { const b = document.querySelector('[data-sequp="QB"]'); return b.disabled; });
     const m0 = moves(S).length; await T.click(p, '[data-sequp="QB"]'); await sleep(500);
-    rec('F ▲ on #1 with only on-hold rows above: "Already at the top", nothing sent', moves(S).length === m0 && /Already at the top/.test(await T.toast(p)), nums + ' · ▲ disabled: ' + up + ' · ' + await T.toast(p));
+    rec('F ▲ on #1 with only on-hold rows above: disabled (Coder fix 4, re-pointed) or "Already at the top", nothing sent', moves(S).length === m0 && (up === true || /Already at the top/.test(await T.toast(p))), nums + ' · ▲ disabled: ' + up + ' · ' + await T.toast(p));
     rec('F [UX] that ▲ looks pressable (enabled) though it can do nothing', up === true, '▲ disabled: ' + up);
+    const dn = await p.evaluate(() => document.querySelector('[data-seqdn="QE"]').disabled);
     await T.click(p, '[data-seqdn="QE"]'); await sleep(500);
-    rec('F ▼ on the last numbered row with only an on-hold row below: "Already at the bottom", nothing sent', moves(S).length === m0 && /Already at the bottom/.test(await T.toast(p)), await T.toast(p));
+    rec('F ▼ on the last numbered row with only an on-hold row below: disabled (Coder fix 4, re-pointed) or "Already at the bottom", nothing sent', moves(S).length === m0 && (dn === true || /Already at the bottom/.test(await T.toast(p))), dn + ' ' + await T.toast(p));
     // an on-hold row itself: ▲ goes above the numbered row above it; the toast must not claim a number it does not have
     await T.click(p, '[data-sequp="QG"]'); await sleep(800);
     const t = await T.toast(p);
