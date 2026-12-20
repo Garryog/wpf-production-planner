@@ -4,13 +4,13 @@ Asked for by Garry, 20 Dec: "Test everything from every page and from all types 
 
 **What was audited:** the live version (main, 44d4a01) — before PR #38 (sequence moves). Five passes: A office core (board, import, export, shipped, close week, settings), B deliveries / driver / floor / dashboard / PIN screen, C cutting lists / saw / stores / drawing office, D project managers / Production Manager / pre-production, E every failing check in the test suite. All in a test copy with made-up data shaped like live (about 1,200 jobs, 300 lists, 213-row sequences). Live data was only read, never changed.
 
-**Headline:** no fault found that loses or corrupts data on its own. No screen threw an error for any role. Speed is fine everywhere on a PC. But there are **6 High** and about **20 Medium** faults, listed below. "No bugs" cannot be promised by testing; this is what one thorough pass found.
+**Headline:** no fault found that loses or corrupts data on its own. No screen threw an error for any role. Speed is fine everywhere on a PC. But there are **5 High** (H1 downgraded, see its row) and about **20 Medium** faults, listed below. "No bugs" cannot be promised by testing; this is what one thorough pass found.
 
 ## High — fix first
 
 | # | Where | Who | What happens |
 |---|---|---|---|
-| H1 | Cutting list window | Office / drawing office, two PCs | A list window opened earlier can bring back a row someone else deleted, and puts it under the wrong heading (the last one). Only for lists whose lines have no section stored — **on live that is all 298 lists** (read-only check, 21 Dec). The question shown lists every line as "changed", so OK looks harmless. |
+| H1 | Cutting list window | Office / drawing office, two PCs | A list window opened earlier can bring back a row someone else deleted, and puts it under the wrong heading. It needs a part stored with a blank section under a heading. **Correction 21 Dec (Architect + read-only count on live): 0 of the 2,358 live parts are stored that way, so no live list is exposed today.** (The first version of this report said all 298 lists — that count wrongly included headings and parts with no heading above them.) Downgraded to Low; still a cheap safety-net fix. The related, real item is the accepted one: a "no cutting / no fittings / Type" tick put back by an older window. |
 | H2 | Deliveries | Office vs driver | A job already ticked DELIVERED (or loaded) can still be moved to another van or day. The driver's tick then sits on the wrong booking, the job vanishes from his run, and the scorecard counts it as moved and late. Nobody is told. |
 | H3 | Sequence date tools | PM / office / Production Manager | A wrong year is accepted (e.g. 2025 or Dec 2027) and the preview shows no year. The dates go on Export Changes as "Dates to change in Cienapps". Highest risk now, across the Wk 53 → Wk 1 change. On live: 3 open jobs have a delivery date before June 2026 — worth a look. |
 | H4 | PINs | Everyone | Every PIN, including Admin, is sent to every device and can be read there (Settings boxes for the office; browser tools on a driver's phone). No lock-out after wrong tries. Same root as the known "no logins yet" item, but not written down as accepted. |
@@ -67,7 +67,7 @@ Real phones and tablets (touch, gloves, on-screen keyboard) · the live Supabase
 
 ## Suggested order
 1. Merge PR #38 (H6).
-2. One pull request: H1 (deleted row brought back), H2 (moving a delivered job), H3 (year check on dates), H5 (hours box).
+2. One pull request: H1 (safety net + the "tick put back" item), H2 (moving a delivered job), H3 (year check on dates), H5 (hours box).
 3. One pull request of "ask before you do it": M1, M2, M3, M17, plus M4, M5.
 4. Driver / floor phone: M9–M12. Saw tablet: M15, M16.
 5. Excel import heading check: M13, M14.
