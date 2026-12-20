@@ -334,3 +334,9 @@ All of these need the connection to drop, or another PC to edit the same row, in
 | seq-step t6-round2 "C4 ship (9) on another screen vs 7 here: the job is consistent — not "shipped" … while its step says 7" | Office ships a job while someone sets 7 on another screen and that save lands second: step 7 but still marked shipped (shippedAt / plShip / stepHand to 9). Main has it too (probe 16 Dec: board step box 7 vs Deliveries 📦 Shipped, same result) — existing merge behaviour, not new | Fix: with the general two-screen save merge (later) | pending |
 | seq-step t6-round2 "E1 [consistency] whichever step was kept, hours match it (0h only at 7/8)" | An old (main) screen sets 6 over a new screen's 7: step 6 kept with the 7's 0 h, in-store stamp and 🚚 tick. Stamp / tick: main does the same between two main screens; the 0 h is new with this branch (hours at 7/8 by hand). Put right by the next import / hours edit | Fix: with the general two-screen save merge (later) | pending |
 
+
+## 21 Dec 2026 — Project sequence moves, PR A (branch feature/seq-moves-a) — pending Garry; fix in PR B
+| Check(s) | Why | Fix |
+|---|---|---|
+| seq tmv-5-requests "C" (Low, same on main) | Approving an OLD move request puts the row below its original neighbour, wherever that neighbour is now — so the row can land somewhere the approver did not expect. New code never makes move requests and none are open on live (checked 21 Dec, read-only) | PR B, or drop with the old request code |
+| seq tmv-6-house-phone "Whole house: line on a house-mate" (Low) | With Whole house ticked the blue line can show on a row of the same house; dropping there does nothing and says nothing | PR B (Whole house is replaced by the same-location pop-up) |
