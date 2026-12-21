@@ -10,10 +10,10 @@ Weekly read-only check of the live planner (main branch + Supabase project WPF-T
 
 **1. Data safety: OK**
 - Compared every backup 11 → 14 → 15 → 16 → 17 → 18 Dec, and the last against live: no jobs gone, no due dates blanked, no notes lost, no hours changed, no step went backwards, no duplicate WO numbers.
-- Delivery bookings and ticks did come off 32 jobs on 15–16 Dec. All of it lines up with Garry's three Close weeks (Wk 47, 49, 50); each took a backup first and filed the week under Past weeks. Not a fault.
-- 62 jobs were set to shipped / installed by hand: 57 by Garry, 5 by Johnny Glynn. 32 marked "installation complete" by Garry.
+- Delivery bookings and ticks did come off 45 jobs on 15–16 Dec. All of it lines up with Garry's three Close weeks (Wk 47, 49, 50); each took a backup first and filed the week under Past weeks. Not a fault.
+- 61 jobs were set to shipped / installed by hand: 56 by Garry, 5 by Johnny Glynn. 32 marked "installation complete" by Garry.
 - 16 Dec PM upload (first use of #34, by Garry): 8 new jobs, WO-2779-27 to -34, backup taken first. **WO-2779-27 and -28 have a delivery date (7 Jan) before their due dates (12 and 14 Jan).**
-- Server logs 14–21 Dec: no failed or refused saves; only the daily bare 401 probe. Postgres logs searched for errors on 14–18 and 20–21 Dec: none.
+- Server logs 14–21 Dec: no failed or refused saves; only the daily bare 401 probe. Postgres logs searched for errors: none.
 
 **2. Backups: AMBER**
 - Backups on 14, 15 (three), 16 (three), 17 and 18 Dec. **None on Sat 19, Sun 20 or Mon 21 Dec (so far).**
