@@ -426,9 +426,9 @@ body.del-dragging #del-wkbar .wkb-btn:not(:disabled):not(.nodrop),body.del-dragg
 .addjob-row input{border:1px solid var(--b2);border-radius:5px;padding:6px 8px;font-size:12px;}
 @media(max-width:900px){.dchip{width:100%}}
 /* ---------- Role views: picker overlay, factory floor screen, driver phone ---------- */
-.rovl{position:fixed;inset:0;background:rgba(12,20,34,.74);z-index:500;display:flex;align-items:center;justify-content:center;padding:16px}
+.rovl{position:fixed;inset:0;background:rgba(12,20,34,.74);z-index:500;display:flex;padding:16px;overflow-y:auto;overscroll-behavior:contain} /* scrolls when the list is taller than a phone screen; .rcard's auto margins centre it when it fits (centring with align-items cut the top off) */
 .rovl.hide{display:none}
-.rcard{background:#fff;border-radius:14px;padding:26px 22px;max-width:430px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center}
+.rcard{margin:auto;background:#fff;border-radius:14px;padding:26px 22px;max-width:430px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.35);text-align:center}
 .rcard h2{font-size:18px;color:#14335c;margin-bottom:4px}
 .rcard>p{font-size:12px;color:var(--t3);margin-bottom:16px}
 .rbtn{display:flex;align-items:center;gap:14px;width:100%;border:1px solid var(--b2);background:#f7f9fc;border-radius:10px;padding:13px 14px;margin-bottom:9px;cursor:pointer;text-align:left;font-size:15px;font-weight:600;color:var(--text)}
