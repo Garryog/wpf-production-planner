@@ -2,6 +2,55 @@
 
 Weekly read-only check of the live planner (main branch + Supabase project WPF-Tracker). Newest entry at the top.
 
+## Mon 21 Dec 2026 — AMBER
+
+(From this week: no customer names, values or PIN details in this log, because the repo is public. See Security.)
+
+**Live?** Yes. Live record version 663 (613 last week), **1,204 jobs** (1,196). Last save Thu 17 Dec 11:42 UTC, by Johnny Glynn. Merged to main this week: #26, #29–#35, #37 and #38 (Saw/Stores van-or-sent, sequence number everywhere, Clear All removed, Supabase guide, shipped follow-ups, PM upload, shipped lists off, set step on the sequence page, sequence moves). #38 was merged Sun 20 Dec and nobody has made a change since, so it has had no real use yet. The published page itself could not be opened from here (blocked); this check read main and the database.
+
+**1. Data safety: OK**
+- Compared every backup 11 → 14 → 15 → 16 → 17 → 18 Dec, and the last against live: no jobs gone, no due dates blanked, no notes lost, no hours changed, no step went backwards, no duplicate WO numbers.
+- Delivery bookings and ticks did come off 32 jobs on 15–16 Dec. All of it lines up with Garry's three Close weeks (Wk 47, 49, 50); each took a backup first and filed the week under Past weeks. Not a fault.
+- 62 jobs were set to shipped / installed by hand: 57 by Garry, 5 by Johnny Glynn. 32 marked "installation complete" by Garry.
+- 16 Dec PM upload (first use of #34, by Garry): 8 new jobs, WO-2779-27 to -34, backup taken first. **WO-2779-27 and -28 have a delivery date (7 Jan) before their due dates (12 and 14 Jan).**
+- Server logs 14–21 Dec: no failed or refused saves; only the daily bare 401 probe. Postgres logs searched for errors on 14–18 and 20–21 Dec: none.
+
+**2. Backups: AMBER**
+- Backups on 14, 15 (three), 16 (three), 17 and 18 Dec. **None on Sat 19, Sun 20 or Mon 21 Dec (so far).**
+- The newest (18 Dec 00:00, 1,204 jobs) reads back and matches the live jobs and settings exactly, so nothing is unprotected today.
+- **New finding:** a planner screen WAS open all weekend (it checked in about every 2 minutes) but never tried to take a backup. Only a screen in the Office view takes the daily copy, so the open one was most likely in another view or at the PIN screen. "Leave a PC on" is therefore not enough.
+- Nightly server backup: approved 11 Dec, guide merged 14 Dec, **still not run** (pg_cron is off, the empty-save guard is not in). With the Christmas break there may be no copy for two weeks.
+
+**3. Supabase health: OK**
+- Healthy, database 57 MB (51 MB last week).
+- Security advisor unchanged: 31 functions with a mutable search path (step 3 of the guide), 16 SECURITY DEFINER functions anyone can call. Performance: info notices only.
+- Slowest app query in the statistics is the quotes/tender app's save (up to 9 s), not the planner.
+
+**4. Usage: AMBER**
+- Very quiet on lists: 0 new lists, 1 line cut and 1 list marked saw-done (both Garry). Saw and stores recorded nothing (stores had started last week).
+- Lists: 298 live. Of 290 jobs at steps 4–6: 67 have a list, 135 "no list needed", **88 have neither, 79 of them planned for this week or earlier** (94 / 82 last week).
+- **Not built and past their due date: 294** (229 last week). Assembled or palleted but not shipped: 267 (296 last week), 212 of them past their delivery date. Either real lateness or steps not kept up to date.
+- Christmas: weeks of 21 and 28 Dec are capped at 1 hour, but 9 jobs (57 h) are still planned in this week. Week of 4 Jan has 421 h planned against 350.
+- John Cheevers' 27 Nov date request (WO-2794-1/-2/-3) still open, 4th week. Holds: 1 Cienapps hold; the two old October examples.
+
+**5. Security: AMBER**
+- PINs: unchanged from last week; details sent to Garry directly.
+- No secret keys, emails or phone numbers in this week's changes.
+- **The repo is public.** Customer names appear in some docs and tests on main, and this log's older entries hold customer names, some job values and PIN remarks. Earlier checks only looked for keys, emails and phones and missed this. Editing the files would not remove them from the history.
+
+**Last week's items**
+- Done: Clear All removed (#31), Supabase guide merged (#32).
+- Not done: running the guide; due dates for WO-2884-1/-2/-3; WO-BI-2857-5 still has no step; WO-E-2737-9/-10 possible double entry; John's request. TRAINING jobs: all 6 still in the data, 5 now shipped or finished, WO-2862-1 still on the board.
+
+**Fixes this week:** none built. No new code fault showed up in live data. The full audit (branch `audit/2026-12-21-full`) lists 5 open or part-open High items and about 20 Medium; those need Garry's order of work, so they were not started here. The test suite was not run (no code changed).
+
+**For Garry**
+1. Before the break: run the three steps in `docs/SUPABASE-STEPS-2026-12.md` (step 2 is the backup).
+2. Dates: WO-2884-1/-2/-3 (no due date), WO-2779-27/-28 (delivery before due).
+3. Move the 9 jobs out of Christmas week.
+4. Decide on the audit's suggested order, and on the public repo.
+5. Still open: WO-BI-2857-5, WO-E-2737-9/-10, WO-2862-1, John's request.
+
 ## Mon 14 Dec 2026 — AMBER
 
 **Live?** Yes. Live record version 613 (490 last week), **1,196 jobs** (1,011). Last save Thu 10 Dec 17:06 UTC, by Garry. Nobody saved Fri–Sun. Releases this week: #27 and #28 (shipped jobs never on Deliveries / never back on the board, delivered tick on Export Changes, import flags a job with no Cienapps step, step-follow fixes), all on 10 Dec.
@@ -53,6 +102,7 @@ Weekly read-only check of the live planner (main branch + Supabase project WPF-T
 4. Still open: WO-BI-2857-5 step, WO-E-2737-9/-10 double entry, 6 TRAINING jobs, close John's WO-2794 request.
 5. Saw: 4 weeks and still not recording its own cuts; stores has started.
 
+## Mon 7 Dec 2026 — AMBER
 
 **Live?** Yes. Live record version 490 (333 last week), **1,011 jobs** (912 last week). Last save Fri 4 Dec 16:23 UTC, by Garry. Nobody saved over the weekend. Releases this week: #24 import drawing-stage "None" fix and #25 Deliveries one-line rows + 📦 Shipped from Deliveries (3–4 Dec).
 
