@@ -1,6 +1,6 @@
 // "Who's using this screen?" on a phone (Garry, 21 Dec 2026: "won't let me scroll to top to get into office screen").
 // The list is taller than a phone screen; it must scroll so every role AND the PIN box can be reached, and stay centred when it fits.
-// Real touch / wheel / keyboard input only; fake Supabase.
+// Real mouse wheel, click and keyboard input (not finger drags); fake Supabase.
 const { open } = require('../harness.js');
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) { pass++; console.log('PASS ' + m); } else { fail++; console.log('FAIL ' + m + (x !== undefined ? ' — ' + JSON.stringify(x) : '')); } };
